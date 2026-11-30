@@ -13,7 +13,7 @@
 
 ## 0. 执行摘要
 
-云上验收的**唯一自动化入口**是 `env/prod-deplyment/gate-cloud.sh`——它只编排、不部署、不清理，
+云上验收的**唯一自动化入口**是 `env/test/gate-cloud.sh`——它只编排、不部署、不清理，
 串行执行四步 E2E（`e2e-smoke.sh` → `e2e-cancel-rerun.sh` → `e2e-canary.sh` → `e2e-example-release.sh`），
 只认结尾 `RESULT: PASS=n FAIL=m` 行判定（FAIL>0 / 无 RESULT 行 / 非零退出即停），证据落
 `gate-evidence/<UTC>/`。脚本已固化（语法 + 参数解析 + RESULT 判定已验），**但从未在云上实跑**。
@@ -38,7 +38,7 @@
 | --- | --- | --- | --- |
 | P0-1 | 云上环境是否已重建 | `sdp-workflow` / `harbor` / `sdp-run` 三命名空间存在，工作负载 Running，PVC Bound | `kubectl get ns,pods,pvc -A`；归零则按 `FIDELITY` §6 注记重跑 `hce-2.0-64bit-deploy.sh` → `run.sh` → `example/nginx-canary` |
 | P0-2 | 网关与 DNS/证书链 | Gateway Programmed，8443→443 listener，harbor/www 内网 DNS 解析正确，自签 CA 已分发全节点 | `FIDELITY` §6 行 60-67；`shared/NETWORKING-GATEWAY.md` |
-| P0-3 | gate-cloud.sh 可运行 | 四步脚本齐备；`--only=smoke` 能跑出 `RESULT` 行 | `env/prod-deplyment/gate-cloud.sh`；`ls e2e-*.sh` 见 4 个脚本 |
+| P0-3 | gate-cloud.sh 可运行 | 四步脚本齐备；`--only=smoke` 能跑出 `RESULT` 行 | `env/test/gate-cloud.sh`；`ls e2e-*.sh` 见 4 个脚本 |
 | P0-4 | 令牌与访问参数 | TOKEN 留空时动态换取可用；BASE/KC_ISSUER/KC_* 与云上实际一致（云上 issuer 无 8443 端口） | `gate-cloud.sh` 变量入口；`KC_ISSUER=https://www.sdpworkflow.com/keycloak/realms/sdp` |
 | P0-5 | 新 hub 镜像是否上云 | 若本次验收要覆盖 P0-1（OIDC 冷启动重试）修复，需确认云上 hub 镜像为含修复版本 | 本地已升 `v0.0.2`，证据见 `LOCAL-RUNTIME-ISSUES.md` §10；云上镜像另行决策（见 §3 P2-8） |
 
