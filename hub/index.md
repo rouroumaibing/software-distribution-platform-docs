@@ -19,6 +19,7 @@
 | [install-upgrade-executor-design.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/install-upgrade-executor-design.md) | agent_ops install/upgrade 执行器（hub 派发放行 + 双对账终态判定） |
 | [alerting-rules-design.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/alerting-rules-design.md) | 离线告警规则（hub gateway gauge 指标补齐 + 通知流注入） |
 | [NETWORKING-GATEWAY.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/NETWORKING-GATEWAY.md) | 平台入口网关：Gateway 级资源归运行方/脚手架，本仓 chart 只带 hub/keycloak HTTPRoute + BackendTLSPolicy；部署顺序、WS 长连 Policy 入口与运维 |
+| [VERSIONING.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/VERSIONING.md) | 版本号与制品包命名规范：SemVer 语法版本号 + 制品包 `{组件}_{版本}_{架构}_{北京时间（UTC+8）时间戳}.tar.gz`；版本身份与制品身份区分 |
 
 完整住户清单与维护纪律见 [shared/README.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/README.md)。
 

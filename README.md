@@ -114,6 +114,7 @@ software-distribution-platform-docs/
 | [shared/runner-reflux-spec.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/runner-reflux-spec.md) | 跨组件 | runner→hub 执行态回流协议设计（灰度权重/产物/agent_version/通知已读）：runner 发、hub 落、console 消费 | §3–§6 各缺口设计 / §12 变更历史 |
 | [shared/install-upgrade-executor-design.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/install-upgrade-executor-design.md) | 跨组件 | agent_ops install/upgrade 执行器设计（runner 自升级 Job + hub enroll 对账，台账终态闭环） | §2 设计逻辑 / §7 变更历史 |
 | [shared/alerting-rules-design.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/alerting-rules-design.md) | 跨组件 | 集群离线告警规则设计（hub/runner 指标 → Prometheus rules → 通知流） | §3 核心数据结构/接口定义 / §5 变更历史 |
+| [shared/VERSIONING.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/VERSIONING.md) | 跨组件 | **平台版本号与制品包命名规范**（SemVer 语法版本号 + 制品包 `{组件}_{版本}_{架构}_{北京时间（UTC+8）时间戳}.tar.gz`） | §1 版本号规则 / §2 制品包命名规则 / §3 版本身份与制品身份 |
 
 ## 5. 跨组件对齐（重点：跨组件概念必须保持一致）
 
