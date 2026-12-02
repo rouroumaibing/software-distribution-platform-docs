@@ -95,7 +95,7 @@ Policy 体系是 Gateway API 对旧一代 Ingress annotations 的正解替代：
 
 - 组件级：helm 重装 / 镜像回退（`kubectl set image`），路由与网关无需变动。
 - 网关级（本地）：teardown 后重跑 `deploy-local.sh` 全链重建（改 kind 集群配置必须重建集群）。
-- 网关级（云上）：CCE 插件卸装重装 + 重跑 `env/prod-deplyment/` 部署链（`hce-2.0-64bit-env.sh` → `run.sh` → `hce-2.0-64bit-deploy.sh`）。
+- 网关级（云上）：CCE 插件卸装重装 + 重跑 pytest 仓部署用例（`TestCase/ssh/test_deploy_sdp.py`，网关控制器探测/安装与 Gateway apply 内置于用例）。
 
 ## 8. 变更历史
 

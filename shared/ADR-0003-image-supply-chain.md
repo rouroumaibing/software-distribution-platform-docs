@@ -1,8 +1,8 @@
 # ADR-0003：第三方镜像供应路线（bitnami 归档善后 + public-images 单一真源）
 
 - 状态：短期方案已采纳并落地（2026-12-02）；中期路线（goharbor 官方镜像源）已定向、待排期
-- 关联：`env` 仓根 `public-images/`（离线镜像缓存单一真源）、`env/prod-deplyment/stock-images.sh`（备货入口，含 job-images 模式）、`env/harbor/values.yaml`（bitnamilegacy repository + `allowInsecureImages`）、pytest `test_deploy_sdp.py`（`stock_registry_images` 语义回溯自 stock-images.sh）
-- 落码：env `local-kind-dev/load-images.sh`（IMG_DIR → ../public-images）、`prod-deplyment/stock-images.sh`（`--only tars` / `--only job-images` / keycloak 离线优先 / PG_TAR 缺省指向 IMAGES_DIR）
+- 关联：`env` 仓根 `public-images/`（离线镜像缓存单一真源）、hub 仓 `scripts/sdp-node-ops.sh`（stock 子命令=备货入口，含 job-images 模式）、`env/harbor/values.yaml`（bitnamilegacy repository + `allowInsecureImages`）、pytest `test_deploy_sdp.py`（`stock_registry_images` 语义回溯自备货脚本）
+- 落码：env `local-kind-dev/load-images.sh`（IMG_DIR → ../public-images）、hub `scripts/sdp-node-ops.sh` stock（`--only tars` / `--only job-images` / keycloak 离线优先 / PG_TAR 缺省指向 IMAGES_DIR）
 
 ## 1. 背景与问题
 

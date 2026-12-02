@@ -42,6 +42,6 @@ buildkitd 读取默认配置 `/etc/buildkit/buildkitd.toml`，启动时一次性
 | 位置 | 内容 |
 | --- | --- |
 | 各仓 `build/<comp>/build.sh` | `sdp_save` / `ensure_nerdctl` 实现（hub、runner、console 三仓同型，改动须三仓同步） |
-| env 仓 `prod-deplyment/hce-2.0-64bit-env.sh` | HCE 2.0 节点环境就绪（工具安装 + mirrors 写入 + buildkitd 拉起），幂等 |
-| env 仓 `prod-deplyment/centos-stream-9-64bit-env.sh` | CentOS Stream 9 节点（docker 路线） |
-| 四仓 README（hub / runner / env local-kind-dev / env prod-deplyment） | 版本要求摘录（与本文件保持一致） |
+| hub 仓 `scripts/sdp-node-ops.sh`（init-hce 子命令） | HCE 2.0 节点环境就绪（工具安装 + mirrors 写入 + buildkitd 拉起），幂等 |
+| hub 仓 `scripts/sdp-node-ops.sh`（init-centos 子命令） | CentOS Stream 9 节点（docker 路线） |
+| 四仓 README（hub / runner / env local-kind-dev） | 版本要求摘录（与本文件保持一致） |

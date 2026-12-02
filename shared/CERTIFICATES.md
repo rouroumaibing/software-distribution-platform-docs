@@ -53,7 +53,7 @@ TLS 段（#6.5）：用 `cert-build/certs/` 下的产物显式 `kubectl apply` �
 （后三个均 generic：`console-tls`/`hub-tls` 用 `ca.crt`/`server.crt`/`server.key` 三 key，
 `hub-keycloak-tls` 用 `ca.crt`/`tls.crt`/`tls.key` 三 key），幂等（`--dry-run=client -o yaml | kubectl apply`，secret 已存在则更新）。
 
-> 云上无 harbor 路径的 `prod-deplyment/deploy-without-harbor.sh` 执行**同一套 TLS 前置**（cert-create.sh 生成 + 显式建 4 secret + sdp-ca），并额外应用平台网关与 Envoy proxy 资源预检；其 secret 接线与 deploy-local.sh 一致，不依赖 cert-create.sh 的输出命名（`*-server-secret` 不匹配平台期望）。
+> 云上无 harbor 路径（部署用例 registry-remote 组合）执行**同一套 TLS 前置**（cert-create.sh 生成 + 显式建 4 secret + sdp-ca），并额外应用平台网关与 Envoy proxy 资源收敛（`ensure_platform_gateway`）；其 secret 接线与 deploy-local.sh 一致，不依赖 cert-create.sh 的输出命名（`*-server-secret` 不匹配平台期望）。
 
 **方式 B — 目标环境无 env 仓时手工执行**：
 
