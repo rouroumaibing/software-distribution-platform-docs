@@ -245,6 +245,16 @@ artifact:
 - console：`vue-tsc --noEmit` + `vite build`。
 - 部署验收：多副本（RWX）制品上传下载、302 与流式两条下载路径、GC 四件事、管理员切换后全部副本收敛。
 
+### 验证矩阵（形态 × 环境能力）
+
+存储形态能否部署由目标环境的存储能力决定（RWO-only / RWX / 可达 S3），验证按"形态 × 具备该能力的环境"分派，不存在单一组合覆盖所有环境（对标 K8s conformance profiles 按能力域分派的思路）：
+
+| 形态 | 验证环境 | 说明 |
+| --- | --- | --- |
+| filesystem + PVC（默认） | 本地 kind（单副本 RWO；多副本走形态 B nfs-server） | chart fail-fast 保证 RWO×多副本不自洽组合起不来；云上 RWO-only 环境（如 CCE csi-disk）显式 `artifact.pvcEnabled=false`，制品功能待 s3 形态接入 |
+| filesystem + nfs-server（形态 B） | 本地 kind / 有共享盘客户环境 | 多副本 + RWX 全功能验证场 |
+| S3 兼容（形态 C） | 两级：①协议级——任一 S3 兼容端点（本地模拟器 / 测试桶）验证驱动协议路径；②生产级——真 OBS + AK/SK 验权限与边界 | S3 是协议不是厂商，集成验证不阻塞在云资源到位前（对标 moto/MinIO testcontainer 模拟器先行、真云只验鉴权边界的惯例）；chart values `artifact.s3.*` 已全量可配 |
+
 ## 18. 实现落点
 
 | 关注点 | 位置 |
@@ -272,3 +282,4 @@ artifact:
 | 2026-12-02 | 实施落地（hub + chart + console）：新 `Store` 接口（Put/Open/Delete/PresignGet/Check）与 FS 驱动产品化（os.Root 防穿越、.tmp→rename 原子写、流式 sha256、`.store-id` 启动自检、ENOSPC 识别）；S3 驱动补齐 Put/Open/PresignGet（流式 multipart + 超限中断）；两阶段上传端点 `PUT /runs/:id/artifacts/:name` + `upload_status`/`name` 两列；统一下载（302 / ServeContent attachment 分治，前端 blob 直接收存）；GC 生命周期第 2/3 件事（uploading 滞留 24h 清理、.tmp 残留 1h 回收）；chart 撤 MinIO 4 模板、driver 默认 filesystem、新增 nfs-server 形态 B 模板（默认关闭）；console 预设改客户自备五模板。过渡期兼容：G-6 storage-url 端点与 HMAC 签名 URL 保留（runner 未迁移前 FS 后端可继续工作）；`driver=local` 保留为别名。runner API 流式改造与孤儿宽限期删除门控（reconciler 现为 report-only）为下一批。 |
 | 2026-12-02 | runner API 流式迁移 + 孤儿宽限期删除：hub dispatch 携带 `RunID`（payload 顶层新字段），经 `PipelineRun.spec.hubRunID` → `TaskRun.spec.hubRunID` → Job env `SDP_RUN_ID` 透传（CRD bases 同步），main 容器补注 `SDP_HUB_TOKEN`（修复 auth ON 时任务脚本无凭据缺口）；任务脚本上传契约改为 `curl -T` 流式端点，consume 下载保留 G-6 storage-url 过渡。reconciler 增 `WithDeletion(deleter, grace)`：仅删 mtime 早于宽限期（默认 24h，`ARTIFACT_ORPHAN_GRACE_SECONDS` 可调）的孤儿，mtime 未知一律视为宽限内不删，删除失败计入 Failed 并留观察清单下趟重试；deleter 缺省退化为 report-only。S3 `ListObjects` 补填 ModTime（宽限期判定依赖）。RWO×多副本护栏：artifacts PVC 模板 fail-fast（默认 2 副本 + filesystem + RWO 组合不自洽，报错给出 RWX SC / nfsServer / s3 三出路），pytest config 补显式 `artifact.pvcEnabled=false`。 |
 | 2026-12-02 | 多实例收尾：对账（Reconciler）与 GC 的 `Run` 增加 leader 门控参数（`wireArtifactBackground` 传 `coordGate(coord)`，与 `wireAgentOpReconciliation` 同型）——设计 §11"多副本锁"自此接线闭环，此前每个副本都在全量扫描共享对象存储；单实例（无 Coordinator）不门控行为不变。legacy 签名 PUT 路由暂存文件由数据目录确定性 `<key>.part` 改为 `.tmp/legacy-<uuid>`：失败残留归 CleanTmp 统一回收（此前 `.part` 无任何清扫路径、ListObjects 又排除之，静默累积），并消除并发同键上传互相覆写同一暂存文件的竞态。 |
+| 2026-12-02 | §17 增补验证矩阵（形态 × 环境能力分派，对标 conformance profiles）：默认形态验证场=本地 kind（RWO 单副本 / 形态 B 多副本）；RWO-only 云上显式 `pvcEnabled=false`；S3 形态验证两级（协议级任意兼容端点先行，生产级真 OBS 验权限边界）——S3 接入验证不阻塞在云资源到位前。 |

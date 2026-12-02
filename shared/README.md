@@ -36,6 +36,7 @@
 | [ACCESS-CONTROL.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/ACCESS-CONTROL.md) | 访问控制：用户/用户组/组织 + L1（realm role 菜单可见）/ L2（org_admin 属性组织页可见）双层角色 + K8s RBAC 授权层（CRB 下发、kubeconfig 签发与吊销），治理三端 + 目标集群 |
 | [VERSIONING.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/VERSIONING.md) | 版本号与制品包命名规范：SemVer 语法版本号 + 制品包 `{组件}_{版本}_{架构}_{北京时间（UTC+8）时间戳}.tar.gz`；版本身份与制品身份区分，治理三端 |
 | [features/object-storage-switch.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/object-storage-switch.md) | 制品存储抽象：文件系统默认（PVC/RWX）+ 客户自备 S3 兼容存储可插拔 + 管理员 UI/API 切换；不捆绑任何对象存储产品；凭据加密、热切换与跨副本收敛（跨 hub/console/chart/runner） |
+| [ADR-0003-image-supply-chain.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/ADR-0003-image-supply-chain.md) | 第三方镜像供应路线：bitnami 归档善后——public-images 离线真源（短期已落地）+ goharbor 官方镜像源定向（中期）；env 仓 stock-images.sh 备货链为落码入口 |
 
 ## 维护纪律
 
