@@ -538,7 +538,7 @@ environment_groups ──1:N──▶ environments  (environments.group_id，可
 
 - **下发**：hub 经 Runner 的**出站长连接**（WS）推 `ApplyPipelineRunPayload`（§6.1）；
 - **回流**：状态 / 日志由 Runner 出站推回（`status_update` / `MessageLogChunk`），hub 落 `task_runs` 后 `GET /runs/:id/log` **只读 hub 自己持久化的日志分片**，不连集群；
-- **制品**：落在 hub 自己的对象存储（`local` driver 的 HMAC 签名 URL，或 S3 / MinIO presigned URL），不经目标集群。
+- **制品**：落在平台的制品存储后端——默认文件系统（制品 PVC 挂载，单副本 RWO / 多副本 RWX），可选客户自备 S3 兼容对象存储（presigned URL）；不捆绑任何对象存储产品。平台管理员可切换 S3 后端，配置存平台设置、凭据加密落库；上传走两阶段状态机、下载统一入口分治，详见 `shared/features/object-storage-switch.md`。
 
 因此**唯一存在的凭据是反向的**：Runner 持 `GATEWAY_TOKEN`（bearer）连 hub 网关。⚠️ 两点须知道：
 
@@ -870,3 +870,5 @@ Deploy 型 TaskRun 的**渐进发布历史**，供 console 展示金丝雀权重
 | 日期 | 变更内容 | 原因 |
 |---|---|---|
 | 2026-10-20 | 设计裁定：镜像仓库为可替换后端，Harbor 仅为默认实现、非强制依赖；§9.10 由"平台唯一镜像事实源"修正为"平台默认镜像事实源"，并明确 registry 经 `imageAddr` / `HARBOR_REGISTRY` / `HARBOR_PROJECT` 可配置，可指向私有 harbor、云厂商镜像仓库、公网 harbor 或纯 docker registry 等任意兼容 OCI Distribution 的仓库，平台不钉死 harbor 产品或 harbor 专属 API | 用户裁定镜像仓库不应强制绑定 Harbor 产品/API；原"唯一/必须"措辞与可替换架构意图冲突 |
+| 2026-12-02 | 制品存储默认形态由 `local` 驱动改为 chart 内置 MinIO（S3 presigned URL）；新增平台管理员切换云对象存储的配置模型与凭据边界，行为规格见 `shared/features/object-storage-switch.md` | 多副本共享与字节不经 hub 的需求；local + RWO PVC 无法支撑多实例 |
+| 2026-12-02 | 架构反转：撤销内置 MinIO（AGPL 捆绑分发合规负担），默认后端改为文件系统（制品 PVC/RWX）；S3 定位为客户自备可插拔后端（不分发）；补两阶段上传状态与存储布局约定，行为规格见 `shared/features/object-storage-switch.md` | 捆绑对象存储产品的合规与维护风险；文件系统路径可开箱私有化部署 |

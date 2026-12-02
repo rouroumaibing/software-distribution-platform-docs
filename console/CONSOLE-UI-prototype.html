@@ -1101,13 +1101,17 @@ function pageComponent(){
    · role='platform' → 平台底座集群：单机版下平台底座与目标同集群（runner 是接入侧代理，身份与部署形态无关；
                        见 docs/hub/DATA-MODEL.md §9.3） */
 const TARGETS = [
-  { id:'c1', kind:'k8s',  name:'kind-e2e-01',      vendor:'self-hosted', region:'local',    mode:'agent',      status:'online',  agent:'v0.4.2', hb:'12s 前', refs:3, role:'platform' },
-  { id:'c2', kind:'k8s',  name:'kind-e2e-02',      vendor:'self-hosted', region:'local',    mode:'agent',      status:'online',  agent:'v0.4.2', hb:'40s 前', refs:1 },
-  { id:'c3', kind:'k8s',  name:'tx-prod-gz',       vendor:'tencent',     region:'gz',       mode:'agent',      status:'offline', agent:'v0.4.1', hb:'6h 前',  refs:0 },
-  { id:'c4', kind:'k8s',  name:'ali-test-sh',      vendor:'aliyun',      region:'sh',       mode:'kubeconfig', status:'unknown', agent:'—',      hb:'—',      refs:1 },
-  { id:'h1', kind:'host', name:'edge-01.internal', vendor:'—',           region:'shanghai', mode:'ssh',        status:'online',  agent:'—',      hb:'—',      refs:1, addr:'10.20.3.11', user:'deploy' },
-  { id:'h2', kind:'host', name:'edge-02.internal', vendor:'—',           region:'shanghai', mode:'ssh',        status:'offline', agent:'—',      hb:'—',      refs:0, addr:'10.20.3.12', user:'deploy' },
+  { id:'c1', kind:'k8s',  name:'kind-e2e-01',      vendor:'self-hosted', region:'local',    mode:'agent',      status:'online',  agent:'v0.4.2', osarch:'linux/amd64', hb:'12s 前', refs:3, role:'platform' },
+  { id:'c2', kind:'k8s',  name:'kind-e2e-02',      vendor:'self-hosted', region:'local',    mode:'agent',      status:'online',  agent:'v0.4.2', osarch:'linux/amd64', hb:'40s 前', refs:1 },
+  { id:'c3', kind:'k8s',  name:'tx-prod-gz',       vendor:'tencent',     region:'gz',       mode:'agent',      status:'offline', agent:'v0.4.1', osarch:'linux/arm64', hb:'6h 前',  refs:0 },
+  { id:'c4', kind:'k8s',  name:'ali-test-sh',      vendor:'aliyun',      region:'sh',       mode:'kubeconfig', status:'unknown', agent:'—',      osarch:'—',           hb:'—',      refs:1 },
+  { id:'h1', kind:'host', name:'edge-01.internal', vendor:'—',           region:'shanghai', mode:'ssh',        status:'online',  agent:'—',      osarch:'—',           hb:'—',      refs:1, addr:'10.20.3.11', user:'deploy' },
+  { id:'h2', kind:'host', name:'edge-02.internal', vendor:'—',           region:'shanghai', mode:'ssh',        status:'offline', agent:'—',      osarch:'—',           hb:'—',      refs:0, addr:'10.20.3.12', user:'deploy' },
 ];
+/* osarch = runner 身份帧（agent_info）上报的运行事实：OS/架构探测自 runner 二进制
+   （runtime.GOOS/GOARCH），hub 只落库、console 只读展示，**没有表单可配置**——
+   事实由 agent 上报（K8s nodeInfo 同款模式），用户配置的是约束/偏好而非事实；
+   kubeconfig / ssh 直连目标没有常驻 Agent，恒为 "—"。 */
 /* 兼容既有引用（Agent 集群下拉 / kubeconfig 面板块只关心 K8s 目标） */
 const K8S_TARGETS = TARGETS.filter(t=>t.kind==='k8s');
 const HOSTS    = TARGETS.filter(t=>t.kind==='host');
@@ -1700,13 +1704,14 @@ function pageAdminTarget(){
     info = `<div class="infobar"><div class="infobar-h">Runner = 接入侧代理（身份与部署形态无关）</div>
       <div class="infobar-b">Runner 在目标集群内回连 hub，承接构建 / 发布 / 执行任务；队列与心跳来自 Runner 自身上报。升级 = <span class="mono">POST /targets/:id/upgrade</span>（hub 已落地，执行器待补 §9.9）；安装 = <span class="mono">POST /targets/:id/install</span>。canary 的 CurrentWeight / agent_version / TaskRun 产物三项回流为 runner→hub 已知协议缺口（联调勿依赖）。</div></div>`;
   } else {
-    head = '<tr><th>目标</th><th>厂商 / 地域</th><th>接入通道</th><th>状态</th><th>Runner</th><th>最近心跳</th><th>被引用</th><th>健康依据</th><th></th></tr>';
+    head = '<tr><th>目标</th><th>厂商 / 地域</th><th>接入通道</th><th>状态</th><th>Runner</th><th>OS / 架构</th><th>最近心跳</th><th>被引用</th><th>健康依据</th><th></th></tr>';
     rows = K8S_TARGETS.map(c=>`<tr>
         <td><span class="mono">${esc(c.name)}</span>${platTag(c)}</td>
         <td class="hint">${esc(c.vendor)} / ${esc(c.region)}</td>
         <td>${chanOf(c.mode)}</td>
         <td>${tstat(c.status)}</td>
         <td class="mono">${esc(c.agent)}</td>
+        <td class="mono">${esc(c.osarch||'—')}</td>
         <td class="mono">${esc(c.hb)}</td>
         <td class="mono">${c.refs} 个环境</td>
         <td>${c.mode==='agent'?'<span class="hint">Runner 心跳</span>':'<span class="hint">连接测试</span>'}</td>
@@ -1715,7 +1720,8 @@ function pageAdminTarget(){
       <div class="infobar-b">平台底座所在集群也在这张表里——它既是<b>平台底座</b>（hub / console 跑在里面），
       也是<b>被发布目标</b>（本地 Runner 回连、流水线在本地集群执行）。这只是<b>部署位置</b>的巧合；Gen0 安装是<b>一体化</b>的（console / hub / runner 同批装齐），故本行<b>天然已装 runner</b>（表内 <span class="mono">agent=v0.4.2</span> 即此义），动作为<b>升级</b>；
       <b>runner 是独立接入代理，其身份与部署形态无关</b>（docs/hub/DATA-MODEL.md §9.3）。另：<span class="mono">ali-test-sh</span> 与 <span class="mono">主机</span>都<b>不在</b>
-      「平台管理 → 接入管理」的 Runner 心跳口径内——它们的健康靠连接测试，走的是直连通道（凭据由 hub 持有）。</div></div>`;
+      「平台管理 → 接入管理」的 Runner 心跳口径内——它们的健康靠连接测试，走的是直连通道（凭据由 hub 持有）。
+      「OS / 架构」列是 runner 身份帧上报的<b>运行事实</b>，只读展示、<b>无表单可配置</b>（手填事实必漂移；K8s nodeInfo / Actions runner labels 同款模式）；容器引擎类型不采集——构建/部署走 K8s Job API，CRI 已抽象引擎差异。</div></div>`;
   }
   const addBtn = tab==='creds' ? '＋ 新建凭据' : (tab==='hosts' ? '＋ 登记主机' : (tab==='runner' ? '' : '＋ 注册目标'));
   return `<div class="wrap">

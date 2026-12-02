@@ -350,6 +350,16 @@ pnpm test（7 个 smoke 脚本）                   ✅ 全过
 6. **harness 抓 bug 经过（留痕）**：初版 17/21 → 4 个 FAIL 中定位 3 个为 harness 自身缺陷（徽章选择器 `.badge` vs 实际 `.hint`、`hidden` 属性 vs `style.display`、T3 导航路径假设错误——T2 后页面停在运行中心），1 个为真 bug（即修复 ③）。
 7. **遗留**：用户路线图仍开放项（4.2 版本详情 / 晋级、4.3 上游触发与触发来源列、5.1 策略配置界面、5.3 / 5.4 / 5.5 / 6.x 及第四期）不在本轮范围；console 实现仓仍未动。
 
+### N.1 接入目标 OS/架构只读事实列落地（2026-12-02，含 hub/原型/文档同步）
+
+1. **设计裁定（跨域）**：OS / 架构 / Go 版本是 runner 身份帧（agent_info，RUNNER-REFLUX-SPEC §5）上报的**运行事实**——runner 探测自自身二进制（`runtime.GOOS` / `runtime.GOARCH` / `runtime.Version()`），hub 只落库、console 只读展示，**不提供任何表单配置**。依据 = 跨领域同款模式（K8s nodeInfo / GitHub Actions runner labels / Ansible facts / Docker buildx platforms）：**事实由 agent 上报，用户配置的是约束/偏好而非事实**，手填必漂移。容器引擎类型不经此帧采集——K8s 目标的构建/部署走 Job API，CRI 已抽象引擎差异。
+2. **hub**：`targets` 表加 `agent_os` / `agent_arch` / `agent_go_version` 三列（AutoMigrate 只加不删；此前身份帧的这三个字段被 gateway handler 整体丢弃，只落 `agent_version`）；`TargetService.RecordAgentInfo` 扩四参（非空才覆盖，空值不抹既有事实）。
+3. **console**：`api/target.ts` `Target` 接口补 `agentOs` / `agentArch` / `agentGoVersion` 三可选字段；`AdminTargetsView.vue` targets 表加「OS / 架构」只读列（`agentOs/agentArch` 拼接展示，任一缺失显 `—`）。
+4. **原型**：`CONSOLE-UI-prototype.html` TARGETS mock 加 `osarch` 事实字段（直连目标恒 `—`）、K8s 集群表加同名只读列、infobar 补「事实上报 vs 用户配置」边界说明。门禁：`node --check` SYNTAX_OK。
+5. **权威 spec**：`shared/runner-reflux-spec.md` v6（§5 hub 落库扩展 + 事实/偏好边界裁定）。
+6. **门禁**：hub build/vet/test/gofmt 全绿（target service/artifact 全套）；console `pnpm build`（vue-tsc）+ 全套 smoke 绿。
+7. **B 类登记**：JobBuilder 固定 harbor 镜像在 arm 节点是否可用取决于镜像 manifest 是否 multi-arch（未验证-动态，需查 registry）——镜像多架构属独立工程，本列的架构事实是其前置数据。
+
 ## 附 N-36 · M1 用户与组管理页 console 落地
 
 `PlatformAdminView.vue`（permissions section）按 ui-05 §7.14 M1 实现「用户 / 用户组」两区，紧邻平台角色区之前：

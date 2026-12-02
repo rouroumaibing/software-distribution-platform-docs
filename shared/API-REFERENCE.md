@@ -226,6 +226,13 @@ console 编排器「保存」时生成的标准请求体，统一映射：
   - **与上一条对账的区别（刻意不同解）**：对账的输入（DB 行集合 vs 对象集合的差集）**有合法歧义** —— 归档任务刚上传完、行还没落库的瞬间"有对象无行"完全正常，故只报告；GC 的输入是运维自己写下的 `expires_at` 声明，**没有歧义**，故允许真删。**危险的是推断，不是执行**。
   - **列表语义**：`cleanup_state='pending_deletion'` 的行**不出现在** `GET /components/:id/artifacts`（逻辑已删，不提供下载）；但它们**仍然参与**对账（对象还在，排除它们会把真实对象误报成"孤儿"）。`GET /artifacts/:id` 仍可读到该行（含 `cleanupState` 字段）。
 
+### 平台设置（对象存储切换）
+- `GET /platform/settings/object-storage` · `PUT /platform/settings/object-storage` · `POST /platform/settings/object-storage/test`
+- 三条端点挂平台管理组（`user:manage`）。GET 返回连接元数据 + `credentialsSet` / `revision`；凭据永不回显，未保存过管理员配置时返回空数据（沿用 chart bootstrap 配置）。
+- PUT body：`profile` / `driver`（固定 `s3`）/ `endpoint` / `bucket` / `region` / `secure` / `autoCreateBucket` / `accessKey` / `secretKey` / `sessionToken`。凭据字段留空表示沿用已存值；先校验连接（必要时建桶），成功后才落库并立即切换本副本。AK/SK 以 AES-GCM 密文存 `platform_settings`，密钥来自 hub 进程环境变量 `ARTIFACT_STORE_ENC_KEY`。
+- POST `/test` 只做连通性校验（HEAD bucket，只读），不落库、不切换。
+- 多副本下其他 hub 实例每 30 秒比较配置 `revision` 并收敛到新客户端。行为规格与边界见 `shared/features/object-storage-switch.md`。
+
 ### 权限（主体 / 角色 / 组件角色 / 绑定）
 - `GET /roles` · `GET /component-roles` · `GET /component-roles/:id`
 - ⚠️ **hub 自身不存用户表**（D3）：绑定主体一律以 Keycloak `sub` / 组路径出现（§5.3）。主体目录来自下面的**目录代理**端点（N-34）；目录代理不可用时（KC 未配置 / 无 `user:manage`）控制台授权表单退化为「**下拉已绑定主体 + 手输 `sub`**」。`GET /roles` 保留但**不可用于新建绑定**（无 `role_id` 列）。

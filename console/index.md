@@ -41,4 +41,5 @@
 - 权限与审批 UX 的后端权威：[shared/ACCOUNT-PERMISSION-MODEL.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/ACCOUNT-PERMISSION-MODEL.md)（**权威在 hub**）
 - 删除入口契约：[shared/DELETE-CONTRACT.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/DELETE-CONTRACT.md)（`409 + {reasons}`，**权威在 hub**）
 - 端点契约：[shared/API-REFERENCE.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/API-REFERENCE.md)
+- 平台设置页的对象存储切换 UI 消费端：[shared/features/object-storage-switch.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/object-storage-switch.md)
 - runner→hub 回流协议消费端（灰度快照/服务端已读游标/agent_version）：[shared/runner-reflux-spec.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/runner-reflux-spec.md)

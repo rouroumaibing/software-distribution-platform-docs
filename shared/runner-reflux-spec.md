@@ -115,7 +115,7 @@ erDiagram
 
 ## 5. #2 agent_version / per-target 身份
 
-- **上报**：不走 run 消息，在 WS **握手/重连**时发一条轻量身份帧 `MessageAgentInfo`（本 spec 唯一新增消息类型）。hub 收到后写 `targets.agent_version` + `targets.last_seen_at`——版本兼容性检查（#2 下半）据此解锁。
+- **上报**：不走 run 消息，在 WS **握手/重连**时发一条轻量身份帧 `MessageAgentInfo`（本 spec 唯一新增消息类型）。hub 收到后写 `targets.agent_version` / `targets.agent_os` / `targets.agent_arch` / `targets.agent_go_version` + `targets.last_seen_at`——版本兼容性检查（#2 下半）据此解锁。OS/Arch/GoVersion 是 runner 二进制探测的运行**事实**（`runtime.GOOS` / `runtime.GOARCH` / `runtime.Version()`），hub 只落库、console 只读展示，不接受用户配置——事实由 agent 上报（K8s nodeInfo 同款模式），用户配置的是约束/偏好而非事实；空值字段不覆盖既有值。容器引擎类型不经此帧采集：K8s 目标的构建/部署走 Job API，CRI 已抽象引擎差异。
 - **帧格式**（内部接口，复用既有 `Message{Type, Payload}` 信封）：
 
 ```go
@@ -228,3 +228,4 @@ agentOps.versionMatrix               // 版本矩阵读 targets.agent_version（
 | 2026-10-08 | v3：§4 裁定不建 `task_run_artifacts` 新表（既有 `artifacts` 表已带 task_run_id，新表重复），`Artifacts` 字段降为协议预留；§6 assignee=me 留守至权限控制主线 | 落实阶段核对实际代码发现 §4 设计与 hub 既有上传链路（G-2/G-6/G-14）重复；assignee 依赖未钉的审批权限模型，不提前臆造 |
 | 2026-10-20 | v4：§4 `kind=image` location 由"必须 是 harbor 引用"改为"默认 harbor 引用、registry 可配置"（经 `SDP_JOB_IMAGE_*` / 部署 `--set image.imageAddr` 可指向其他兼容 OCI 的 registry），明确 harbor 仅默认实现、非强制依赖 | 用户裁定镜像仓库可替换，原"必须"措辞与可替换架构意图冲突 |
 | 2026-10-23 | v5：§1 现状同步至代码实际（#8 canary 权重回流 / #2 agent_version 身份帧已落码并经 kind + 云上实测；O-16 维持协议预留）；头部缺口清单去「STATUS §2」指向（#8/#2 已不在未完成清单） | 文档 vs 代码全量审计：§1「现状」承诺按实际代码编写，须随实现闭环更新 |
+| 2026-12-02 | v6：§5 hub 侧落库扩展——身份帧的 os/arch/goVersion 写入 `targets.agent_os` / `targets.agent_arch` / `targets.agent_go_version`（此前帧内字段被丢弃，只落 agent_version）；裁定事实类字段（OS/架构）一律 agent 探测上报 + console 只读，不接受前端配置；容器引擎类型不经此帧采集（CRI 抽象） | 跨领域方案对比（K8s nodeInfo / Actions runner labels / Ansible facts 同款模式）：手填事实必漂移；架构/OS 是镜像选择与调度约束的前置数据 |
