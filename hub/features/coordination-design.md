@@ -7,7 +7,7 @@
 
 **现状**（hub `main` @ `bf0dfb9`）：
 
-- hub 以单副本部署（`deploy/manifests/20-hub.yaml` `replicas: 1`），所有协调状态默认单实例独占；
+- hub 默认多副本部署（hub chart values `basic.replicaCount: 2` + `coordination.enabled: true` + `coordination.clusterId: sdp-workflow`——三者是自洽契约组，缺一即启动强校验失败或多实例无协调），协调状态全部经共享 PG 租约表管理；
 - 进程内后台任务对多实例零防御：
   - dispatch 下发重投 sweep：15s ticker，有 `MarkDispatching` 占坑，但占坑后本实例若不持有该 target 的 WS 连接，投递失败白耗 `attempts` 并进 backoff；
   - agent_op 升级超时 / 审批超时扫描：1min ticker，**无任何占坑**，多实例即重复处理；

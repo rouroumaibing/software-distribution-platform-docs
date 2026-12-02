@@ -84,7 +84,7 @@ keycloak:
   args:                  # 替换镜像 CMD，等效 kc.sh start --import-realm
     - "start"
     - "--import-realm"
-  database: { vendor: postgres, hostname: postgres.sdp-workflow.svc, port: 5432, database: sdp, username: sdp, password: sdp }
+  database: { vendor: postgres, hostname: postgres.sdp-workflow.svc, port: 5432, database: CMDB, username: postgresql, password: postgresql@123 }
   serviceAccount: { create: false }
   ingress: { enabled: false }  # 子 chart 自带 Ingress 关闭：平台对外入口走 Envoy Gateway 的 HTTPRoute，不用 ingress-nginx（见 §4）
   proxy: { enabled: true, mode: xforwarded }   # ⚠️ 不是 keycloakx 默认的 forwarded，见「坑 5」
