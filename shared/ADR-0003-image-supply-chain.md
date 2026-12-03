@@ -29,3 +29,9 @@
 1. **短期（已落地 2026-12-02）**：public-images 单一真源 + stock-images.sh 备货链。归档仓下线的部署阻塞风险已解除（镜像已在手），残余风险收敛为"**新 bitnamilegacy 版本不可得**"（版本冻结）——对 pin 版本的部署物料无影响，对升级路径有影响。
 2. **中期（已定向、待排期）**：换 goharbor 官方 chart + quay.io 官方 keycloak 镜像，回归 maintained 上游，同时摘掉 `allowInsecureImages` 旁路（旁路是镜像来源属性——bitnami 签名缺失——public-images 化解不了它，换官方源才能根治）。触发条件：harbor 需要升级版本、或 allowInsecureImages 进入审计范围。
 3. `values.yaml` 的 bitnamilegacy repository 与 `allowInsecureImages` 在过渡期保留不动（镜像本体属性，非网络依赖）。
+
+## 变更历史
+
+| 日期 | 变更内容 | 原因 |
+| --- | --- | --- |
+| 2026-12-03 | runner chart `jobImages.kubectl` 死引用止血（`bitnami/kubectl:1.30` 上游 404 → `bitnamilegacy/kubectl:1.30`，与备货缺省同源）；官方 `registry.k8s.io/kubectl` 实测无 shell（entrypoint=/bin/kubectl），而 Job 消费命令是 `sh -c` 包装——kubectl 切官方须先落自建工具镜像，约束写入 runner chart values / job_builder / sdp-node-ops.sh 三处；新增 `env/local-kind-dev/pull-official-images.sh`（goharbor 官方全家桶 + 官方 kubectl 拉取固化，第二货源预置） | 用户指令"官方下载地址"落地时探索发现 kubectl 官方镜像与消费命令不兼容；goharbor harbor-core/nginx-photon/kubectl 已实证可达 |
