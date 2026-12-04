@@ -30,6 +30,24 @@
 
 过期/已用 token → 拒绝（哨兵 `ErrEnrollTokenInvalid` 统一映射）。
 
+```mermaid
+sequenceDiagram
+    participant R as runner
+    participant H as hub (ServeWS)
+    R->>H: WS 拨号 + Bearer
+    alt Bearer == GATEWAY_TOKEN
+        H->>H: 共享路径（dev/内网过渡）
+    else 一次性 enroll token（未消费未过期）
+        H->>H: 标记 used + 生成 per-target 凭据落库
+        H-->>R: 101 + X-SDP-Runner-Credential
+        R->>R: 凭据落盘 0600，后续拨号改用它
+    else 命中某 target 的 runner_credential
+        H->>H: 反查 target（身份源=token）；X-Target-Name 仅一致性断言
+    else 过期/已用 enroll token
+        H-->>R: 拒绝（ErrEnrollTokenInvalid）
+    end
+```
+
 ## 4. runner 三态发送（`pkg/connector/client.go` + `cmd/runner/main.go`）
 
 - 凭据文件存在（`SDP_RUNNER_CREDENTIAL_FILE`，缺省 `/etc/sdp-runner/credential`）→ 用 per-target 凭据拨号。
@@ -66,6 +84,10 @@ console / cloud-init 装机物料无需修改——join 命令 env 已含 `SDP_E
 
 ## 9. 实现记录
 
-- **hub**：`internal/models/target.go`、`internal/repository/target.go`、`internal/service/credential.go`、`internal/gateway/gateway.go`
-- **runner**：`pkg/connector/client.go`、`cmd/runner/main.go`
-- **关联特性**：`runner/features/target-bootstrap.md`（安装数据与 CA 信任锚）
+§6 代码证据表即全量落点；关联特性 `runner/features/target-bootstrap.md`（安装数据与 CA 信任锚）。
+
+## 10. 变更历史
+
+| 日期 | 变更 |
+| --- | --- |
+| 2026-12-04 | 文档优化：§3 补三态握手时序图；§9 与 §6 重复的落点清单去重；正文状态叙述收口。 |

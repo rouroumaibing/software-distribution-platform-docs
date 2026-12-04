@@ -8,6 +8,8 @@
 
 API 边界此前无安全响应头、无限流、无 CORS 白名单；审计日志 / 运行日志 / 历史制品版本无保留期，PG 与对象存储无限增长。目标：防御纵深标准件 + 分级保留 GC（均默认关闭或零成本，部署显式开启）。
 
+**核心方案**：hub 侧三件 Gin middleware（安全响应头恒开 / token-bucket 限流 / CORS 白名单）+ 单 ticker 的 `RetentionGC` 三档保留清理，全部经环境变量开关、默认关闭。
+
 ## 2. 安全响应头（O-34a）
 
 - `middleware.SecurityHeaders()` 挂 root engine（全路由，含 /api 与 /gateway）：`X-Content-Type-Options: nosniff`、`X-Frame-Options: DENY`、`Content-Security-Policy`（default-src 'none' 族）、`X-XSS-Protection`、`Referrer-Policy`。

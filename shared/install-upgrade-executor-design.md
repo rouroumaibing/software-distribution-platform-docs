@@ -7,7 +7,9 @@
 
 ## 1. 设计目的
 
-本设计立项时（三仓 main）的 agent_ops 台账已受理三种 op（`AgentOpExec/Install/Upgrade`，hub `internal/target/models/agent_op.go:12-15`），但派发器对 install/upgrade **明确跳过**（`cmd/hub/agentop_dispatcher.go:45-48`，等 §9.9 bootstrap），runner 侧 handler 拒绝非 exec 类型（`internal/agentops/handler.go:154-155`）。后果：install/upgrade 台账行**永远 queued**，console「已受理待执行」语义成为死态；平台自升级审批流（#3）即使审批通过也无执行体。本设计目的是**为 install/upgrade 补上执行半程**，使台账从「受理」走到「终态」。（upgrade 执行半程已落码：hub `cmd/hub/agentop_dispatcher.go` 放行 exec+upgrade、runner `internal/agentops/handler.go` `BuildUpgradeJobSpec` + `upgrade_job_test.go`，验收数据源 = runner-reflux-spec §5 身份帧；install 按 §2.1 裁定维持 enroll 对账收口，台账行在首连对账时推进终态。）
+本设计立项时（三仓 main）的 agent_ops 台账已受理三种 op（`AgentOpExec/Install/Upgrade`，hub `internal/target/models/agent_op.go:12-15`），但派发器对 install/upgrade **明确跳过**（等 §9.9 bootstrap），runner 侧 handler 拒绝非 exec 类型。后果：install/upgrade 台账行**永远 queued**，console「已受理待执行」语义成为死态；平台自升级审批流（#3）即使审批通过也无执行体。
+
+**核心方案**：upgrade 走既有派发通道——旧 runner 建「自替换」升级 Job 后退出，hub 以「新 runner 重连 + 身份帧 `agent_version`」对账终态（超时判 failed）；install 走 **enroll 对账收口**——op 保持 queued，runner 凭 enroll-token 首连时由握手对账推进 succeeded。台账从「受理」走到「终态」。（upgrade 执行半程已落码，状态记录见 §7 变更历史。）
 
 ## 2. 设计逻辑
 
@@ -143,3 +145,4 @@ func BuildUpgradeJobSpec(opID, ns, image string) (*batchv1.Job, error)
 |---|---|---|
 | 2026-10-08 | v1 初稿 | STATUS O-1 由「留守」转「落实」：用户确认 kind 环境可验证；install 采用 enroll 对账方案绕开鸡生蛋，upgrade 复用 exec Job 模式 |
 | 2026-10-20 | 设计裁定：§6.2 升级镜像"必须预先存在于 harbor"改为"必须预先存在于目标镜像仓库（默认 harbor）"，明确 registry 经 `HARBOR_REGISTRY` / `SDP_RUNNER_IMAGE` 可配置为其他兼容 OCI Distribution 的仓库，harbor 仅默认实现、非强制依赖 | 用户裁定镜像仓库不应强制绑定 Harbor 产品/API |
+| 2026-12-04 | 文档优化：§1 重写为「现状 + 核心方案」结论先行；upgrade 执行半程已落码的状态信息自正文移入本表——hub `cmd/hub/agentop_dispatcher.go` 放行 exec+upgrade，runner `internal/agentops/handler.go` `BuildUpgradeJobSpec` + `upgrade_job_test.go` 落码，验收数据源 = runner-reflux-spec §5 身份帧；install 按 §2.1 裁定维持 enroll 对账收口 | 文档优化轮：结论先行 + 正文状态叙述收口到变更历史 |

@@ -148,8 +148,7 @@ type AgentInfoPayload struct {
 
 ## 8. 实现 gate（第二次钢人裁定：kind 流量测试床）
 
-> **裁定变更记录**：原裁定「本地 kind 无真实流量，实现合并到远程真流量环境」。2026-10-08 用户确认本机 docker 可用、kind 集群可重建流量测试床（ingress-nginx + 双版本 demo workload + 合成流量循环），「环境不存在」前提失效。反向钢人（合成流量≠生产流量模式，提前实现或返工）由向后兼容设计兜底：扩展字段全 omitempty、单通道复用、hub 先行发布顺序——生产侧风险不因提前实现放大。
-> **裁定：本轮实现，gate 为下列 kind 测试床四条。**
+> **裁定**：本轮实现，gate 为下列 kind 测试床四条（裁定变更过程——原「远程真流量环境」前提失效、反向钢人由向后兼容设计兜底——见 §12 变更历史 v2）。
 
 kind 测试床 gate（原四条改写为测试床可验证形态）：
 
@@ -229,3 +228,4 @@ agentOps.versionMatrix               // 版本矩阵读 targets.agent_version（
 | 2026-10-20 | v4：§4 `kind=image` location 由"必须 是 harbor 引用"改为"默认 harbor 引用、registry 可配置"（经 `SDP_JOB_IMAGE_*` / 部署 `--set image.imageAddr` 可指向其他兼容 OCI 的 registry），明确 harbor 仅默认实现、非强制依赖 | 用户裁定镜像仓库可替换，原"必须"措辞与可替换架构意图冲突 |
 | 2026-10-23 | v5：§1 现状同步至代码实际（#8 canary 权重回流 / #2 agent_version 身份帧已落码并经 kind + 云上实测；O-16 维持协议预留）；头部缺口清单去「STATUS §2」指向（#8/#2 已不在未完成清单） | 文档 vs 代码全量审计：§1「现状」承诺按实际代码编写，须随实现闭环更新 |
 | 2026-12-02 | v6：§5 hub 侧落库扩展——身份帧的 os/arch/goVersion 写入 `targets.agent_os` / `targets.agent_arch` / `targets.agent_go_version`（此前帧内字段被丢弃，只落 agent_version）；裁定事实类字段（OS/架构）一律 agent 探测上报 + console 只读，不接受前端配置；容器引擎类型不经此帧采集（CRI 抽象） | 跨领域方案对比（K8s nodeInfo / Actions runner labels / Ansible facts 同款模式）：手填事实必漂移；架构/OS 是镜像选择与调度约束的前置数据 |
+| 2026-12-04 | 文档优化：§8 裁定变更过程叙述收口到本表（原裁定「远程真流量环境」→ v2 改 kind 测试床；反向钢人由向后兼容设计兜底——扩展字段全 omitempty、单通道复用、hub 先行发布顺序） | 文档优化轮：正文只留裁定结论与 gate |

@@ -8,6 +8,8 @@
 
 `targets` 表此前只有 agent 通道字段（`EnrollToken`/`RunnerCredential`）+ `TargetKind`（k8s/host）：kubeconfig 直连集群与 ssh 直连主机不落 `targets`，console 统一纳管面缺非 agent 目标的注册入口。目标：扩 `access_mode` 使 `targets` 成为三类目标的统一注册表，agent 通道行为零影响。
 
+**核心方案**：`targets` 增 `access_mode`（`agent`/`kubeconfig`/`ssh`）与 `credential_ref` 两列 + Create/Update 一致性校验；agent 通道全链路不读 `access_mode`，行为零影响。
+
 ## 2. 字段语义（迁移 0022）
 
 | 字段 | 类型 | 语义 |

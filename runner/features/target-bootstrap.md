@@ -49,6 +49,17 @@ console 目标页调 `join-bundle` API → 渲染 env 文件 + 校验命令 + �
    - `__RUNNER_BINARY_URL__`：runner 二进制下载地址（装机管线决定，平台不托管）。
 3. 作为 userdata 注入目标机；首次开机自动完成 **CA 落盘 → 指纹校验 → 二进制落位 → systemd 启动**。
 
+```mermaid
+flowchart LR
+    subgraph 人工在场
+        A1["console 目标页<br/>join-bundle 弹窗"] --> A2["复制自举脚本"] --> A3["目标机 root 执行"]
+    end
+    subgraph 无人值守
+        B1["装机管线<br/>POST /targets/:id/join-bundle"] --> B2["替换模板占位符"] --> B3["userdata 注入"] --> B4["首开自举"]
+    end
+    A3 & B4 --> C["WS 回连 hub"]
+```
+
 **占位符缩进契约**（YAML 块标量）：替换后须 `yaml.safe_load` 解析通过（3 `write_files` + 4 `runcmd`）。缩进错位会导致 cloud-init 渲染失败，装机管线必须按契约注入。
 
 ## 4. 后端依赖与 API 契约
@@ -79,3 +90,9 @@ console 目标页调 `join-bundle` API → 渲染 env 文件 + 校验命令 + �
 - **console**：目标页「安装命令」弹窗（`src/utils/runnerInstall.ts` 渲染自举脚本 + `src/api/target.ts` `joinBundle()` + 复制）
 - **runner 包部署资产**：`deploy/cloud-init-runner.yaml.tpl`（外部主机部署形态，与 `deploy/helm/` 集群内部署形态并列）
 - **权威设计**：docs 仓 `shared/ADR-0002-runner-install-bootstrap.md`
+
+## 9. 变更历史
+
+| 日期 | 变更 |
+| --- | --- |
+| 2026-12-04 | 文档优化：§3 补双路径任务流图（人工在场 / 无人值守）。 |

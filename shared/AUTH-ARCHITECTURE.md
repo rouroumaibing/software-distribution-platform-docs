@@ -1,6 +1,6 @@
 # 认证架构（AUTH-ARCHITECTURE）
 
-> 平台认证架构单一真源。本文取代旧「浏览器持 KC token + oidc-client-ts」模型（KEYCLOAK.md §6 时序图与 ui-05 §7.15 createdDate 检测均为该旧模型的产物，已废弃）。落地状态见 §10；决策记录见本文「变更历史」。
+> 平台认证架构单一真源。落地状态见 §10；决策记录见本文「变更历史」（旧「浏览器持 KC token + oidc-client-ts」模型的废止记录亦在变更历史）。
 
 ## 1. 两层模型
 
@@ -25,29 +25,7 @@ BFF（Backend-For-Frontend）不变：**hub 是会话权威，浏览器不持 Ke
 - **管理员切换**：console 以 Radio 单选切换（console 只展示，hub 唯一权限权威）；切换走 `PUT /api/v1/login` 写回 `settings` 表并更新 hub 内存缓存。
 - **禁切回约束**：realm 存在**已启用**的 IDP 时禁切回 `default`——IDP 联邦登录仅存在于 keycloak 模式，切回会让 SSO 用户失联（D9）。
 
-### Flow A —— default 模式（凭据面 / 强制改密可见性）
-
-```
-POST /api/v1/auth/login  {username, password}
-  → hub 调 KC password grant（client_id=登录 client sdp-console）
-  → 200 access_token  ⇒ LoginClientImpersonate 二次签发（§4）⇒ CreateSession(allowExist=false)（§4）⇒ 200 session cookie
-  → 400 "Account is not fully set up"
-       ⇒ hub 分类为 sentinel + GetUserByName 查 requiredActions
-       ⇒ 返回 400 reason=UPDATE_PASSWORD（前端切 updatePassword 模式）
-  → 401 invalid credentials ⇒ 返回 401
-```
-
-### Flow B —— keycloak 模式（会话面 / OIDC / SSO / IDP 联邦）
-
-```
-GET /api/v1/auth/login-url
-  → hub 生成 KC auth URL（含 PKCE code_challenge）+ state=uuid
-  → hub 持 code_verifier，state→verifier 映射存内存/TTL
-浏览器跳 KC 托管登录页 → 登录成功 → 回调 redirect_uri?code&state
-前端检测 oauth.code → POST /api/v1/auth/session/code {code, state}
-  → hub 用 state 取 verifier → KC token 端点 grant_type=authorization_code
-  → 200 ID/access_token ⇒ LoginClientImpersonate 二次签发（§4）⇒ CreateSession(allowExist=true)（§4）⇒ 200 session cookie
-```
+两条 Flow 的端到端链路（含强制改密分支与逐跳 file:line 证据）见 §2.1 / §2.2，共用 §4 会话建立公共尾。
 
 > required-action（含强制改密）由 Keycloak 在 **authorization endpoint 阶段**处理——KC 在发 code 之前先渲染 update-password 页。Flow B 的 code 交换对 required-action 完全无感，callback 不带任何改密信号。强制改密的结构化可见性（`reason=UPDATE_PASSWORD` → 自有改密 UX）只存在于 default 模式。
 
@@ -244,6 +222,7 @@ hub 拿到 KC 登录 client token（Flow A password grant / Flow B code 交换�
 
 | 日期 | 决策 |
 |---|---|
+| 2026-12-04 | 文档优化：正文头部「取代旧 oidc-client-ts 浏览器持 token 模型」的变更叙述移入本表（KEYCLOAK.md §6 时序图与 ui-05 §7.15 createdDate 检测均为旧模型产物，已废弃）；§2 两条 Flow 速写与 §2.1/§2.2 端到端链路去重，详细链路为唯一权威。 |
 | 2026-11-16 | **建号/改密 profile 姓名补全 + KC26 组成员端点适配**：控制变量定位 KC 26.7.4 token endpoint 在 requiredActions 清空后仍要求 `email`/`firstName`/`lastName` 三者均非空（`emailVerified` 非关键），缺字段返回 `Account is not fully set up`，UI 新建用户完成强制改密后仍进不了系统。裁定：`NewUser`/`kcUserRep` 增加三个字段，建号与改密均对空值兜底补全；同步校正 §3/D10 与实现的既有偏差（建号实际挂 `UPDATE_PASSWORD`）。另：`PUT/DELETE /groups/{gid}/members/{uid}` 在 KC26 返回 404，改用 `PUT/DELETE /users/{uid}/groups/{gid}`（204），`GET /groups/{gid}/members` 保持原端点。 |
 | 2026-11-16 | **坑 1 补充 `enabled` 零值覆盖约束**：实测 bootstrap admin 首登改密后账号被禁用（`Account disabled`）——`ClearRequiredActions` 经 `kcUserRep` 对 Keycloak `PUT /users/{id}` 做全量替换，而 `Enabled bool json:"enabled"` 无 `omitempty`，零值 `false` 被显式发送致 KC 把用户置 `enabled=false`。裁定：`kcUserRep.Enabled` 改为可空指针 `*bool` + `omitempty`，仅建号/显式启停传值；清 requiredActions 等部分更新不携带该字段，交由 KC 保留原值。root cause 定位与修复同步落 `internal/keycloak`。 |
 | 2026-11-04 | 两层设计定版：身份存储层恒为 Keycloak；协议层 `login=default\|keycloak` 互斥、默认 default，login 模式存 ConfigMap（`sdp-login-config`），未鉴权公开端点 `/api/v1/auth/config` 驱动登录页单入口，管理员 Radio 单选切换。推翻 D2「单 client 无 LoginClientImpersonate」拍板，改为双 client（登录 sdp-console / 资源 sdp-backend）+ LoginClientImpersonate 二次签发（token exchange，必做）。CreateUser 语义变更：`temporary=false` 无 requiredActions，建号直接可登录不触发改密（首登强制改密仅保留 bootstrap admin）。新增 IDP 扩展：`/realmsettings/identityprovider` 透传 KC `IdentityProviderRepresentation`，checkProviderID 白名单预留，新 IDP 走同一 code flow 链路；配已启用 IDP 禁切回 default（防 SSO 用户失联）。端点沿用 `/api/auth/*` 现有命名，不按参考项目命名（/users/login 等）重构。 |

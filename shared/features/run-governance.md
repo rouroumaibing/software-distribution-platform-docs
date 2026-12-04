@@ -8,6 +8,8 @@
 
 运行治理三缺口：① canary 回滚到指定版本缺目标来源（制品库里的"可部署版本"没有只读端点）；② 长尾/卡死 run 无自动终止，占住 target 与配额；③ 同 pipeline 可无限并发 trigger，资源争抢与重复部署冲突无约束。
 
+**核心方案**：① 制品行只读端点 `GET /components/:id/versions` 供回滚选版；② 触发体可选 `timeoutSeconds` + hub 侧超时清扫 ticker（默认关闭）批量置 Failed；③ pipeline 定义层 `concurrency_policy`（allow/queue/forbid）在 `createRun` 持久化前守卫，queue 落 `PendingQueue` + held job，由统一 ticker 唤醒。
+
 ## 2. 可部署版本（O-38）
 
 - `GET /components/:id/versions`：返回组件**可部署版本**列表（新→旧）。数据源 = `artifacts` 表中该组件 `cleanup_state<>'pending_deletion'` 的制品行，按版本去重、每版取最新一条；非全历史、非 pipeline 结构快照。
@@ -34,6 +36,18 @@
 - **排队 run 的取消**：`POST /runs/:id/cancel` 对 `PendingQueue` 为 **hub 侧本地终态**（未派发、无 runner 在途工作）：直接置 `Cancelled` + held job 退役（dead），不需要 runner 在线。
 - **runner 感知面**：`PendingQueue` 是 hub 侧状态机概念，runner 永远收不到 PendingQueue 的 run（held job 不投递）；runner 状态机/协议零改动。
 
+```mermaid
+stateDiagram-v2
+    T["触发 createRun（守卫在持久化前）"] --> Pending : allow 或 queue 未满
+    T --> PendingQueue : queue 且活跃≥N，job 落 held
+    T --> [*] : forbid 且活跃≥1，返回 409
+    PendingQueue --> Pending : SweepQueued 唤醒，held 释放
+    PendingQueue --> Cancelled : cancel（hub 本地终态，held 退役）
+    Pending --> Running : 正常派发
+    Pending --> Failed : 超时清扫（Running/PendingQueue 同样适用）
+    Running --> 终态
+```
+
 ## 5. 验证 gate
 
 - 单测（`internal/run/service`）：forbid 第二次触发 409 且不落库；queue 排队落 PendingQueue + held job、前序终态后 SweepQueued 唤醒回 Pending 并释放 job；超时清扫只打超时非终态 run（新鲜/无超时 run 不动）。
@@ -45,3 +59,4 @@
 | 日期 | 变更 |
 | --- | --- |
 | 2026-10-26 | 首次成文：O-38/O-39/O-41 行为规格，随代码落地（hub 31 包 gate 绿）。 |
+| 2026-12-04 | 文档优化：§1 补核心方案结论行；§4 补并发策略状态图。 |

@@ -8,6 +8,8 @@
 
 历史实现把 harbor 当**必装/必用**的钉死点（镜像地址硬编码 `harbor.sdpworkflow.com/sdp/*`）。目标：镜像仓库作为**可替换后端**，平台默认用 harbor 但不强制；运维可经配置切到任意兼容 OCI Distribution 的仓库（私有 harbor、云厂商镜像仓库、公网 harbor、纯 docker registry）。
 
+**核心方案**：全部镜像引用收敛为显式配置入口（env：`HARBOR_REGISTRY`/`HARBOR_PROJECT`/`SDP_JOB_IMAGE_*`/`SDP_AGENT_EXEC_IMAGE`；chart：`image.imageAddr`/`image.imagePullSecrets`），平台代码只依赖 OCI Distribution 拉/推语义，harbor 仅为默认值而非依赖。
+
 ## 2. 范围
 
 ### 2.1 In-scope

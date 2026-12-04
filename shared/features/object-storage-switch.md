@@ -270,8 +270,6 @@ artifact:
 | 前端 | `console/src/views/admin/AdminObjectStorageSettings.vue` + `console/src/api/artifact.ts`（下载 blob 直接收存）+ `console/src/views/component/tabs/ArtifactsTab.vue` |
 | 可选 NFS 供给（形态 B） | chart `templates/nfs-server.yaml` + values `artifact.nfsServer.*`（默认 `enabled: false`，启用时强制 image 与 dataStorage.storageClassName 必填） |
 
-**撤销清单（已执行）**：chart `templates/minio-{deployment,pvc,secret,service}.yaml` 4 个模板与 values `minio:` 段整体删除；values `artifact.driver` 默认值 `s3` → `filesystem`；`artifact.s3.*` 全部留空（客户自备）。
-
 ## 19. 变更历史
 
 | 日期 | 变更 |

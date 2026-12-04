@@ -28,6 +28,14 @@ hub 后端（WS 回流通道 + REST API）历史上以明文 `8080` 提供，run
 - **集群内**：runner Pod 挂 `hub.caSecretName` 所指 secret（默认 `hub-tls`）的 `ca.crt` → 经 `SSL_CERT_FILE` 注入 gorilla 默认 dialer 系统池 → 信任 hub 后端。
 - **job Pod**：runner 持有的 CA 同步为 job 所在 ns 的 `sdp-hub-ca` ConfigMap → job Pod 挂载 + `SSL_CERT_FILE` → 任务内 curl 信任 hub 后端。真实 PKI 部署（CA 为空）时整条链路 no-op，走系统信任池。
 
+```mermaid
+flowchart LR
+    SEC["secret hub-tls (ca.crt)<br/>带外信任锚"] -->|"挂载 + SSL_CERT_FILE"| R["runner Pod<br/>wss/https 信任 hub 后端"]
+    R -->|"upsert 同步"| CM["ConfigMap sdp-hub-ca (job ns)"]
+    CM -->|"挂载 + SSL_CERT_FILE"| J["job Pod<br/>任务内 curl 信任 hub"]
+    GW["Envoy Gateway"] -->|"BackendTLSPolicy<br/>CA=hub-tls ca.crt"| HUB["hub 后端 TLS :8080"]
+```
+
 ## 4. 实现机制（A 项，已落地）
 
 ### 4.1 runner chart `hub:` 合并段（`build/runner/charts/.../values.yaml:30-34`）
@@ -56,13 +64,17 @@ hub 后端（WS 回流通道 + REST API）历史上以明文 `8080` 提供，run
 ## 6. 测试与验收
 
 - **静态 gate（已满足）**：三仓 `helm template` 全绿；runner `go build/vet/test` 全绿。
-- **真集群 gate（全部闭环，2026-10-23 云上重建后回归，见 GAP 文档 §3）**：
-  - **B（已闭环）**：keycloakx `statefulset` env→args 自动追加 `--https-*` 真生效——keycloak 日志 `Listening on: https://0.0.0.0:8443`；网关 `httproute/keycloak` 上游 `keycloak:8443` 返回 200。
-  - **C（已闭环）**：重建部署链（`hce-2.0-64bit-deploy.sh`→`run.sh`）已生成 `hub-tls`/`hub-keycloak-tls` 四 secret，hub/keycloak 后端均以 TLS 起。
-  - **D（已闭环）**：envoy 用 `hub-tls`/`hub-keycloak-tls` 的 `ca.crt` 校验后端——网关上游 `hub:8080`(TLS)/`keycloak:8443` 均 `response_flags:"-"`、`upstream_transport_failure_reason:null`、SNI `www.sdpworkflow.com` 命中，`BackendTLSPolicy` CA 校验通过（运行时证伪）。
-  - **E（已闭环）**：`proxy.mode=xforwarded` 下 issuer 推导 + `KEYCLOAK_ISSUER`（钉死 `https://www.sdpworkflow.com:8443/keycloak/realms/sdp`）+ `auth.resolveHostIp` hostAlias 回归；`/keycloak/.../token` 经网关 200。
-  - **F（已闭环）**：三仓 README 扫描 `ws://hub`/`8080 明文`同型描述并同步（docs 两份权威文档已修；仓内 README 已于 2026-10-23 全量扫描：仅 `hub/README.md` 的 `HUB_ADDR` 描述更正，其余无遗留）。
-- **状态**：**A–F 全部闭环**——A 代码落盘（§5 证据）+ B–E 真集群验证（2026-10-23 云上重建后 E2E，网关 TLS 全链 200、无传输失败）+ F 仓 README 扫描同步。
+- **真集群 gate（2026-10-23 云上重建后 E2E 回归，见 GAP 文档 §3）**：
+
+| 项 | 判定证据 |
+|------|------|
+| B keycloak HTTPS | keycloakx env→args 自动追加 `--https-*`：日志 `Listening on: https://0.0.0.0:8443`；网关上游 `keycloak:8443` 返回 200 |
+| C 证书链落地 | 部署链（`hce-2.0-64bit-deploy.sh`→`run.sh`）生成 `hub-tls`/`hub-keycloak-tls` 四 secret，hub/keycloak 后端均以 TLS 起 |
+| D BackendTLSPolicy CA 校验 | 网关上游均 `response_flags:"-"`、`upstream_transport_failure_reason:null`、SNI `www.sdpworkflow.com` 命中（运行时证伪） |
+| E issuer / xforwarded | `KEYCLOAK_ISSUER` 钉死 + `auth.resolveHostIp` hostAlias 回归；`/keycloak/.../token` 经网关 200 |
+| F README 同型扫描 | 三仓扫描 `ws://hub`/`8080 明文`并同步（仅 `hub/README.md` 的 `HUB_ADDR` 描述更正，其余无遗留） |
+
+- **状态**：**A–F 全部闭环**（A 代码 §5 + B–E 真集群网关 TLS 全链 200、无传输失败 + F README 扫描）。
 
 ## 7. 决策记录（指针）
 
@@ -75,3 +87,10 @@ hub 后端（WS 回流通道 + REST API）历史上以明文 `8080` 提供，run
 - **hub chart**：`build/hub/charts/software-distribution-platform-hub/templates/httproute.yaml`
 - **权威证书契约**：docs `shared/CERTIFICATES.md` §3（`hub-tls`/`hub-keycloak-tls`）
 - **关联特性**：`runner/features/target-bootstrap.md`（集群外 CA 信任锚两态）
+
+## 9. 变更历史
+
+| 日期 | 变更 |
+| --- | --- |
+| 2026-10-23 | A–F 全部闭环（云上重建后真集群回归，证据见 §6 与 GAP 文档 §3）。 |
+| 2026-12-04 | 文档优化：§3 补信任链流程图；§6 验收叙述收拢为判定证据表；正文状态叙述收口。 |
