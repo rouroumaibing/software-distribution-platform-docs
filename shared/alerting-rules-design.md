@@ -40,7 +40,7 @@ sdp_hub_gateway_connected_targets{target=...} gauge   # 当前 WS 在线 runner 
 ## 3. 核心数据结构 / 接口定义
 
 - **hub 侧**：`metrics.SetGatewayConnectedTargets(target string, online bool)`（per-target gauge，文本导出器同款；`internal/metrics/metrics.go:112`）；通知流注入函数复用 `internal/notification` 既有写入路径，签名不变。
-- **env 仓**：`local-kind-dev/alerting/sdp-alerts.yaml`（rules）+ `sdp-alert-test.yaml`（promtool 用例）；kube-prometheus-stack 的 values 覆盖文件（可选部署形态）。
+- **env 仓**：`alerting/sdp-alerts.yaml`（rules）+ `alerting/sdp-alert-test.yaml`（promtool 用例）；kube-prometheus-stack 的 values 覆盖文件（可选部署形态）。
 - **Alertmanager webhook → hub**：`POST /api/v1/alerts/webhook`（设计端点，挂鉴权组 + webhook token），body 为 Alertmanager v2 JSON，映射为通知流条目——**端点未实现**（hub 全仓无 `alerts` 路由；属运维部署项、单独立项，见 `plans/STATUS.md` §2 O-5）；当前闭环止于 Rule → Alertmanager → 人工响应，告警暂不经 webhook 入通知流。
 
 ## 4. 一致性校验

@@ -64,7 +64,7 @@ dependencies:
 ```yaml
 # hub: build/hub/charts/.../values.yaml
 keycloak:
-  image: { repository: harbor.sdpworkflow.com/sdp/keycloak, tag: "26.7.4" }   # 镜像走 harbor（deploy-local.sh 预推），不走 quay.io
+  image: { repository: harbor.sdpworkflow.com/sdp/keycloak, tag: "26.7.4" }   # 镜像走 harbor（部署用例预推），不走 quay.io
   hostname: ""                 # 对外前端地址（KC_HOSTNAME，完整 URL 含 scheme/端口/路径）；dev 留空由 proxy 推导
   extraEnv: |                  # 首次启动的 admin 引导（见 §7）
     - name: KEYCLOAK_ADMIN
@@ -93,7 +93,7 @@ keycloak:
 
 | 参数 | 作用 | 一句话说明 |
 | --- | --- | --- |
-| `image` | 镜像 | 固定 Keycloak 26.7.4，与 chart `appVersion` 对齐；仓库走 harbor（deploy-local.sh 预推后节点从 harbor 拉） |
+| `image` | 镜像 | 固定 Keycloak 26.7.4，与 chart `appVersion` 对齐；仓库走 harbor（部署用例预推后节点从 harbor 拉） |
 | `hostname` | 对外前端地址 | KC_HOSTNAME（完整 URL 含端口/路径）；dev 留空由 `proxy` 的 `X-Forwarded-*` 推导；设了**必须带 `/keycloak` 路径**（见 §6.5） |
 | `extraEnv` | 附加环境变量 | 首次启动引导 admin 账号（`KEYCLOAK_ADMIN*`）+ `KC_HOSTNAME_STRICT=false`（dev 关 hostname 校验）+ `KEYCLOAK_HTTPS_CERTIFICATE_FILE`/`KEYCLOAK_HTTPS_CERTIFICATE_KEY_FILE`（keycloakx 检测到这对 env 时自动向 `kc.sh start` 追加 `--https-certificate-file/--https-certificate-key-file`，即开启 HTTPS 8443） |
 | `extraVolumes` / `extraVolumeMounts` | 卷 / 挂载 | 把 realm ConfigMap 挂进 `/opt/keycloak/data/import`；把 `hub-keycloak-tls` secret 挂进 `/etc/keycloak-tls`（HTTPS 证书，key= `tls.crt`/`tls.key`，CA 为 `ca.crt`） |
@@ -127,7 +127,7 @@ auth:
 | `auth.resourceClientId` | `KEYCLOAK_RESOURCE_CLIENT_ID` | **资源 client `sdp-backend`**（confidential）；hub 校验会话令牌的 `azp`/`aud` 必须等于它（双 client 二次签发的资源令牌面） |
 | `auth.loginModeSeed` | `LOGIN_MODE` | 协议层登录模式初值（`default`\|`keycloak`）；运行后经 `PUT /api/v1/login` 切换并持久化到 hub DB |
 | `auth.adminClientSecret` | `KEYCLOAK_ADMIN_CLIENT_SECRET` | hub 用 `sdp-backend` 服务账号调 Admin API（org 载体组预置 + IDP CRUD）；取值 = realm JSON 里 `sdp-backend` 的 secret 字面量；空 = 只告警不建组 |
-| `auth.trustedCASecret` | 挂载 secret 名 | dev-only：把该 secret 的 `ca.crt` 挂到 `/etc/sdp-ca` 并设 `SSL_CERT_FILE`（Go 系统信任池读该变量）；本地部署由 deploy-local.sh 建 `sdp-ca` 并 `--set` 传入 |
+| `auth.trustedCASecret` | 挂载 secret 名 | dev-only：把该 secret 的 `ca.crt` 挂到 `/etc/sdp-ca` 并设 `SSL_CERT_FILE`（Go 系统信任池读该变量）；pytest 部署用例建 `sdp-ca` 并 `--set` 传入 |
 | `auth.resolveHostIp` | hostAliases IP | dev-only：hub 解析不到 issuer 域名时，把 issuer host 指到该 IP（本地 = envoy svc ClusterIP）；生产用真 DNS，留空 |
 
 > **`auth` 与 `keycloak` 是两个不同的顶层键**，勿混。
@@ -140,7 +140,7 @@ auth:
 3. **命名空间**：hub chart 自己的模板（含 realm CM）注入 `metadata.namespace: {{ .Values.namespace }}`（默认 `sdp-workflow`）；子 chart 的资源用 `.Release.Namespace`，随 `helm -n sdp-workflow` 一并落该命名空间。
 4. **`http.relativePath` 不能用默认的 `/auth`** —— console 是 SPA，它的 OIDC 回调路由就是 **`/auth/callback`**（`console/src/router/index.ts:14`）。若 keycloak 占住 `/auth` 前缀，nginx-ingress 会按**最长前缀**把 `https://<host>/auth/callback` 路由到 **keycloak**，登录回调直接失败。故本项目改走专属前缀 **`/keycloak`**（console 侧零占用）。
    **结构性隔离 > 依赖路由优先级**：不要用"再给 `/auth/callback` 加一条更长的 console 规则"来绕——那是跨 chart 的隐式优先级，任一侧改了路径就静默失效。
-5. **`proxy.mode` 必须是 `xforwarded`，不是 chart 默认的 `forwarded`** —— Keycloak 官方语义：`forwarded` 解析 **RFC 7239 的 `Forwarded`** 头，`xforwarded` 解析 **`X-Forwarded-*`**。而本仓的入口网关 **Envoy Gateway**（本地脚手架 `local-kind-dev/deploy/gateway-sdp.yaml`，与原 nginx-ingress 行为一致）**只发 `X-Forwarded-*`**，不发 RFC 7239 `Forwarded`。用 `forwarded` 的后果：keycloak 取不到原始 scheme/host → 令牌 `iss` 被推导成集群内地址（`http://hub-keycloak-http.<ns>.svc/...`）→ hub 按配置的 issuer 校验**必然失败**。另：完全不设 `proxy-headers` 时，经代理的请求会因 origin 校验直接 **403**，所以此项必设。
+5. **`proxy.mode` 必须是 `xforwarded`，不是 chart 默认的 `forwarded`** —— Keycloak 官方语义：`forwarded` 解析 **RFC 7239 的 `Forwarded`** 头，`xforwarded` 解析 **`X-Forwarded-*`**。而本仓的入口网关 **Envoy Gateway** **只发 `X-Forwarded-*`**，不发 RFC 7239 `Forwarded`。用 `forwarded` 的后果：keycloak 取不到原始 scheme/host → 令牌 `iss` 被推导成集群内地址（`http://hub-keycloak-http.<ns>.svc/...`）→ hub 按配置的 issuer 校验**必然失败**。另：完全不设 `proxy-headers` 时，经代理的请求会因 origin 校验直接 **403**，所以此项必设。
 
 **资源命名规则**：子 chart 资源名 = `<release>-keycloak…`。默认部署 release 名为 **`hub`**（见 §4），故实际是：
 
@@ -219,7 +219,7 @@ realm 由 [`templates/keycloak-realm-configmap.yaml`](https://github.com/rouroum
 | `defaultLocale` / `supportedLocales` | `zh-CN` | 登录页默认中文 |
 | `accessTokenLifespan` 等 | 300s / 会话 1800s… | 令牌与会话生命周期（与常见默认一致） |
 | 客户端 `sdp-console` | **登录 client（浏览器 / SPA 用）**：public + PKCE(S256) + directAccessGrants（Flow A 密码直登） | 仅**发起**登录 / 换码；**不**承担 hub 验签。回调 `https://www.sdpworkflow.com/*` 与 `https://www.sdpworkflow.com:8443/*` 两个变体；不存 client secret；`baseUrl` = `/keycloak/realms/sdp/account`（随相对路径）。Flow A 用它做 password grant，Flow B 用它做 authorization code 登录 |
-| 客户端 `sdp-backend` | **资源 client（hub 验签其签发的令牌）**：confidential + service account | 双 client 模型下，hub 以它做 **token-exchange（RFC 8693）二次签发**资源令牌（会话令牌 `azp`/`aud` = `sdp-backend`），浏览器 / console 不直接用它。token-exchange 权限（允许 `sdp-console` → `sdp-backend`）由 deploy-local.sh 运行时幂等补丁开放，见 §8c |
+| 客户端 `sdp-backend` | **资源 client（hub 验签其签发的令牌）**：confidential + service account | 双 client 模型下，hub 以它做 **token-exchange（RFC 8693）二次签发**资源令牌（会话令牌 `azp`/`aud` = `sdp-backend`），浏览器 / console 不直接用它。token-exchange 权限（允许 `sdp-console` → `sdp-backend`）由 pytest 部署用例运行时幂等补丁开放，见 §8c |
 | 角色 `default-roles-sdp` | 复合角色 | 新用户默认授予（composites 仅 realm 角色 `offline_access` + 内置 `account` 客户端的 `manage-account` / `view-profile`；**不含** `uma_authorization`） |
 | 角色 `view` / `edit` / `admin` | 普通 realm 角色 | 与 hub 组件级 RBAC 的**粒度命名对齐**（授权判定仍落 hub，见 §6） |
 | 用户 `admin` | **预置的人类登录账号（bootstrap）** | realm `sdp` 下的普通用户：用户名 `admin` / 密码 **`sdp@12345`**（`temporary: true`，**bootstrap 首登强制改密**，见 §6.5 / §7），带 `default-roles-sdp` + `platform-admin` 两个 realm 角色、并挂入组 `/sdp-admin`；console 登录用它。**注意**：此 bootstrap 账号的 `temporary: true` 与「新建用户 `temporary: false`」是**两条独立路径**（见 §7.1），不要混淆 |
@@ -325,13 +325,13 @@ realm 由 [`templates/keycloak-realm-configmap.yaml`](https://github.com/rouroum
 
 ### 6.5 真对接已落地（本地 kind 全链 E2E 通过）
 
-由 `deploy-local.sh` 默认开启（`SKIP_AUTH=1` 退回 dev 姿态），**issuer 三方一字不差** = `https://www.sdpworkflow.com:8443/keycloak/realms/sdp`：
+由 pytest 部署用例默认开启（`SKIP_AUTH=1` 退回 dev 姿态），**issuer 三方一字不差** = `https://www.sdpworkflow.com:8443/keycloak/realms/sdp`：
 
 | 侧 | 配置 | 关键点 |
 | --- | --- | --- |
 | Keycloak | `keycloak.hostname: "https://www.sdpworkflow.com:8443/keycloak"`（KC_HOSTNAME，完整 URL） | ⚠️ **路径必须带上 `/keycloak`**——实测 KC 不把 `http.relativePath` 追加到 KC_HOSTNAME 后面，不带路径时 issuer 通告成 `.../realms/sdp`，网关 `/keycloak` 前缀路由下不可达 |
-| 网关 | https listener 端口 **8443**（local-kind-dev/deploy/gateway-sdp.yaml） | 与浏览器访问端口/issuer 端口三方一致；listener 443 会令 X-Forwarded-Port=443、issuer 丢端口，而 host 443 映射须重建 kind 集群 |
-| hub | `auth.keycloakIssuerUrl`（同 issuer）+ 两个 dev-only 脚手架 | ① hostAliases 指 **envoy svc ClusterIP**（`auth.resolveHostIp`）——**不能指节点 IP**：pod 只能达 nodePort 30k 段，URL 的 `:8443` 对不上；② `auth.trustedCASecret: sdp-ca`（generic secret，key `ca.crt`，由 deploy-local.sh 建）挂自签 CA + `SSL_CERT_FILE`（Go 系统信任池读该变量；注意不是 `console-tls`——那是 console nginx 用的三 key secret） |
+| 网关 | https listener 端口 **443** | issuer 推导不带端口，浏览器入口与 issuer 一致 |
+| hub | `auth.keycloakIssuerUrl`（同 issuer）+ 两个 dev-only 脚手架 | ① hostAliases 指 **envoy svc ClusterIP**（`auth.resolveHostIp`）——**不能指节点 IP**：pod 只能达 nodePort 30k 段，URL 的 `:8443` 对不上；② `auth.trustedCASecret: sdp-ca`（generic secret，key `ca.crt`，由 pytest 部署用例建）挂自签 CA + `SSL_CERT_FILE`（Go 系统信任池读该变量；注意不是 `console-tls`——那是 console nginx 用的三 key secret） |
 | console | `auth.authDisabled=false` + issuer/clientId(`sdp-console`)/redirectUri | ⚠️ helm `--set xxx=false` 解析成 **bool**，模板 `false \| default "true"` 会被 sprig 当零值顶掉——模板须先 `\| toString`（chart config.yaml 已修） |
 
 E2E 证据（全部经网关 https 或 hub API 实测）：discovery 通告 issuer 与配置一字不差；无 token 调 hub API 401（直连与走网关皆验）；带 token `GET /targets` 200、`POST /orgs` 201 且 KC 自动出现 `/org:e2e-auth` 组（provisioner 经公网 issuer 走 Admin API 全链）；console `config.js` 三键注入正确。
@@ -414,13 +414,13 @@ kill %1 2>/dev/null
 - **症状**：登录 Keycloak account 控制台（`/keycloak/realms/sdp/account`）后页面顶部红条 `Danger alert: 发生错误 Server responded with an invalid status`，控制台内所有数据加载失败。
 - **根因**：account REST API 校验 token 的 `aud` 必须含 `account`；`roles` scope 的 audience-resolve mapper 会**排除 token 自身的 client**，因此 account client 自己签发的 token `aud=null`（对照组：sdp-console token 经同一 mapper 获得 `aud=["account"]`，调同一 API 返回 200）。KC 26.7.4 自动创建的 account client 未内置 audience mapper——master 原生 realm 同样复现，属版本内置缺陷而非 realm 种子问题。
 - **修复**（幂等）：经 master admin API 给 account client 追加 protocol mapper `{name: "account audience", protocolMapper: "oidc-audience-mapper", config: {included.client.audience: "account", access.token.claim: "true"}}`。mapper 落 DB，KC 重启不丢；`--import-realm`（IGNORE_EXISTING）不动已存在 client 的 mapper。
-- **自动化**：`env/local-kind-dev/deploy-local.sh` stage_components 在 keycloak ready 后自动执行该补丁（查重→缺才建），fresh deploy 与存量集群重跑部署段均覆盖。
+- **自动化**：pytest 部署用例在 keycloak ready 后自动执行该补丁（查重→缺才建），fresh deploy 与存量集群重跑部署段均覆盖。
 
 ## 8c. 运维：双 client 模型下开放 `sdp-backend` 的 token-exchange 权限
 
 - **为什么需要**：双 client 模型（§5）下，hub 要以资源 client `sdp-backend` 对 `sdp-console` 拿到的令牌做 token-exchange（RFC 8693）二次签发。Keycloak 默认**只允许 client 交换自身令牌**，跨 client 交换须在目标 client（`sdp-backend`）上**开启 token-exchange 权限并授权源 client（`sdp-console`）**。
 - **权限形态**：token-exchange 是目标 client 的**细粒度授权（authz resource-server）设置**，无法可靠用静态 realm JSON 的 `permissions` 字段表达（需 authz policy/scope  machinery，导入易失败）。故**不在 realm JSON 里预置**，改由运行时幂等补丁开放——与 §8b 同源机制。
-- **补丁逻辑**（由 `deploy-local.sh` stage_components 在 keycloak ready 后执行，随双 client 实现一并落地）：
+- **补丁逻辑**（由 pytest 部署用例在 keycloak ready 后执行，随双 client 实现一并落地）：
   1. 经 master admin 拿 token；
   2. 取 `sdp-backend` client 的 token-exchange scope permission（`clients/{sdp-backend-id}/authz/resource-server/permission/scope` 中 `scopes` 含 `token-exchange` 的那条）；
   3. 缺则创建（resource=`client.resource.{sdp-backend-id}`、`scopes=["token-exchange"]`、`decisionStrategy=AFFIRMATIVE`），并挂一条 **client policy**（type=client，`clients=["sdp-console"]`）授权来源；
@@ -444,3 +444,4 @@ kill %1 2>/dev/null
 | 2026-11-03 | 新增 §8b：account client 补 `aud=account` audience mapper（KC 26.7.4 内置缺陷——roles scope audience-resolve 排除自身 client，account 控制台自身 token aud=null → 控制台全 API 401，症状 "Server responded with an invalid status"）；deploy-local.sh stage_components 落幂等自动补丁（实测：删 mapper → 重跑重建 → GET /account/ 200） | 用户浏览器实测报错；master 原生 realm 复现排除种子问题，定位为版本内置缺陷 |
 | 2026-10-22 | 设计裁定：keycloak 后端改真 HTTPS——`keycloak.extraEnv` 增 `KEYCLOAK_HTTPS_CERTIFICATE_FILE`/`KEYCLOAK_HTTPS_CERTIFICATE_KEY_FILE`（keycloakx 检测到该对 env 自动追加 `--https-*` 启动参数）、`extraVolumes/extraVolumeMounts` 挂 `hub-keycloak-tls` 到 `/etc/keycloak-tls`；`keycloak-httproute.yaml` 后端端口 80 → 8443 并新增 `BackendTLSPolicy`（target `hub-keycloak-http:8443`，CA=`hub-keycloak-tls`）；§4 验证命令与端口转发同步指向 8443 | 用户裁定 hub 与 keycloak 后端一并改真 TLS 并各配 BackendTLSPolicy；keycloak 证书由 cert-create.sh 新增 `hub-keycloak-http` 组件生成 |
 | 2026-10-27 | kind 集群端到端验证发现并修复：realm 种子 `defaultClientScopes` 沿用 KC 24 前旧清单、缺 `basic` scope（KC 25+ access token 的 `sub` mapper 在该 scope），导致业务客户端 token 无 `sub`、hub 鉴权路由恒 401；种子两处补 `"basic"` 并加防回退注释，新增 §8 既有集群手工补挂操作（幂等脚本） | hub 对外 401 的根因定位（id_token 有 sub、access_token 无 sub 为判别特征）；`--import-realm` 不覆盖存量 realm，既有集群须手工补挂 |
+| 2026-12-04 | 清理本地 kind 脚手架：token-exchange 补丁与 sdp-ca 自动化真源收敛为 pytest 部署用例；网关 https listener 端口表述改为云上 443。 | 用户指令移除 local-kind-dev，引用真源收敛 |

@@ -1,7 +1,7 @@
 # ADR-0001：Runner 首连自注册（bootstrap-on-first-connect）
 
 - 状态：已采纳
-- 关联：`DATA-MODEL.md` §9.9（enroll-token 引导，**消费端留守 queued**，§16.5 裁定）、`API-REFERENCE.md`「网关鉴权偏弱」⚠️ 标注、`deploy-local.sh` §9 target 注册
+- 关联：`DATA-MODEL.md` §9.9（enroll-token 引导，**消费端留守 queued**，§16.5 裁定）、`API-REFERENCE.md`「网关鉴权偏弱」⚠️ 标注、pytest 部署用例 target 注册段
 - 落码：hub `internal/gateway/gateway.go` ServeWS + `internal/target/service/target.go` Enroll；runner `pkg/connector/client.go` WithEnrollInfo + `cmd/runner/main.go` TARGET_VENDOR/TARGET_REGION
 
 ## 1. 背景与问题
