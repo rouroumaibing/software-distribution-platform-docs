@@ -52,7 +52,7 @@
 机制：`target` 既是 DB 注册行又是被管机器；`agent` 既是 runner 进程身份，又是接入通道，又是 `agent_ops` 的操作主体（另见 `runner/api/v1alpha1/protocol.go:26,43`）。
 简化：定一条硬映射并写进共享术语表——`target=注册行 / agent=runner 进程 / access=通道`，代码中只保留 `runner` 与 `RunnerOp` 两个新标识符。
 
-**A3. `Service` 与分层 service 撞名，产生 `ServiceService` — 严重度：中**
+**A3. `Service` 与分层 service 撞名，产生 `ServiceService` — 严重度：中（已修复：应用层类型改名 `Catalog`，`ServiceService` 不复存在）**
 证据：`hub/internal/catalog/models/service.go:10`、`hub/internal/catalog/service/service.go:65`。
 机制：领域「服务树服务」和架构层 `service` 同词，出现 `NewServiceService`；前端需求文档又写「Service 级变量组」（`docs/console/features/ui-09-backend-deps-api-contract.md:115`），后端无同名资源。
 简化：领域对象改名 `ServiceNode` / `CatalogEntry`，文档统一写 `components（组件）`。

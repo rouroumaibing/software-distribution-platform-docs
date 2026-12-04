@@ -32,7 +32,7 @@
 | 词 | 规范所指 | 权威落点 |
 | --- | --- | --- |
 | **components（组件）** | 领域对象 `components`：服务树叶子，绑定一个 git 仓库；文档统一写 `components（组件）`。 | `shared/DATA-MODEL.md` §9.0 术语消歧表「组件」、§1 |
-| **service（服务）** | 服务树中的服务节点（`services`）。代码里 `service` 同时是架构层包名（如 `hub/internal/catalog/service`），与领域「服务树服务」同形从而出现 `ServiceService`；引用时写「服务（service，服务树节点）」或「service 包（架构层）」。 | `shared/DATA-MODEL.md` §1；`shared/ACCOUNT-PERMISSION-MODEL.md` |
+| **service（服务）** | 服务树中的服务节点（`services`）。代码里 `service` 同时是架构层包名（如 `hub/internal/catalog/service`），为避免同形歧义，catalog 应用层类型命名为 `Catalog`（不再是 `ServiceService`）；引用时写「服务（service，服务树节点）」或「service 包（架构层）」。 | `shared/DATA-MODEL.md` §1；`shared/ACCOUNT-PERMISSION-MODEL.md` |
 | **平台组件** | hub / console 这类平台自身构件，不进服务树模型；runner 是接入侧代理组件，**不属平台自身**。 | `shared/DATA-MODEL.md` §9.0 术语消歧表「组件」、§9.3 / §9.4 |
 | **Service 级变量组** | 前端需求用词：共享变量组首批落在 Service 级（Org 级强管控延后）；后端无同名资源，底层实体是 `credentials` 加待建的变量组。 | `console/features/ui-09-backend-deps-api-contract.md` 附 A 补充 N-26 |
 

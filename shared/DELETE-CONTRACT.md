@@ -31,10 +31,10 @@
 | 级联不满足 | `409` | `{ "reasons": [ "platform-eng / svc-a / comp-web：2 条流水线、1 个环境未清理", … ] }`（`reasons` 为逐层、含路径的未清理清单，层级从最深层向上收集） |
 
 ### 1.3 实现态（更新，source-grounded 核对 hub 代码）
-- `DELETE /services/:id` —— `internal/catalog/service/service.go` `ServiceService.Delete`：✅ **已落地**。经窄接口 `ActiveRunCounter.CountActiveByService`（下钻 component → pipeline → run）计数，有活跃 phase → `409 + {reasons}`；否则软删。**不**对"有下级 component"拒绝（§6.4 结论 2：级联软删）。
+- `DELETE /services/:id` —— `internal/catalog/service/service.go` `Catalog.Delete`：✅ **已落地**。经窄接口 `ActiveRunCounter.CountActiveByService`（下钻 component → pipeline → run）计数，有活跃 phase → `409 + {reasons}`；否则软删。**不**对"有下级 component"拒绝（§6.4 结论 2：级联软删）。
 - `DELETE /components/:id` —— `internal/component/service/component.go` `ComponentService.Delete`：✅ **已落地**。同上，经 `CountActiveByComponent` 计数；有活跃运行 → `409 + {reasons}`；否则软删（`Base.DeletedAt`）。
 - `DELETE /environments/:id` —— `internal/environment/service/environment.go` `EnvironmentService.Delete`：✅ **已落地（告警式，非拒绝）**。删前统计该环境的配置覆盖条数并以 `applog.Warnf` 记结构化告警日志（**非 `audit_log` 表**），随后硬删（§6.4 #8）；其配置历史行因 FK 已摘（B-14）而存活。
-- **部分落地（更新）**：§6.4 的"域内级联软删"中 **service→component 段已实现并真集群验证**——`ServiceService.Delete` 在同一事务内级联软删下级 component、硬删 `component_role_bindings`（实测 DB 侧两表 `deleted_at` 时间戳一致、bindings 零残留）；缺陷登记与后续范围（org→service、制品/对象处理）见 `plans/STATUS.md` §16.3。
+- **部分落地（更新）**：§6.4 的"域内级联软删"中 **service→component 段已实现并真集群验证**——`Catalog.Delete` 在同一事务内级联软删下级 component、硬删 `component_role_bindings`（实测 DB 侧两表 `deleted_at` 时间戳一致、bindings 零残留）；缺陷登记与后续范围（org→service、制品/对象处理）见 `plans/STATUS.md` §16.3。
 - **事务性保障（§4.2 步骤 5）已落地**：活跃运行判定经 `guard func(tx *gorm.DB) error` 回调收进级联事务内复检（`cascade.Deleter.DeleteComponentSubtree / DeleteServiceSubtree` 在触碰任何行之前执行 guard，报活跃 run 即整体回滚返回 409），并发插入无从绕过校验；service 层 fast-path 409 仅作 UX 前置（`plans/STATUS.md` §2 #12 已收口，移入 §1）。
 - 新 console（Vue3 重写版）当前**无服务树删除入口**：`ServiceTreeView.vue` 无删除流、`src/api/catalog.ts` 未封装树删除端点。后端契约（§1.3，`409+{reasons}`）已就绪，删除 UI 属 console 迭代项（`plans/STATUS.md` §2 #13）。
 
@@ -86,7 +86,7 @@
 2. **计数接口（仿 `PipelineRunExistence`）**：为 component / service / release(env) 定义 `CountByX` 接口，在装配处注入具体 repo（保持 service 层不直连 DB）。
 3. **service 层级联校验（事务内）**：
    - `ComponentService.Delete`：注入 `PipelineCounter` / `EnvironmentCounter`，`Delete` 前计数 > 0 → `409 + reasons`（如 "N 条流水线、M 个环境未清理"）。
-   - `ServiceService.Delete`：注入 `ComponentCounter`（或递归收集 component→pipeline/env 汇总），有残留 → `409 + reasons`（逐层含路径）。
+   - `Catalog.Delete`：注入 `ComponentCounter`（或递归收集 component→pipeline/env 汇总），有残留 → `409 + reasons`（逐层含路径）。
    - `OrgService.Delete`：注入 `ServiceCounter`；**决策点**——org 现为软删（保留恢复窗口），软删是否也强制级联校验需产品确认（建议：软删不强制，但标记不可恢复的硬删走校验）。
 4. **对齐 N-5（流水线删除语义）**：`PipelineService.Delete` 仅对 running/waiting（活跃 phase）拒绝，按 `phase` 计数（`CountActiveByPipeline(id, activePhases)`）；历史运行不阻塞（解除编排关联、日志保留）。
 5. **事务原子性**：级联校验 + 删除置于同一事务（`db.Transaction(func(tx *gorm.DB) error { … })`），避免"校验通过后、删除前"被并发插入。`cascade.Deleter.DeleteComponentSubtree / DeleteServiceSubtree` 接受 `guard func(tx *gorm.DB) error` 回调，活跃运行计数在级联事务内执行；service 层保留 fast-path 409 供 UX，事务内 guard 返回 409 时整体回滚，并发插入无从绕过校验。
