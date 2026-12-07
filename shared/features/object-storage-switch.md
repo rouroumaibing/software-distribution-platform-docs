@@ -107,7 +107,7 @@ hub 代码只认 `Store` 接口；共享盘与对象存储"从哪来"是部署�
 
 | 形态 | 供给 | 适用 | 代价 |
 | --- | --- | --- | --- |
-| A（首选） | 客户已有 RWX 存储（NFS / SFS / CephFS）→ 制品 PVC 直接挂载 | 有现成共享盘的环境 | 零新组件 |
+| A（首选） | 客户已有 RWX 存储（NFS / SFS / CephFS）→ 制品 PVC 直接挂载；NFS 场景由 chart `artifact.source=nfs` 渲染**预置静态 PV/PVC**（`nfs.server/path` + mountOptions，volumeName 绑定，不做动态供给、不按副本建卷，多副本共享同一 PVC） | 有现成共享盘的环境 | 零新组件 |
 | B（兜底） | chart 可选依赖：nfs-ganesha StatefulSet 把节点盘导出为集群内 RWX PVC | 无现成共享盘的私有化环境一键自供 | 多一个常驻工作负载 |
 | C（规模） | 客户自备 S3 兼容存储（OBS / OSS / COS / MinIO / SeaweedFS） | 大规模 / 多云 / 已有对象存储 | 切换与凭据管理（§13） |
 
@@ -123,7 +123,8 @@ hub 代码只认 `Store` 接口；共享盘与对象存储"从哪来"是部署�
 PVC 没挂载成功时，程序可能静默写进容器本地盘，重启后制品全丢。启动时检查：
 
 1. 根目录存在且可写（写临时文件再删除）。
-2. 读取 `.store-id`：首次启动生成并写入；之后与数据库记录的 store id 比对，不一致（挂了空卷 / 换了卷）则拒绝启动。
+2. 读取 `.store-id`：首次启动生成并写入；之后与平台设置 `platform_settings` 键 `artifact_fs_identity` 的记录比对，不一致（挂了空卷 / 换了卷）则拒绝启动。记录缺失视为首启：持有集群租约的副本以 compare-and-set 写入受限 key（`platform.Load/SaveArtifactFsIdentity`，只允许写该键、冲突即拒绝），standby 副本等待记录出现或自己接管租约，超时（30s）拒绝启动；单实例（未启用协调）直接登记。
+3. `.store-id` 的创建是原子的（`O_EXCL`）：多副本共享 RWX 卷同时首启时恰好一个副本胜出，其余重读胜者 id 收敛到同一值；败者读到"文件已在、内容未落"的窗口先短等写者落盘，空状态持续超时限才按崩溃残骸截断重写。DB 记录比对是错配的最终防线（fail-closed），文件级协议只保证收敛。
 
 ## 8. 上传流程（两阶段 + 数据库配合）
 
@@ -175,6 +176,13 @@ artifact:
   driver: filesystem        # filesystem | s3（"local" 保留为兼容别名）
   localRoot: /data/artifacts
   pvcEnabled: true          # driver=filesystem 时挂载 artifacts PVC
+  source: pvc               # pvc=动态供给（accessModes/storageClassName）| nfs=预置静态 PV/PVC
+  nfs:                      # source=nfs 时生效：server/path 必填（缺任一渲染失败）
+    server: ""
+    path: ""
+    storage: ""             # PV 声明容量 / PVC 申请量；空取 artifact.storage
+    pvName: ""              # 静态 PV 名；空取 <component>-artifacts-nfs
+    mountOptions: ["vers=4.1", "hard", "timeo=600", "retrans=2"]
   publicUrl: https://www.sdpworkflow.com:8443
   maxSize: 2147483648       # 单次流式上传请求体上限（字节），env ARTIFACT_STORE_MAX_SIZE
   storage: 10Gi
@@ -237,6 +245,7 @@ artifact:
 - 跨副本 30 秒收敛窗口内不同副本可能短暂使用不同后端；上传键空间不重叠，窗口内无冲突。
 - FS 多副本依赖 RWX 存储类；云上无合适 RWX 时应转用 S3 后端而非降级运行。
 - `.tmp` 与数据同盘是 rename 原子性的前提；PVC 扩容或迁移时须整体迁移（`.store-id` 校验会拦住错挂空卷的启动）。
+- NFS 预置静态卷（形态 A `source=nfs`）的运维边界：**UID/权限**——hub 容器以 root 写入，服务端 root_squash 会把写操作映射为匿名 UID，导出目录须对该 UID 可写（或经 mountOptions anonuid/all_squash 显式约定）；**单点**——单个 NFS server 是可用性单点，制品写入在其宕机期间失败（hard 挂载下挂起而非丢数据）；**不迁移**——换 server/路径不做字节搬运，`.store-id` 与 DB 比对会拦下指向旧数据的错配启动，搬数据须运维手动整体复制（含 `.store-id` 与 `.tmp`）。kubelet 挂载要求**每个集群节点**装 nfs-utils（部署用例有部署节点预检与真实 mount 探针，节点侧由收敛断言兜底）。
 
 ## 17. 测试与验收
 
@@ -267,6 +276,9 @@ artifact:
 | runner 上传/消费脚本 | `runner/pkg/executor/job_builder.go`：main 容器注入 `SDP_RUN_ID` + `SDP_HUB_TOKEN`，任务脚本 `curl -T <file> $SDP_HUB_BASE_URL/api/v1/runs/$SDP_RUN_ID/artifacts/<name>`；consume 下载保留 G-6 storage-url 通道（过渡期） |
 | runId 透传链 | hub `runnerproto.ApplyPipelineRunPayload.RunID`（dispatch 时取 run.ID）→ runner `PipelineRun.spec.hubRunID`（apply_handler 落 CR）→ `TaskRun.spec.hubRunID`（buildTaskRun 拷贝）→ Job env `SDP_RUN_ID`；CRD bases 同步 `hubRunID` 字段 |
 | 孤儿宽限期删除 | hub `internal/artifact/service/reconcile.go`（`WithDeletion(deleter, grace)`，mtime 早于宽限期才删，mtime 未知一律保留）+ `ARTIFACT_ORPHAN_GRACE_SECONDS`；deleter 缺省时退化为 report-only |
+| `.store-id` 原子创建 + DB 比对 | hub `internal/artifact/storage/local.go`（`ensureStoreID` O_EXCL + 空标记等待/残骸重写）；wiring 层 `cmd/hub/wire.go`（`ensureFsStoreIdentity` 四状态决策 + 集群租约等待）+ `internal/platform/setting_store.go`（`Load/SaveArtifactFsIdentity` 受限 CAS 访问器，键 `artifact_fs_identity`） |
+| 预置静态 NFS PV/PVC（形态 A 产品化） | chart `templates/artifacts-pvc.yaml`（source=pvc 动态供给 + RWO×多副本 fail-fast / source=nfs 静态 PV+volumeName 绑定 PVC，PV 带 `helm.sh/resource-policy: keep` 与 Retain）+ values `artifact.source` / `artifact.nfs.*` |
+| 部署用例 NFS 预检与组合 | pytest `TestCase/ssh/test_deploy_sdp.py`：2049 探测 → `ensure_nfs_utils`（mount.nfs 预检 + 自举安装）→ `check_artifact_nfs_real_mount`（部署节点真实 mount，PV 同款 mountOptions）→ 收敛断言 PVC 绑定 volumeName == `artifact_nfs.pv_name`（`--set artifact.source=nfs ...` 注入，不再用例内 apply PV） |
 | 前端 | `console/src/views/admin/AdminObjectStorageSettings.vue` + `console/src/api/artifact.ts`（下载 blob 直接收存）+ `console/src/views/component/tabs/ArtifactsTab.vue` |
 | 可选 NFS 供给（形态 B） | chart `templates/nfs-server.yaml` + values `artifact.nfsServer.*`（默认 `enabled: false`，启用时强制 image 与 dataStorage.storageClassName 必填） |
 
@@ -281,3 +293,4 @@ artifact:
 | 2026-12-02 | runner API 流式迁移 + 孤儿宽限期删除：hub dispatch 携带 `RunID`（payload 顶层新字段），经 `PipelineRun.spec.hubRunID` → `TaskRun.spec.hubRunID` → Job env `SDP_RUN_ID` 透传（CRD bases 同步），main 容器补注 `SDP_HUB_TOKEN`（修复 auth ON 时任务脚本无凭据缺口）；任务脚本上传契约改为 `curl -T` 流式端点，consume 下载保留 G-6 storage-url 过渡。reconciler 增 `WithDeletion(deleter, grace)`：仅删 mtime 早于宽限期（默认 24h，`ARTIFACT_ORPHAN_GRACE_SECONDS` 可调）的孤儿，mtime 未知一律视为宽限内不删，删除失败计入 Failed 并留观察清单下趟重试；deleter 缺省退化为 report-only。S3 `ListObjects` 补填 ModTime（宽限期判定依赖）。RWO×多副本护栏：artifacts PVC 模板 fail-fast（默认 2 副本 + filesystem + RWO 组合不自洽，报错给出 RWX SC / nfsServer / s3 三出路），pytest config 补显式 `artifact.pvcEnabled=false`。 |
 | 2026-12-02 | 多实例收尾：对账（Reconciler）与 GC 的 `Run` 增加 leader 门控参数（`wireArtifactBackground` 传 `coordGate(coord)`，与 `wireAgentOpReconciliation` 同型）——设计 §11"多副本锁"自此接线闭环，此前每个副本都在全量扫描共享对象存储；单实例（无 Coordinator）不门控行为不变。legacy 签名 PUT 路由暂存文件由数据目录确定性 `<key>.part` 改为 `.tmp/legacy-<uuid>`：失败残留归 CleanTmp 统一回收（此前 `.part` 无任何清扫路径、ListObjects 又排除之，静默累积），并消除并发同键上传互相覆写同一暂存文件的竞态。 |
 | 2026-12-02 | §17 增补验证矩阵（形态 × 环境能力分派，对标 conformance profiles）：默认形态验证场=本地 kind（RWO 单副本 / 形态 B 多副本）；RWO-only 云上显式 `pvcEnabled=false`；S3 形态验证两级（协议级任意兼容端点先行，生产级真 OBS 验权限边界）——S3 接入验证不阻塞在云资源到位前。 |
+| 2026-12-07 | 形态 A 产品化 + `.store-id` DB 比对收口：chart 增 `artifact.source: pvc\|nfs` 与 `artifact.nfs.{server,path,storage,pvName,mountOptions}`——nfs 走预置静态 PV/PVC（volumeName 绑定、RWX、Retain + `helm.sh/resource-policy: keep`、不做动态供给、不按副本建卷、多副本共享同一 PVC），RWO×多副本 fail-fast 只挂 source=pvc；部署用例删用例内 PV apply，补 nfs-utils 预检（自举安装，缺失 fail 不 SKIP）与真实 mount 探针（PV 同款 mountOptions）；Go 不新增 driver、不动 Store 接口，`ensureStoreID` 改 O_EXCL 原子创建（败者重读收敛、空标记先等后重写），wiring 层新增 `ensureFsStoreIdentity`（platform_settings 键 `artifact_fs_identity` 受限 CAS 读写 + 集群租约串行首启登记，四状态 fail-closed），运行时切换仍限 S3。风险口径：UID/root_squash、单 NFS 单点、迁移不自动搬字节（§16）。裁定与探索证据见 `plans/ARTIFACT-NFS-SOURCE-{exploration,gap-analysis,execution-plan}.md`。 |
