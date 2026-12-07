@@ -1,5 +1,5 @@
-> **来源**：[plans/target-runtime.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/target-runtime.md)（O-40 设计草案）；上游裁决 `DATA-MODEL.md` §9（targets 语义）与 `shared/ADR-0001-runner-first-connect-enrollment.md`（agent 通道身份）。
-> **拆分说明**：plans 文档是**设计起草记录**，本文件是**行为规格**（target 三种接入模式如何注册、校验、与 agent 通道共存）。
+> **来源**：行为规格唯一权威（原 plans/target-runtime.md 草案已随 O-40 落地删档，裁定记录见 `old/UNIMPLEMENTED-ANALYSIS-2026-10-23.md`）；上游裁决 `DATA-MODEL.md` §9（targets 语义）与 `shared/ADR-0001-runner-first-connect-enrollment.md`（agent 通道身份）。
+> **拆分说明**：本文件是**行为规格**（target 三种接入模式如何注册、校验、与 agent 通道共存）；设计起草证据与钢人记录见 `old/UNIMPLEMENTED-ANALYSIS-2026-10-23.md`。
 > **铁律**：本文件**只追加**——新增修订轮次追加到文件尾，禁止改写历史段落；状态判断一律以 [plans/STATUS.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/STATUS.md) 为准，本文件只维护行为规格。
 
 ---

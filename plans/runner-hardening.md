@@ -1,8 +1,6 @@
-> **性质**：计划（**未实现，草稿**）。状态以 [plans/STATUS.md O-31/O-32/O-33](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/STATUS.md) 为准。
-> **来源**：原 `plans/GAP-FEASIBILITY-STEELMAN-2026-10-20.md`（A2/F3.2、F3.1、F1.1）与 `plans/PLAN-DRAFT-ACTIONABLE-2026-10-20.md`（O-31/O-32/O-33）已删档，其论据已并入本计划文档；状态以 STATUS 为准。
-> **拆分**：O-33 已落地的「per-target 三态鉴权」部分见 [runner/features/per-target-auth.md](../runner/features/per-target-auth.md)；本文件为 O-31/O-32 的完整设计与 O-33 的**未落地「缩窄版」**设计。
-> **铁律**：本文件只追加；状态判断一律以 STATUS 为准，本文件维护计划规格。
-> **文档命运裁定（2026-10-23 分析）**：O-31/O-32/O-33 **FILL/KEEP** —— 设计已实质、可落地；O-33 现状表述已就地修正（三态鉴权已落地，本文件为加法缩窄）。
+> **性质**：活跃设计草案（O-33 加法缩窄版，未实现）。状态以 `plans/STATUS.md` §2 #33 为准。
+> **拆分**：O-31/O-32 已落地，行为规格见 `shared/features/runner-task-hardening.md`；O-33 已落地的「per-target 三态鉴权」见 [runner/features/per-target-auth.md](../runner/features/per-target-auth.md)，本文件仅维护未落地的「缩窄版」设计。
+> **铁律**：状态判断一律以 STATUS 为准，本文件维护设计草案。
 
 ---
 

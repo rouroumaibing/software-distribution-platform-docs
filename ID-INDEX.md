@@ -60,12 +60,12 @@
 | --- | --- |
 | O-17 / O-18 / O-22 | `plans/STATUS.md` §2 行（G-3 / G-4 follow-up；HARBOR 余量见 `plans/HARBOR-REGISTRY-INTEGRATION-2026-09-28.md`、`plans/HARBOR-DEPENDENCY-GAP-2026-10-20.md`） |
 | O-24 ~ O-30 | `plans/STATUS.md` §2 行；云上重置/清理见 `env/log/2026-10-20-cleanup.md` |
-| O-31 / O-32 / O-33 | `plans/runner-hardening.md` |
-| O-34 / O-35 | `plans/observability-security.md` |
-| O-36 | `plans/notification-webhook.md` |
-| O-37 | `plans/data-lifecycle.md` |
-| O-38 / O-39 | `plans/release-governance.md` |
-| O-40 / O-41 | `plans/target-runtime.md` |
+| O-33 | `plans/runner-hardening.md`（活跃草案） |
+| O-31 / O-32 | `shared/features/runner-task-hardening.md`（行为规格）；O-33 草案见 `plans/runner-hardening.md` |
+| O-34 / O-35 / O-37 | `shared/features/api-edge-hardening.md` |
+| O-36 | `shared/features/notifications.md` |
+| O-38 / O-39 / O-41 | `shared/features/run-governance.md` |
+| O-40 | `shared/features/target-access-modes.md` |
 | O-42 | `plans/GAP-GATEWAY-POLICY-2026-10-26.md` |
 
 ## 5. 使用约定

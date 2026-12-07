@@ -18,7 +18,7 @@
 - 证书信任（ca-trust）与镜像拉取凭据经 chart `imagePullSecrets` 注入。
 
 ### 2.2 Out-of-scope
-- **② Build→Harbor 对接**：registry 配置入口 + `REGISTRY_*` 注入 + docker login 凭据 + image 制品命名约定——首个真实构建推送需求出现再拍板 scope（STATUS O-22② 维持登记，B2 决议 2026-10-12 不开发）。
+- **② Build→Harbor 对接**：registry 配置入口 + `REGISTRY_*` 注入 + docker login 凭据 + image 制品命名约定——首个真实构建推送需求出现再拍板 scope（STATUS O-22② 维持登记，B2 决议：不开发）。
 - harbor 正规 CA 根治 + sdp 项目转 private（STATUS O-29，chart `imagePullSecrets` 支持未实现）。
 
 ## 3. 可配置入口（替换点）
@@ -47,17 +47,17 @@
 | 任务镜像四件覆盖位 | `runner/build/runner/charts/.../values.yaml:46-51`（`jobImages`）+ `deployment-runner.yaml` 注入 `SDP_JOB_IMAGE_*` |
 | 组件镜像 `imageAddr` 覆盖 | `runner/build/runner/charts/.../values.yaml:9-15` |
 | 拉取凭据 `imagePullSecrets` | 同上 `image.imagePullSecrets` |
-| 五镜像入库（harbor） | STATUS O-22①（postgres/keycloak/hub/runner/console 经 node containerd 推入 harbor，全栈 5 pod 自 harbor 拉取 Running，2026-10-08 部署验证） |
+| 五镜像入库（harbor） | STATUS O-22①（postgres/keycloak/hub/runner/console 经 node containerd 推入 harbor，全栈 5 pod 自 harbor 拉取 Running，云上部署验证） |
 
 ## 6. 留守项（开放）
 
-- **O-22② Build→Harbor 对接**：registry 配置入口 + `REGISTRY_*` 注入 + docker login 凭据 + image 制品命名约定。触发 = 首个真实"构建产物推送到可配置 registry"需求。B2 决议 2026-10-12：维持登记，本轮不开发。
+- **O-22② Build→Harbor 对接**：registry 配置入口 + `REGISTRY_*` 注入 + docker login 凭据 + image 制品命名约定。触发 = 首个真实"构建产物推送到可配置 registry"需求。B2 决议：维持登记，不开发。
 - **O-29 harbor 正规 CA + sdp 转 private**：chart `imagePullSecrets` 支持未实现，阻塞 private registry 拉取。
 
 ## 7. 测试与验收
 
 - **静态**：values 覆盖位与 chart 注入点齐全；`helm template` 全绿。
-- **部署**：全栈 5 pod 自 harbor 拉取 Running（2026-10-08 已验）。
+- **部署**：全栈 5 pod 自 harbor 拉取 Running（云上已验）。
 - **可替换验证**：换 `imageAddr` 指向其他 OCI 仓库 + 配 `imagePullSecrets` 拉取成功（属运维验收，待首个非 harbor 仓库需求时补）。
 
 ## 8. 决策记录（指针）

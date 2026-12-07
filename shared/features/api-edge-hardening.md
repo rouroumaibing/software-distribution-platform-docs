@@ -1,5 +1,5 @@
-> **来源**：[plans/observability-security.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/observability-security.md)（O-34/O-35 设计草案）与 [plans/data-lifecycle.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/data-lifecycle.md)（O-37 设计草案）；保留 GC 骨架范本 `hub/internal/artifact/service/gc.go`（`ArtifactGC`）。
-> **拆分说明**：plans 文档是**设计起草记录**，本文件是**行为规格**（API 边界防护三件套 + 数据保留 GC 如何工作）。O-35（结构化日志）尚未实施，见 §5 登记项。
+> **来源**：行为规格唯一权威（原 plans/observability-security.md、plans/data-lifecycle.md 草案已随 O-34/O-35/O-37 落地删档，裁定记录见 `old/UNIMPLEMENTED-ANALYSIS-2026-10-23.md`）；保留 GC 骨架范本 `hub/internal/artifact/service/gc.go`（`ArtifactGC`）。
+> **拆分说明**：本文件是**行为规格**（API 边界防护三件套 + 数据保留 GC + 结构化日志如何工作）；O-35 已实施（见 §5）。
 > **铁律**：本文件**只追加**——新增修订轮次追加到文件尾，禁止改写历史段落；状态判断一律以 [plans/STATUS.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/STATUS.md) 为准，本文件只维护行为规格。
 
 ---
@@ -33,12 +33,13 @@ API 边界此前无安全响应头、无限流、无 CORS 白名单；审计日�
 
 - **与 O-26 备份协同**：GC 删的是"过保留期的历史数据"，备份策略独立评估；两者都默认关闭，运维显式开启。
 
-## 5. 登记项（未实施）
+## 5. 结构化日志（O-35，已实施）
 
-- **O-35 结构化日志**：统一 JSON schema（level/time/msg/component/scope/trace_id）→ hub `applog` 补字段 → runner 对齐；采集端点约定 stdout，后端（Loki/ES）留待 B1 立项。
+统一 JSON schema：单行 `{"time","level","component","scope","msg"}`（trace_id 预留，缺省不输出）。hub `internal/common/logger` 加 `LOG_FORMAT=json`（jsonLineWriter 包装 klog 行输出）；runner `pkg/logging` 同 schema（公开 API + stdlib log 一行重定向 + logr sink 接管 controller-runtime）；采集端点约定 stdout，后端（Loki/ES）留待 B1 立项。text 缺省旧行为不变。
 
 ## 6. 变更历史
 
 | 日期 | 变更 |
 | --- | --- |
 | 2026-10-26 | 首次成文：O-34 安全头/限流/CORS + O-37 三档保留 GC 行为规格，随代码落地（hub 31 包 gate 绿）；O-35 维持登记。 |
+| 2026-12-07 | O-35 结构化日志落地，§5 登记项转为行为规格；头部来源指针移除（plans 草案已删档，本文件为唯一权威）。 |

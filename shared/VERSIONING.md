@@ -1,6 +1,6 @@
 # VERSIONING.md — 平台版本号与制品包命名规范
 
-> 横跨范围：hub / console / runner 三组件的**产品版本号规则**与**制品包命名规则**。本文件是版本号与命名的**统一权威**；各仓 `build/` 脚本、CI、hub 制品台账为落地实现。版本号的取数来源与展示端点见 [release-governance.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/release-governance.md)（O-38 可部署版本端点）。
+> 横跨范围：hub / console / runner 三组件的**产品版本号规则**与**制品包命名规则**。本文件是版本号与命名的**统一权威**；各仓 `build/` 脚本、CI、hub 制品台账为落地实现。版本号的取数来源与展示端点见 `shared/features/run-governance.md`（O-38 可部署版本端点）。
 
 ## 1. 版本号规则（SemVer 语法）
 

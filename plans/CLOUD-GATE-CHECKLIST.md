@@ -52,7 +52,7 @@
 
 | 编号 | 确认项 | 当前状态 | 云上确认动作 / 通过标准 | 权威落点 |
 | --- | --- | --- | --- | --- |
-| **O-42 G2** | 网关 ELB 健康探针归因 | 未归因（2026-10-19 4×200 属结果性通过） | 查 EG 插件 autogen ELB 的探针协议/路径/端口/Host；若用业务路径 + 无匹配路由的 Host 探活，Envoy 404 会误摘整入口 → 须改显式就绪端点 | `GAP-GATEWAY-POLICY-2026-10-26.md` §1 G2/§3/§4；`STATUS.md` §2 |
+| **O-42 G2** | 网关 ELB 健康探针归因 | 未归因（既有 4×200 属结果性通过） | 查 EG 插件 autogen ELB 的探针协议/路径/端口/Host；若用业务路径 + 无匹配路由的 Host 探活，Envoy 404 会误摘整入口 → 须改显式就绪端点 | `GAP-GATEWAY-POLICY-2026-10-26.md` §1 G2/§3/§4；`STATUS.md` §2 |
 | **O-42 G1** | WS 长 idle timeout 运行时存活 | 代码已落地（BackendTrafficPolicy `streamIdleTimeout=3600s`，helm 绿）；kind/云上长 idle 实测未跑 | 云上建 WS 长连保持 >1h 观察不断连；再跑 runner 断连重连对账回归 | `GAP-GATEWAY-POLICY-2026-10-26.md` §4 G1/§5 |
 | **ADR-0002** | runner join E2E（真实目标机） | 代码侧落地（join-bundle API + console 弹窗 + cloud-init 模板）；真机 join 未跑 | 云上创建 target → console 取安装命令 → 真实目标机执行 cloud-init → WS 回连 online；凭据/CA/通信任一环断裂即阻塞 | `STATUS.md` §1.1；`shared/ADR-0002-runner-install-bootstrap.md` |
 | **#1** | install/upgrade 执行器 E2E | 代码侧完成（2026-10-08）；镜像 tag 升级演练未跑 | 云上做一次镜像 tag 升级演练，覆盖派发→Job→版本对账→终态 | `STATUS.md` §2 行 86 |
@@ -74,7 +74,7 @@
 | **#29** | imagePullSecrets 支持 | 未实现 | private 项目前置，chart 尚未支持 | `STATUS.md` §2 行 99 |
 | **#30** | 权限「入口按权限降级隐藏」 | 产品决策未拍板 | 权限模型已实现，仅入口隐藏策略待定 | `STATUS.md` §2 行 100 / §3 |
 | **#35 / O-35** | 结构化日志 + 集中采集 | 设计就绪，未实施 | 可观测性，非 gate 硬阻塞 | `STATUS.md` §2 行 105 |
-| **#36 / O-36** | 通知渠道 Webhook 适配器 | 未实施 | O-5 告警出不去 IM/Webhook；「Dispatch 生产调用方」字面量检索未定位（未验证-动态） | `STATUS.md` §2 行 106；`notification-webhook.md` |
+| **#36 / O-36** | 通知渠道 Webhook 适配器 | 已落地（2026-12-06） | O-5 告警可经 Webhook 出站；`Dispatch` 生产调用方经单测覆盖（吞错契约） | `shared/features/notifications.md`；STATUS §1.1「通知渠道」行 |
 | **E1** | 三仓证据留存遗漏 | 遗漏，待授权 | `evidence/` 未忽略、`cookies.txt` 含真实 `sdp_sess`、缺 `!evidence/baseline/` 例外；代码级治理需授权 | `audits/2026-11-19-verification-article-alignment-gap.md` §一 E1 |
 | **V1/V7/V9/V11-15** | verify skill 生态适配 | 未接 / pending | agent 生态适配或组织侧，仓库内能力已备 | 同上 alignment-gap §一/§二/§四 |
 | **landing-plan 拍板项** | E-05 阈值=3；observe→enforce 时机；视觉基线 diff 容差 / hub verify done 打哪个端点 | 待拍板 | 三份 landing-plan 各挂需拍板项 | `audits/2026-11-18-*-verification-system.landing-plan.md` |
@@ -194,7 +194,7 @@
 - 多副本生产化需为 artifact 配置 S3 兼容存储（OBS 等）；当前多副本形态 artifact 落容器临时盘，仅适用于协调/选主验证场景。
 - example/canary 采样镜像 `curlimages/curl:8.8.0` 依赖节点缓存（源为公网 docker.io）；离线环境需推入私有 registry 并覆盖。
 
-### 8.6 负发现（2026-11-24 gate 实跑新增）
+### 8.6 负发现
 
 - **O-42 G1 阻塞升级**：CCE 官方 Envoy Gateway 插件的 CRD **不识别 `BackendTrafficPolicy.spec.timeout.http.streamIdleTimeout` 字段**（helm 渲染告警 `unknown field spec.timeout.http.streamIdleTimeout`，见 env 仓库 `log/2026-11-24-cloud-gate-deploy.md` §4.1）。即本地 kind 验证过的 WS 长 idle 保障在云上**未生效**，G1 从「云上实测未跑」升级为「云上配置层即被丢弃」，需先核对 CCE EG 插件 CRD 版本支持的替代配置（如 EG 版本升级或 annotation 路径）再谈实测。
 - **O-25 裁定偏移**：为打通 keycloak password grant（gate 动态取 token），realm 导入改为 admin credential `temporary:false` + `requiredActions:[]`——与 O-25 设计的「首登强制改密（UPDATE_PASSWORD）」语义相悖。当前形态仅适用于验收环境；生产 hardening（O-29）须恢复 UPDATE_PASSWORD 并改走 console 首登链路，STATUS.md §2 已同步登记。

@@ -20,7 +20,7 @@
   6) 总览指挥中心：待办(可点) + KPI + 最近运行(全局) + 异常集群条  ✔
   7) 双主题：明/暗切换 + 灰阶开关；状态=图标+文字+色  ✔
   8) 四态演示：组件→交付→流水线 列表可切 空/加载/错误/成功  ✔
-  9) **快照状态声明**：本原型组件详情 Tab 已于 2026-11-11 对齐真实实现（11 个扁平 Tab，含新增审计，无"交付"分组）；认证已迁移到 BFF/会话模型（shared/AUTH-ARCHITECTURE.md），本原型**已含登录 / 回调 / 登出流程屏**（pageLogin：Flow A 自研表单 + Flow B 企业账号 SSO 模拟 + 强制改密分支；登出经 openLogout 清会话回登录页）。最新认证交互以真实实现（console 仓 LoginView/AuthCallback）+ 本文档（ui-08 §10.2 / §7.15 / AUTH-ARCHITECTURE.md）为准。
+  9) **快照状态声明**：本原型组件详情 Tab 已对齐真实实现（11 个扁平 Tab，含新增审计，无"交付"分组）；认证已迁移到 BFF/会话模型（shared/AUTH-ARCHITECTURE.md），本原型**已含登录 / 回调 / 登出流程屏**（pageLogin：Flow A 自研表单 + Flow B 企业账号 SSO 模拟 + 强制改密分支；登出经 openLogout 清会话回登录页）。最新认证交互以真实实现（console 仓 LoginView/AuthCallback）+ 本文档（ui-08 §10.2 / §7.15 / AUTH-ARCHITECTURE.md）为准。
   本契约仅用于生成后核对，核对后即弃。
 -->
 <style>
@@ -435,7 +435,7 @@ const RELEASES = [
   {id:'r3', comp:'comp-worker', env:'production', step:'10%', health:'波动', phase:'running', ver:'0.6.9'},
   {id:'r4', comp:'comp-api', env:'staging', step:'100%', health:'良好', phase:'rolled_back', ver:'2.0.0-rc2'},
 ];
-/* 4.2 版本一等对象（2026-10-12）：release 记录 ver = 当前部署版本；回滚 = append 新 release 记录（不覆盖历史）。
+/* 4.2 版本一等对象：release 记录 ver = 当前部署版本；回滚 = append 新 release 记录（不覆盖历史）。
    历史版本来源 = 新契约 GET /components/:id/versions（ui-09 附 A 新增），返回组件全部可部署版本、最新在前。 */
 const RELEASE_VERSIONS = {
   'comp-web':   ['1.4.2','1.4.1','1.3.9'],
@@ -674,9 +674,9 @@ const NOTE = {
   dashboard:['KPI 与「最近运行」所需的全局运行端点 <span class="mono">GET /runs</span> 已落地（支持 <span class="mono">page/pageSize/phase</span>，附 A · N-1）；KPI 的时间窗/聚合口径仍待补。',
              '「待我审批」的"待我"这层身份过滤需 <span class="mono">assignee=me</span>（附 A · N-2），未落地前退化按 <span class="mono">phase=WaitingApproval</span> 筛。'],
   runs:['「待我审批」当前只能按 <span class="mono">phase=WaitingApproval</span> 筛；按人过滤需 <span class="mono">assignee=me</span>（附 A · N-2）。',
-        '运行中心两视图 URL 形态 = <span class="mono">/runs?view=runs|releases&amp;phase=&amp;page=</span>（query，非嵌套子路由；流水线视图已于 2026-09-15 移除，N-13 的 ?view= 形态对余下两视图继续有效）。本原型以内存状态模拟该 query。见文档 <b>附 B</b>（N-13 / B.9）。'],
-  'runs-releases':['hub 已提供全局发布端点与完整 CRUD（<span class="mono">GET /releases</span> 等，附 A · N-3，2026-09-15 核对）——发布视图可直接走后端全局端点；服务树索引 + 扫描运行（取 <span class="mono">kind=release</span>）的前端聚合仅作过渡兜底。',
-             '「已暂停」<b>已是本原型的一等状态</b>（<span class="mono">PH.paused</span> ⏸ 徽章 + <span class="mono">RUN_FILTERS.releases</span> 筛选 + 数据行可筛出结果），已按 2026-09-19 回写文档 §7.6。<b>后端支持仍是缺口</b>：<span class="mono">Paused</span> 是 Rollout（runner <span class="mono">Rollout</span> CRD）的<b>任务级</b>状态，不在 <span class="mono">PipelineRunPhase</span> 六个枚举里，逐 run 拉 tasks 才能判定（N+1）——等 <span class="mono">GET /releases?scope=global&amp;state=paused</span>（附 A · N-3；附 B · B.9）。真实实现版在该端点落地前<b>不渲染该死筛选</b>（不渲染无 handler 的装饰控件）。'],
+        '运行中心两视图 URL 形态 = <span class="mono">/runs?view=runs|releases&amp;phase=&amp;page=</span>（query，非嵌套子路由；流水线视图已移除，N-13 的 ?view= 形态对余下两视图继续有效）。本原型以内存状态模拟该 query。见文档 <b>附 B</b>（N-13 / B.9）。'],
+  'runs-releases':['hub 已提供全局发布端点与完整 CRUD（<span class="mono">GET /releases</span> 等，附 A · N-3 核对）——发布视图可直接走后端全局端点；服务树索引 + 扫描运行（取 <span class="mono">kind=release</span>）的前端聚合仅作过渡兜底。',
+             '「已暂停」<b>已是本原型的一等状态</b>（<span class="mono">PH.paused</span> ⏸ 徽章 + <span class="mono">RUN_FILTERS.releases</span> 筛选 + 数据行可筛出结果），已回写文档 §7.6。<b>后端支持仍是缺口</b>：<span class="mono">Paused</span> 是 Rollout（runner <span class="mono">Rollout</span> CRD）的<b>任务级</b>状态，不在 <span class="mono">PipelineRunPhase</span> 六个枚举里，逐 run 拉 tasks 才能判定（N+1）——等 <span class="mono">GET /releases?scope=global&amp;state=paused</span>（附 A · N-3；附 B · B.9）。真实实现版在该端点落地前<b>不渲染该死筛选</b>（不渲染无 handler 的装饰控件）。'],
   catalog:['<b>本页不常驻左栏的理由</b>：组件数会持续增长，树放左栏会导致条目无界增长 + 首屏变慢。左栏条目数恒为 5，与资源数无关。',
            '懒加载依赖 <span class="mono">GET /orgs</span> → <span class="mono">/orgs/:id/services</span> → <span class="mono">/services/:id/components</span>（附 A · N-9）；若后端只有"整树"单端点，降级为<b>一次拉取 + 前端虚拟滚动</b>。',
            '搜索依赖 <span class="mono">GET /search?q=</span>（附 A · N-8）。',
@@ -691,7 +691,7 @@ const NOTE = {
           '注意：hub 现 <span class="mono">POST /pipelines</span> 为扁平创建（仅 componentId / name / kind / description），阶段/任务经 <span class="mono">POST /pipelines/:id/stages</span> → <span class="mono">/stages/:id/tasks</span> 级联落库；console 侧发出完整 DAG，由 console 展开为多次调用（待拍：是否新增「整 DAG 一次提交」端点）。',
           '保存 = 阶段/任务的 <span class="mono">POST/PUT/DELETE</span>；流水线级删除见附 A · N-4 / N-5。',
           '现编辑器仅 <span class="mono">kind=build</span> 可编排，是否放开 release/custom 待定（附 A · N-7）。',
-          '子任务 <b>产品语言</b>：填了「发布目标」→ 发布任务（阶段任务在做什么），填了「审批人」→ 人工审核阶段，否则 → 构建/运行任务。<b>Build/Release/Approval 不是用户可选的「类型」分类</b>，只是上述描述在请求体里的内部派发码（<span class="mono">deriveType()</span> 对齐 hub <span class="mono">pipeline_task_templates.type</span>）。编辑器只显产品语言描述，不露 Build/Release/Approval 原词；<b>不引入模版目录</b>（用户拍板 2026-09-17）；type 仅作请求体序列化产物进入 hub 供 runner 派发。'],
+          '子任务 <b>产品语言</b>：填了「发布目标」→ 发布任务（阶段任务在做什么），填了「审批人」→ 人工审核阶段，否则 → 构建/运行任务。<b>Build/Release/Approval 不是用户可选的「类型」分类</b>，只是上述描述在请求体里的内部派发码（<span class="mono">deriveType()</span> 对齐 hub <span class="mono">pipeline_task_templates.type</span>）。编辑器只显产品语言描述，不露 Build/Release/Approval 原词；<b>不引入模版目录</b>；type 仅作请求体序列化产物进入 hub 供 runner 派发。'],
   'admin-target':['本页 = <b>对接目标的统一注册表</b>（K8s 集群 + 主机 + 凭据）。目标类型 targetKind 与接入通道 access 两个正交维度的落点；<b>环境不是目标本身</b>，只是"引用其中一行 + 一个命名空间 / 主机列表"。',
                    'K8s 集群健康来自 Runner 心跳（离线 Runner 重连后自动重放 Pending 任务）；<b>主机目标没有心跳</b>——无常驻 Agent，状态只能是"上次连接测试的结果"，需要主动测试才刷新。',
                    '<b>「平台底座」角标</b>：单机版下平台底座（hub / console）与目标同集群——注意 <b>runner 是接入侧代理，其组件身份与部署形态无关</b>（docs/hub/DATA-MODEL.md §9.3）。',
@@ -1079,7 +1079,7 @@ function pageComponent(){
 /* ============ 配置（左侧环境选择 + 右侧 YAML 查看/编辑/导入/导出）与环境管理 ============ */
 /* 环境数据按组件隔离：ENV[S.comp] 下含 groups（分组）→ envs（环境），及每环境 yaml；组件上下文锁定为当前组件。
 
-   一个环境 = 「部署到哪儿」+「怎么连上去」——两个维度**正交**（2026-09-21 裁定，跨组件口径见 docs/README.md §5.6）：
+   一个环境 = 「部署到哪儿」+「怎么连上去」——两个维度**正交**（跨组件口径见 docs/README.md §5.6）：
 
      ① 目标类型 targetKind
         · k8s  —— K8s 集群：有 namespace / ServiceAccount，任务以 K8s Job 形式执行
@@ -1153,7 +1153,7 @@ const SSH_CREDS = [
 /* 凭据库统一视图（「目标 → 凭据」页数据源） */
 const CREDS = KUBE_CREDS.concat(SSH_CREDS);
 
-/* ============ 运行域闭环补充（2026-10-08 轮，均为 mock） ============
+/* ============ 运行域闭环补充（均为 mock） ============
    RUN_DETAILS = 单次运行详情（GET /runs/:id）：stage[] → task[]（状态 / 耗时 / 日志行）；
    供「运行详情页」渲染。真实实现按 hub pipeline_stages → pipeline_task_templates → task_runs 聚合。 */
 const RUN_DETAILS = {
@@ -1230,7 +1230,7 @@ const VERSION_MATRIX = {
 /* 审计追加（审批 / 取消 / 触发等动作复用） */
 function audit(who, act, target, detail){ AUDIT_LOGS.unshift({at:'刚刚', who, act, target, detail}); }
 
-/* 高危操作原因输入（4.4，2026-10-12）：配置保存 / 审批 / 凭据轮转 / 灰度控制共用，必填、写入审计。
+/* 高危操作原因输入（4.4）：配置保存 / 审批 / 凭据轮转 / 灰度控制共用，必填、写入审计。
    内联字段用 requireReason 校验；无既有弹窗的动作用 openReasonModal 先收集原因再执行。 */
 const requireReason = id=>{ const el=document.getElementById(id); const v=el?el.value.trim():''; if(!v){ toast('高危操作必须填写原因', true); return false; } return v; };
 function openReasonModal(title, onOk){
@@ -2330,7 +2330,7 @@ function openAddOrg(){
       S.open[id]=true; S.catSel=id;
       toast('已创建 Org「'+n+'」'); render(); });
 }
-/* 新建环境 = 三步向导（2026-09-21 设计）：
+/* 新建环境 = 三步向导：
      Step 1 基本信息（名称 / 分组 / 环境类型）→ Step 2 目标与通道（目标类型收窄可选通道）→ Step 3 该通道的最小必填项。
      创建时**不落任何凭据明文**，凭据一律走引用名；细化凭据可创建后在环境详情页补。
    向导自持状态 S.neWiz，直接改写 #modal —— openModal 只支持「点确定即关闭」，容不下多步。 */
@@ -2902,14 +2902,14 @@ document.addEventListener('click', (e)=>{
   }
 });
 
-/* ============ 数据块统一区（2026-10-12 加固：全部 const 数据前移至启动代码之前） ============
+/* ============ 数据块统一区（全部 const 数据前移至启动代码之前） ============
    动因：renderNotif() 在模块加载期被立即调用，而 NOTIF_READ 等 const 声明在其后，触发
    TDZ（Cannot access ... before initialization）→ 脚本中断 → 后续数据块全部未初始化，
    服务树 / 接入管理 / 通知中心 / PAT / 触发器 / 订阅规则等页面全部报错。
    setTimeout(render, 0) 只挡得住「启动时同步 render」这一类，挡不住加载期其他调用；
    数据全部前移才是整类根治。新数据块一律追加到本区，不要再散落到启动代码之后。 */
 
-/* 5.1 审批策略（2026-10-12）：组件默认 + 环境覆盖两档（hub ApprovalPolicy 已落地，console 为展示 / 配置面）。
+/* 5.1 审批策略：组件默认 + 环境覆盖两档（hub ApprovalPolicy 已落地，console 为展示 / 配置面）。
    执行路径只解析组件默认；环境覆盖档因 run↔environment 无直连已登记为 B 类（ui-12 R2），此处按策略展示。 */
 const APPROVAL_POLICY = {
   default: {group:'release-manager', any:true, note:'release-manager 组任一成员批准后继续（需 approval:approve）'},
@@ -2969,7 +2969,7 @@ const RUNNERS = [
 
 const NOTIF_READ = {};
 
-/* 5.2 订阅规则（2026-10-12）：事件类型 × 渠道（站内 / 邮箱）。站内 = 铃铛 / 通知中心；
+/* 5.2 订阅规则：事件类型 × 渠道（站内 / 邮箱）。站内 = 铃铛 / 通知中心；
    邮箱 = hub 侧 SMTPMailer 投递（ui-12 已实现，console 为配置面）；聚合零新端点（ui-09 附 A · N-17）。 */
 const SUBSCRIPTIONS = [
   {evt:'run.failed',        label:'运行失败',            inapp:true,  mail:true},
@@ -3076,7 +3076,7 @@ const RUN_LOGS = {
   setTimeout(render, 0);
 })();
 
-/* ============ 组件详情：制品 / 权限 / 日志 三 Tab（原型同步设计，2026-09-21） ============
+/* ============ 组件详情：制品 / 权限 / 日志 三 Tab（原型同步设计） ============
 /* 作用域主键 = 组件 uuid；本原型以 compLabel(uuid) 解析为组件名后按名取数据，与后端"按 component_id(uuid) 过滤"一致。
    制品库 / 组件权限 / 运行日志的接口契约见 CONSOLE-UI-DESIGN.md §7.3 / §7.9 / §7.6 与 §7.10 / §7.11。 */
 
@@ -3314,7 +3314,7 @@ function openTriggerModal(pname){
 }
 
 /* ---------- 灰度控制台（发布视图「控制 →」）：步宽 / 暂停 / 继续 / 晋级 / 指定版本回滚 ----------
-   4.2（2026-10-12）：版本一等对象 + 指定版本回滚。回滚 = append 一条新 release 记录（不覆盖历史），
+   4.2：版本一等对象 + 指定版本回滚。回滚 = append 一条新 release 记录（不覆盖历史），
    目标版本来源 = 新契约 GET /components/:id/versions（RELEASE_VERSIONS 模拟），不再「置 0%」。 */
 function openCanaryCtrl(comp, env){
   const r = curRelease(comp, env); if(!r) return;
@@ -3592,7 +3592,7 @@ function renderNotif(){
 })();
 
 /* ============================================================================
-   前端补全计划（2026-10-11）落位实现
+   按前端补全计划实现
    原则：保持左栏恒 5 项；新能力分布到原有页面对应位置（增强类内嵌、新顶级页走链接/下拉）。
    与 plans/CONSOLE-P0/P1/P2-BACKEND-CONTRACT、ui-12、ui-09 附 A（N-18~N-32）同源。
    ============================================================================ */
