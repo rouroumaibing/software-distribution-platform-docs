@@ -216,15 +216,15 @@
   - **大小**：人类可读体积（`sizeBytes`，B/KB/MB）。
   - **Commit**：mono 短哈希（`commitSha` 前 7 位，无则 `—`）。
   - **创建时间**：本地时间（`createdAt`）。
-  - **操作**：`下载`（经**签名 URL** 新窗口打开——hub 返回短时效预签名 URL，前端不持有对象存储凭据）· `删除`（`DELETE /artifacts/:id`，成功 toast + 行移除）。
+  - **操作**：`下载`（统一入口 `GET /artifacts/:id/download` **跟随响应**：对象存储后端 `302` 到短时效预签名 URL——大文件流量不经 hub；文件系统后端 hub 流式回传二进制。对象存储凭据只出现在 XHR 请求内、浏览器直接打开链接拿不到鉴权头，故前端以 blob 接收后触发本地保存，失败 toast）· `删除`（`DELETE /artifacts/:id`，成功 toast + 行移除）。
 - **状态**：加载中 / 空态（"该组件下暂无制品"）/ 列表；**错误态未实现**（拉取失败无重试 UI，§8.3 的设计尚未落到本页）。
 - **归档与备份（本页顶部信息条，参考实现）**：
-  - **存储**：对象存储 MinIO（3 副本 · 跨 AZ 同步），bucket `sdp-artifacts`，对外域名 `artifacts.sdp.local`；并镜像至 NFS 归档盘 `/data/artifacts/{org}/{component}/{version}/`（断网可取用）。
+  - **存储**：默认**文件系统后端**（部署即挂载 PVC，开箱即用）；可在**平台设置**切换到**客户自备** S3 兼容对象存储（平台不分发对象存储产品，AK/SK 服务端加密保存、读取不回显；见 `shared/features/object-storage-switch.md`）。示意环境：MinIO（3 副本 · 跨 AZ 同步），bucket `sdp-artifacts`，对外域名 `artifacts.sdp.local`；并镜像至 NFS 归档盘 `/data/artifacts/{org}/{component}/{version}/`（断网可取用）。
   - **目录布局**：`sdp-artifacts/{org}/{service_tree_path}/{component}/{run_id}/{artifact_name}`（以 run 为单位归集，便于复现某次构建）。
   - **备份周期**：每日 02:00 增量快照 + 每周日 03:00 全量快照；保留策略为**热层（可下载）90 天 → 转冷归档 1 年（合规留痕）→ GC 报告 + 人工确认后清理**。
   - **过期**：`expires_at` **已生效**（B-16 收口）—— hub 保留期 GC（`ARTIFACT_GC_INTERVAL`，**默认关闭**）按该声明回收，**先删对象、后删行**；对象删失败的行标记 `cleanup_state='pending_deletion'`（**不出现在本页列表**）并由下一轮自动重试。对账本身仍是**仅报告 + 人工确认**（见 hub `DELETE-CONTRACT.md` §6.5 / §6.6-4）。
 - **行内删除**：本页提供行内删除（`artifactApi.remove`）；上传不提供。产物批量清理由 GC 与过期策略统一处理（`artifact:delete` 权限语义不变）。
-- 端点（`src/api/artifact.ts`）：`GET /components/:componentId/artifacts`（分页）、`GET /artifacts/:id`、`GET /artifacts/:id/download`（签名 URL）、`DELETE /artifacts/:id`。
+- 端点（`src/api/artifact.ts`）：`GET /components/:componentId/artifacts`（分页）、`GET /artifacts/:id`、`GET /artifacts/:id/download`（跟随响应：对象存储后端 302 预签名 URL / 文件系统后端流式回传；前端 blob 本地导出）、`DELETE /artifacts/:id`。
 
 ### 7.11 日志（Logs，组件级运行日志聚合）
 

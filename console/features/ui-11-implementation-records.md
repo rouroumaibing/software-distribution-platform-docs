@@ -360,6 +360,19 @@ pnpm test（7 个 smoke 脚本）                   ✅ 全过
 6. **门禁**：hub build/vet/test/gofmt 全绿（target service/artifact 全套）；console `pnpm build`（vue-tsc）+ 全套 smoke 绿。
 7. **B 类登记**：JobBuilder 固定 harbor 镜像在 arm 节点是否可用取决于镜像 manifest 是否 multi-arch（未验证-动态，需查 registry）——镜像多架构属独立工程，本列的架构事实是其前置数据。
 
+### N.2 原型 / 设计指导书同步轮（对象存储设置 + 制品下载语义，2026-12-07）
+
+1. **背景**：console f619c26（12-02）含三项 UI 变更，当日同步（N.1 / docs 5f50bbc）只覆盖 osarch 列，漏两项（平台设置对象存储对接卡片、制品下载改 blob）；本轮补齐，并对设计指导书做同域过时表述清理。
+2. **原型（CONSOLE-UI-prototype.html，6 处）**：
+   - 平台设置占位页描述更新：补对象存储对接域（默认文件系统后端、可切换客户自备 S3 兼容存储）与变更窗口语义（hub Trigger 入口强校验）。**维持 ui-05 §7.17 占位裁定**——不建假表单页，只更新描述。
+   - 组件制品 Tab：版本包外链（签名 URL 模型）→ mono 文本 + 新增「操作」列（下载动作，`art-dl` handler → toast 示意）；索引注释与表后注释改写为「统一入口 `GET /artifacts/:id/download` 跟随响应」语义。
+   - 归档信息条「存储」行：MinIO 表述改为「默认文件系统后端（PVC）+ 平台设置可切换客户自备 S3；示意环境 MinIO」。
+   - ARTIFACTS mock 的 `url` 字段已无渲染消费方（演示数据保留，只读不写不构成行为）。
+3. **设计指导书（4 文件 5 处）**：ui-05 §7.10（下载操作语义 / 存储行 / 端点清单）、ui-03 制品 Tab 描述（3 列签名 URL → 4 列下载动作）、ui-04 任务流 #7、shared/API-REFERENCE.md 制品下载条目（「返回短时效签名 URL、不经中转」→「跟随响应：对象存储 302 预签名 URL / 文件系统流式」，旧 HMAC 签名路由标注为 runner G-6 consume 专用）。
+4. **证据链（全部源码级确认）**：hub `internal/artifact/handler/artifact.go:86-123`（S3 = `c.Redirect(302)`，Local = `http.ServeContent` 流式 + `Content-Disposition`）；hub `internal/artifact/storage/store.go:16-19`（Local 默认 / S3 语义）；console `src/api/artifact.ts` `download()`（XHR blob + Content-Disposition 文件名解析）、`AdminObjectStorageSettings.vue`（5 预设 + AK/SK 不回显）、`AdminSettingsView.vue`（变更窗口卡 + 对象存储卡）；hub `internal/artifact/storage/local.go:46-48`（旧签名 URL API 仅 runner G-6 保留）。
+5. **门禁**：原型内联 `<script>` 抽取 `node --check` SYNTAX_OK；docs 全仓过时表述扫描（`签名 URL 直连 / getDownloadUrl / 签名 URL 超链接 / 短时效签名 URL`）在 console/ + shared/ 清零——old/ 与 plans/ 历史文档及 hub 侧合法保留（G-6 / 升级通道 / signSecret 轮换提示）不动。
+6. **既有问题（登记不处理）**：原型制品 Tab 维持自身形态（版本包/构建时间/文件大小/操作 4 列、只读无删除），与 console 实现 6 列（版本/类型/大小/Commit/创建时间/下载+删除）的差异属 ui-05 §7.10 已记录的「实现实测」对齐问题，原型侧不在本轮扩改。
+
 ## 附 N-36 · M1 用户与组管理页 console 落地
 
 `PlatformAdminView.vue`（permissions section）按 ui-05 §7.14 M1 实现「用户 / 用户组」两区，紧邻平台角色区之前：

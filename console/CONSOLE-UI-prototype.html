@@ -1014,7 +1014,7 @@ const ComponentAPI = {
   environments(uuid){ return allEnvs(envModel(compLabel(uuid))); },
   /* GET /api/component/:uuid/parameters/:environment_id */
   parameter(uuid, envId){ return { componentId:uuid, environmentId:envId, yaml: yamlOf(compLabel(uuid), envId) }; },
-  /* GET /components/:componentId/artifacts —— 制品库（按组件 uuid 作用域；下载走签名 URL 直连，删除需 artifact:delete） */
+  /* GET /components/:componentId/artifacts —— 制品库（按组件 uuid 作用域；下载 = 统一入口 GET /artifacts/:id/download 跟随响应（S3 后端 302 预签名 URL / 文件系统后端 hub 流式回传），console 以 blob 接收本地导出；删除需 artifact:delete） */
   artifacts(uuid){ return (ARTIFACTS[compLabel(uuid)]||[]).slice(); },
   /* GET /components/:componentId/role-bindings —— 组件级权限（component_role_bindings，四种角色见 §7.9） */
   permissions(uuid){ return (PERMISSION_BINDINGS[compLabel(uuid)]||[]).slice(); },
@@ -1636,7 +1636,7 @@ function pageAdminAudit(){
    不造假数据，明确标注落点，避免把原型占位误读为已设计完的页面。 */
 const ADMIN_PLACEHOLDERS = {
   'admin-auth':['认证设置','协议层登录模式与身份提供商目录（realmsettings），需平台级 user:manage。'],
-  'admin-settings':['平台设置','平台级特性开关与变更窗口，控制新运行的允许触发时段。'],
+  'admin-settings':['平台设置','平台级变更窗口（管控新运行的允许触发时段，手动 / 定时 / Webhook / 事件统一约束；hub 在 Trigger 入口强校验）与对象存储对接（默认文件系统后端，可切换客户自备 S3 兼容存储；见 shared/features/object-storage-switch.md）。'],
   'admin-upgrade':['升级审批','Runner 升级操作需平台级 ops:manage 审批后方可派发。'],
   'admin-credentials':['凭据管理','凭据注册与 AES-GCM 信封加密存储，明文不回流前端。'],
   'admin-clusterperm':['集群权限','kubeconfig 驱动的角色绑定：创建 / 列出 / 吊销 / 删除。'],
@@ -2230,6 +2230,7 @@ document.getElementById('content').addEventListener('click', (e)=>{
   else if(a==='del-detail') delDetail(act.dataset.target, act.dataset.label);
   else if(a==='del-comp') toast('删除组件需强确认（示意）');
   else if(a==='art-retry'){ S.artState='success'; render(); }
+  else if(a==='art-dl') toast('开始下载 '+(name||'artifact')+'（GET /artifacts/:id/download 跟随响应 → blob 本地导出，失败 toast；示意）');
   else if(a==='perm-add') permAdd();
   else if(a==='perm-request') permRequest();
   else if(a==='perm-remove') permRemove(+act.dataset.i);
@@ -3014,7 +3015,7 @@ const ARTIFACTS = {
 const ARCHIVE_INFO = `<div class="infobar">
   <div class="infobar-h">🗄 归档与备份（本页只读：仅展示流水线构建 / 发布产物，非上传入口）</div>
   <div class="infobar-b">
-    <b>存储</b> 对象存储 MinIO（3 副本 · 跨 AZ 同步），bucket <span class="mono">sdp-artifacts</span>，域名 <span class="mono">artifacts.sdp.local</span>；并镜像至 NFS 归档盘 <span class="mono">/data/artifacts/{org}/{component}/{version}/</span>。<br>
+    <b>存储</b> 默认文件系统后端（PVC，开箱即用）；可在平台设置切换到客户自备 S3 兼容对象存储（AK/SK 服务端加密保存、不回显）。示意环境：MinIO（3 副本 · 跨 AZ 同步），bucket <span class="mono">sdp-artifacts</span>，域名 <span class="mono">artifacts.sdp.local</span>；并镜像至 NFS 归档盘 <span class="mono">/data/artifacts/{org}/{component}/{version}/</span>。<br>
     <b>目录</b> <span class="mono">sdp-artifacts/{org}/{service_tree_path}/{component}/{run_id}/{artifact_name}</span><br>
     <b>备份</b> 每日 02:00 增量快照 · 每周日 03:00 全量；热层（可下载）保留 <b>90 天</b> → 转冷归档 <b>1 年</b>（合规留痕）→ GC 报告 + 人工确认后清理。<br>
     <b>过期</b> <span class="mono">expires_at</span> <b>已生效</b>（保留期 GC，<b>默认关闭</b>）：先删对象、后删行；对象删失败的行标记 <span class="mono">pending_deletion</span> 并由下一轮自动重试，且不再出现在制品列表。对账本身仍为「仅报告 + 人工确认」（见 hub DELETE-CONTRACT §6.6-4）。
@@ -3089,11 +3090,12 @@ function pageArtifacts(){
   else if(S.artState==='error') inner=`<div style="padding:22px"><div class="errbox">✕ 拉取制品失败：网络 / 5xx。<button class="btn btn-ghost btn-sm" style="margin-left:auto" data-act="art-retry">重试</button></div></div>`;
   else if(S.artState==='empty' || !all.length) inner=`<div class="empty"><span class="big">📦</span>${S.comp} 还没有制品<div style="margin-top:8px" class="hint">运行构建 / 发布后，产物自动归档进制品库</div></div>`;
   else inner=`<table class="table">
-    <thead><tr><th>版本包</th><th>构建时间</th><th>文件大小</th></tr></thead>
+    <thead><tr><th>版本包</th><th>构建时间</th><th>文件大小</th><th>操作</th></tr></thead>
     <tbody>${all.map(a=>`<tr>
-      <td><a class="link" style="font-weight:600" href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.name)}</a></td>
+      <td class="mono" style="font-weight:600">${esc(a.name)}</td>
       <td class="mono">${a.builtAt}</td>
       <td class="mono">${a.size}</td>
+      <td><a class="link" data-act="art-dl" data-name="${esc(a.name)}">下载</a></td>
     </tr>`).join('')}</tbody></table>`;
   return `${ARCHIVE_INFO}
     <div class="toolbar2"><span class="hint">组件级制品（uuid 作用域，只读）</span><div class="spacer"></div>
@@ -3101,7 +3103,7 @@ function pageArtifacts(){
       <button class="btn btn-ghost btn-sm" data-act="ver-matrix" title="组件 × 环境当前部署版本（GET /package-versions）">版本矩阵</button>${seg}</div>
     <div class="card flush">${inner}</div>`;
 }
-/* 制品库为只读展示：版本包 = 签名 URL 超链接；无上传 / 删除 / 下载弹窗逻辑（删除与清理由 GC + 过期策略处理）。 */
+/* 制品库为只读展示：行内「下载」= 统一入口 GET /artifacts/:id/download 跟随响应（S3 后端 302 预签名 URL、文件系统后端 hub 流式回传），console 以 XHR blob 接收后本地导出、失败 toast；无上传 / 删除入口（删除与清理由 GC + 过期策略处理）。 */
 
 /* ---------- 权限（permissions / component_role_bindings） ---------- */
 function pagePermissions(){

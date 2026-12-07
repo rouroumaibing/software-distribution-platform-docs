@@ -68,7 +68,7 @@
 4. **监控运行**：运行中心 / 下钻 → 运行监控（顶部**阶段进展条** + 子任务网格 + DAG + 进度轮询 2~3s + 重新投递 + 日志面板）。
 5. **审批卡点**：轮询发现 task `phase==WaitingApproval` → 审批卡 → `POST .../decision`。
 6. **灰度控制**：发布视图 → 灰度（步骤器 + 健康指标 + 暂停/晋升/回滚，经 G4 端点）。
-7. **看日志 / 下制品**：日志面板（`GET /runs/:id/tasks/:name/log`）+ 制品库（签名 URL 直连）。
+7. **看日志 / 下制品**：日志面板（`GET /runs/:id/tasks/:name/log`）+ 制品库（下载 = `GET /artifacts/:id/download` 跟随响应，console 以 blob 接收后本地导出）。
 
 **关键数据链路**：参数管理（预置变量库）→ 触发参数（本次值）→ hub dispatch 前替换进任务 command/args/env。
 

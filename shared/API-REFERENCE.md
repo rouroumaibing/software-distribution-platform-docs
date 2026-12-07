@@ -219,8 +219,8 @@ console 编排器「保存」时生成的标准请求体，统一映射：
 ### 制品
 - `GET /components/:id/artifacts` · `GET /artifacts/:id` · `GET /artifacts/:id/download` · `POST /artifacts/upload-url` · `POST /artifacts/storage-url` · `DELETE /artifacts/:id`
 - `POST /artifacts/storage-url`（G-6）：按 storage key 签发 GET URL（**不要求登记过制品行**），runner 的 consume init 容器用它跨流水线任务搬运产物。用 POST 而非 GET 是为避免与 `/artifacts/:id` 在 gin 路由树上冲突。
-- 本地存储驱动时，下载经根引擎的 HMAC 签名路由（绕过 `/api/v1` 鉴权，浏览器凭签名直下）。
-- **签名下载（B-11 已核对）**：`GET /artifacts/:id/download` 返回**短时效签名 URL**（S3 / MinIO = presigned，Local = hub HMAC 签名回源），console 不持有对象存储凭据、不经中转。此为既有实现，非本轮新增。
+- 旧版 HMAC 签名路由（绕过 `/api/v1` 鉴权，浏览器凭签名直下）仅为 runner G-6 consume 通道保留，console 制品下载不使用。
+- **下载（跟随响应）**：`GET /artifacts/:id/download` 鉴权后直接跟随响应——对象存储后端 `302` 到短时效预签名 URL（大文件流量不经 hub），文件系统后端由 hub 流式回传二进制（`Content-Disposition: attachment` + `ETag`）。console 以 XHR blob 接收后本地导出（对象存储凭据只出现在 XHR 请求内），失败 toast。
 - **孤儿对象对账（B-16 对账，周期性、仅报告）**：非 HTTP 端点，是 hub 内后台作业。`ARTIFACT_RECONCILE_INTERVAL`（默认 `0` = **关闭**）> 0 时按该间隔扫描，比对 DB 的 `storage_key` 与对象存储的实际对象，报告"有行无对象 / 有对象无行"。**只报告，绝不删除**（孤儿可能来自进行中的上传）。`ARTIFACT_RECONCILE_PREFIX` 可限定扫描前缀。**驱动未实现 `Enumerator` 接口时不报"干净"，而是告警"未启用对账"** —— 避免把"查不了"读成"没问题"。
 - **保留期 GC（B-16 收口，`expires_at` 生效）**：非 HTTP 端点，hub 内后台作业（`artifact/service/gc.go`）。`ARTIFACT_GC_INTERVAL`（默认 `0` = **关闭**）> 0 时按该间隔执行一轮；每轮取 `expires_at IS NOT NULL AND expires_at < now()` 的制品（**最久远优先**），条数由 `ARTIFACT_GC_BATCH` 封顶（默认 `100`）。删除顺序 = **先对象、后元数据行**：对象删成功 ⇒ 删行；对象删失败 ⇒ 行**保留**并标记 `cleanup_state='pending_deletion'`，**下一轮自动重试**（行不删所以重试得到机会；两个驱动的 `Delete` 对不存在的键都幂等）。行删除失败单独计数，不改报成功。
   - **与上一条对账的区别（刻意不同解）**：对账的输入（DB 行集合 vs 对象集合的差集）**有合法歧义** —— 归档任务刚上传完、行还没落库的瞬间"有对象无行"完全正常，故只报告；GC 的输入是运维自己写下的 `expires_at` 声明，**没有歧义**，故允许真删。**危险的是推断，不是执行**。

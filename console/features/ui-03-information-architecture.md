@@ -101,7 +101,7 @@
 | **交付** ▾ | 流水线 / 运行 / 发布 | pipelines + runs + releases | 已展开（三子 Tab 均有内容） |
 | **配置** | — | config | 已展开（左环境树 + 右 `values.yaml` 查看/编辑/导入/导出） |
 | **环境** | — | environments | 已展开（分组 + 环境的增删改；新建环境走**两步向导**，环境详情为**对接配置面板**——接入方式三选一 + 凭据 + 连接测试，见 §7.12） |
-| **制品** | — | artifacts | 已展开（§7.10：只读版本包清单，3 列——版本包(签名 URL 超链接)/构建时间/文件大小；顶部含归档与备份说明；无上传/删除入口） |
+| **制品** | — | artifacts | 已展开（§7.10：只读版本包清单，4 列——版本包/构建时间/文件大小/操作（下载 = `GET /artifacts/:id/download` 跟随响应，console 以 blob 接收后本地导出，失败 toast）；顶部含归档与备份说明；无上传/删除入口） |
 | **权限** | — | permissions | 已展开（§7.9：组件级 `component_role_bindings`，四种角色，owner 自动 `component-admin`） |
 | **日志** | — | logs | 已展开（§7.11：运行日志聚合视图，`GET /runs/:id/tasks/:name/log`，级别筛选 + 搜索） |
 
