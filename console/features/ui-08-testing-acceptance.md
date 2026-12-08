@@ -119,3 +119,7 @@
 上述第 8 项原为人工逐项核对，实践中未能拦住 `approve` / `approvals` 视图 key 漂移与「两视图 vs 三视图」的正文冲突。现由 `console pnpm test:prototype-contract`（`scripts/prototype-contract-smoke.mjs`）机械执行：以源码常量（`src/router/index.ts`、`src/constants/runCenter.ts`、`src/views/ComponentDetailView.vue`）为事实源，比对原型页面集合 / 视图 key / Tab key，并校验三方权威声明存在性；漂移即 FAIL。人工第 8 项保留为 gate 之外的视觉层核对（状态图标集、面包屑段位）。权威层级见 `CONSOLE-UI-DESIGN.md` §0。
 
 ---
+
+### 追加修订：导航契约由机器 gate 校验
+
+本文表格与第 7 条中「左栏恒 5 / 顺序恒为 总览 → 服务树 → 运行中心 → 用户与权限 → 接入管理」为历史版本断言，已被方案 A 取代。当前断言：**左栏 3 组 7 项**（工作台 3 · 权限与审计 3 · 接入与环境 1），顺序与分组见 `CONSOLE-UI-DESIGN.md` §0「左栏导航基线」；被收拢的管理域经平台管理台入口页与 ⌘K 可达。`scripts/prototype-contract-smoke.mjs` 以源码 `visibleGroups` 为事实源机械校验分组名、有序路径与原型 `NAV_GROUPS` 一致，漂移即 FAIL；人工第 7 条保留为视觉层核对。

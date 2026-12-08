@@ -43,3 +43,6 @@
 - 端点契约：[shared/API-REFERENCE.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/API-REFERENCE.md)
 - 平台设置页的对象存储切换 UI 消费端：[shared/features/object-storage-switch.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/object-storage-switch.md)
 - runner→hub 回流协议消费端（灰度快照/服务端已读游标/agent_version）：[shared/runner-reflux-spec.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/runner-reflux-spec.md)
+
+- 左栏导航基线（方案 A：3 组 7 项，S5 条目数与资源解耦；取代各分章的「恒 5 / 恒 12」历史表述）：[CONSOLE-UI-DESIGN.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/CONSOLE-UI-DESIGN.md) §0「左栏导航基线」
+
