@@ -1,7 +1,7 @@
 # hub 域文档索引
 
 > 控制面实现（Go + Gin + GORM + PG）。代码仓：<https://github.com/rouroumaibing/software-distribution-platform-hub>
-> 状态判断一律以 [plans/STATUS.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/STATUS.md) 为准。
+> 状态判断一律以 [plans/PLANS.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/PLANS.md) 为准。
 > **归属原则（修订，范围优先）**：横跨 ≥2 组件的文档整体归 `../shared/`——本域曾收纳的 DATA-MODEL / API-REFERENCE / DELETE-CONTRACT / ACCOUNT-PERMISSION-MODEL / KEYCLOAK / ADR-dispatch-durable-queue 六份横切文档已迁入 shared/（不拆分、不设主从）。
 
 ## hub 消费的跨组件文档（住户在 shared/）
@@ -29,7 +29,7 @@
 | 文件 | 说明 |
 | --- | --- |
 | [STORY-hub-implementation.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/STORY-hub-implementation.md) | hub 控制面实现 Story |
-| [STORY-BACKLOG.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/STORY-BACKLOG.md) | 实现 Backlog（B-01~B-21 + C-01~C-13）；**状态以 STATUS 为准，本表只记叙事** |
+| [STORY-BACKLOG.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/STORY-BACKLOG.md) | 实现 Backlog（B-01~B-21 + C-01~C-13）；**状态以 PLANS.md 为准，本表只记叙事** |
 | [STORY-TEMPLATE.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/STORY-TEMPLATE.md) | Story 模板 |
 | [user-stories.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/user-stories.md) | 用户故事（裁定已折进正文标记） |
 | [features/coordination-design.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/features/coordination-design.md) | hub 协调框架设计（共享库租约两级选主：集群锁+实例锁；worker 注册心跳与分片映射重算；限流队列分片消费；优雅停止；业务经 ShardSource 挂接待裁定） |
@@ -43,4 +43,4 @@ git 不跟踪空目录，且按「无内容不建壳」原则：目录在**首�
 
 - 前端消费侧：[console/index.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/index.md)
 - runner 消费侧：[runner/index.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/runner/index.md)
-- 全局状态：[plans/STATUS.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/STATUS.md)
+- 全局状态：[plans/PLANS.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/PLANS.md)

@@ -60,7 +60,7 @@ gate 检查与执行之间存在租约转移窗口（检查时是主、执行时
 | C1 | AutoMigrate 只加不删（schema SSOT 单向演进） | 无机制强制，靠 review | **CONVENTION** |
 | C2 | run/task 终态不可逆（phase 一旦终态不再迁移） | reconciler 状态机过滤，未逐行验证 | 待验证 |
 | C3 | 防自审 + 生产环境强制审批 fail-closed | handler 比对 + guard，未逐行验证 | 待验证 |
-| C4 | 制品/日志 GC 只删「终态 + 超龄」双保险 | STATUS O-37 记载，未逐行验证 | 待验证 |
+| C4 | 制品/日志 GC 只删「终态 + 超龄」双保险 | PLANS.md O-37 记载，未逐行验证 | 待验证 |
 | C5 | 存储后端标识 fail-closed（`.store-id` 与 DB 比对不符拒启） | object-storage-switch §6/§7 记载 | 待验证 |
 | C6 | hub 唯一权限权威（主体=token `sub`，KC 仅身份） | 架构裁定，全局成立 | **CONVENTION**（架构级） |
 

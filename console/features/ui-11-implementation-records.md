@@ -1,12 +1,12 @@
 > **来源**：[CONSOLE-UI-DESIGN.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/CONSOLE-UI-DESIGN.md) · 附 E 历史未完成项快照 + 附 G/H/I 实现落地记录（C-01/02、C-12、R-8）
 > **拆分说明**：原文 1686 行按章节拆分归档至 `console/features/`，**章节号与原文一致**，外部引用「CONSOLE-UI-DESIGN §N.x」仍有效（章节→文件映射见原文档 §0.4）。
-> **铁律**：本文件**只追加**——新增修订轮次追加到文件尾，禁止改写历史段落；状态判断一律以 [plans/STATUS.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/STATUS.md) 为准，本文件只维护行为规格。
+> **铁律**：本文件**只追加**——新增修订轮次追加到文件尾，禁止改写历史段落；状态判断一律以 [plans/PLANS.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/PLANS.md) 为准，本文件只维护行为规格。
 
 ---
 
 ## 附 E：历史未完成项快照（仅供追溯）
 
-> ⚠️ **本表是历史快照，不是当前状态**。G1–G6 已于 全部落地。**当前进度请查** [`hub/STORY-BACKLOG.md`](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/STORY-BACKLOG.md)（另有 [`plans/STATUS.md`](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/STATUS.md) 跟踪当前状态与未完成项）。
+> ⚠️ **本表是历史快照，不是当前状态**。G1–G6 已于 全部落地。**当前进度请查** [`hub/STORY-BACKLOG.md`](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/STORY-BACKLOG.md)（另有 [`plans/PLANS.md`](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/PLANS.md) 跟踪当前状态与未完成项）。
 
 | ID | 项 | 影响 | 快照时状态 | 后续 |
 | --- | --- | --- | --- | --- |
@@ -308,7 +308,7 @@ pnpm test（7 个 smoke 脚本）                   ✅ 全过
 3. **通知已读语义 / assignee=me**（N-2/N-17 后端侧）。
 4. 403/404 错误页（K.4 第 1 条延续）。
 
-### L.5 追加轮：L.4 四项中三项收口（状态以 STATUS.md 为准）
+### L.5 追加轮：L.4 四项中三项收口（状态以 PLANS.md 为准）
 
 1. **审计日志 ✅**：hub `GET /audit-logs` 落地（`AuditLogRepository.Query` 六维 filter，挂 platformGroup 过平台级 `user:manage`，DryRun 查询形状回归 + 路由测试）；console `api/audit.ts` + `/admin/audit` section（`PlatformAdminView.vue`）。
 2. **通知已读 ✅（console 半边）**：`MainLayout.vue` localStorage 按 token sub 存 `lastReadAt`（60s skew 容忍），打开面板推进游标，修「角标恒亮」；hub 半边设计入 `runner-reflux-spec.md` §6。

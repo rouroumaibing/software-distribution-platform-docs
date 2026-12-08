@@ -2,7 +2,7 @@
 
 - **状态**：Design（设计定稿，本轮落实）
 - **住户依据**：横跨 runner（upgrade 执行体）+ hub（派发/对账）+ console（台账展示）三端，按「范围优先」判据入住 `shared/`
-- **覆盖缺口**：STATUS §2 **O-1**（install/upgrade 执行器，§9.9 接入引导）、**#3 的执行体半边**（平台自升级审批流的「审批通过后无执行体」阻塞）
+- **覆盖缺口**：PLANS.md **O-1**（install/upgrade 执行器，§9.9 接入引导）、**#3 的执行体半边**（平台自升级审批流的「审批通过后无执行体」阻塞）
 - **关联**：runner-reflux-spec.md §5（升级完成后新 runner 经身份帧上报 agent_version，本设计的验收数据源）
 
 ## 1. 设计目的
@@ -143,6 +143,6 @@ func BuildUpgradeJobSpec(opID, ns, image string) (*batchv1.Job, error)
 
 | 日期 | 变更内容 | 原因 |
 |---|---|---|
-| 2026-10-08 | v1 初稿 | STATUS O-1 由「留守」转「落实」：用户确认 kind 环境可验证；install 采用 enroll 对账方案绕开鸡生蛋，upgrade 复用 exec Job 模式 |
+| 2026-10-08 | v1 初稿 | PLANS.md O-1 由「留守」转「落实」：用户确认 kind 环境可验证；install 采用 enroll 对账方案绕开鸡生蛋，upgrade 复用 exec Job 模式 |
 | 2026-10-20 | 设计裁定：§6.2 升级镜像"必须预先存在于 harbor"改为"必须预先存在于目标镜像仓库（默认 harbor）"，明确 registry 经 `HARBOR_REGISTRY` / `SDP_RUNNER_IMAGE` 可配置为其他兼容 OCI Distribution 的仓库，harbor 仅默认实现、非强制依赖 | 用户裁定镜像仓库不应强制绑定 Harbor 产品/API |
 | 2026-12-04 | 文档优化：§1 重写为「现状 + 核心方案」结论先行；upgrade 执行半程已落码的状态信息自正文移入本表——hub `cmd/hub/agentop_dispatcher.go` 放行 exec+upgrade，runner `internal/agentops/handler.go` `BuildUpgradeJobSpec` + `upgrade_job_test.go` 落码，验收数据源 = runner-reflux-spec §5 身份帧；install 按 §2.1 裁定维持 enroll 对账收口 | 文档优化轮：结论先行 + 正文状态叙述收口到变更历史 |

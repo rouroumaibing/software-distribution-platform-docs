@@ -1,7 +1,7 @@
 # runner 域文档索引
 
 > 执行器：接收 hub 下发 → k8s CRD → 任务执行 → 状态回写（Go + controller-runtime）。代码仓：<https://github.com/rouroumaibing/software-distribution-platform-runner>
-> 状态判断一律以 [plans/STATUS.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/STATUS.md) 为准。
+> 状态判断一律以 [plans/PLANS.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/PLANS.md) 为准。
 
 ## 文档清单
 

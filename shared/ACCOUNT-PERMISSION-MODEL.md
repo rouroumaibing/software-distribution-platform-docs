@@ -381,7 +381,7 @@ Pending ──► Approved ──► （写入绑定，带 expires_at）
 | 6 | 审计中间件 + `audit.Reporter`：**✅ 已落地** —— `middleware/audit.go` 只记写操作 | 写操作有审计行；业务代码零手写（静态检查） |
 | 7 | 审批流独立模块 + 到期回收作业：**✅ 已落地** —— `permission_requests` 状态机 + `GrantWriter` + `BindingReaper` | 端到端：申请 → 通过 → 绑定生效 → 到期失效（单测覆盖状态机 + 回收谓词；**未跑真实库**） |
 | 8 | `/api/userinfo`：**✅ 已落地**（hub handler）；**⏳→ 裁定已下**：console 从 `/api/userinfo` 取角色/组织（替换个人中心 `profile.realm_access` 展示），`profile` 仅留身份展示（Task 10） | 前端角色/组织来源 = hub 权威；无 `token.roles` 类展示/判断（静态检查） |
-| 9 | **最后**才打开两端鉴权开关 | 全链路 E2E（✅ 已于 真集群执行，证据见 `plans/STATUS.md` §1.4） |
+| 9 | **最后**才打开两端鉴权开关 | 全链路 E2E（✅ 已于 真集群执行，证据见 `plans/PLANS.md` §1.4） |
 
 ---
 

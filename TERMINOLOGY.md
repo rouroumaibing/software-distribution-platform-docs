@@ -12,7 +12,7 @@
 | **pipeline environment**（流水线环境） | 领域对象 `environments`：挂在组件下的一行，绑定 `target_id` + `namespace`，是流水线运行级参数 `targetEnvironment` 的指向对象。dev / test / prod 在这里是用途区分，不是平台运行环境。 | `shared/DATA-MODEL.md` §9.0 术语消歧表「环境」含义 A、§9.2（`environments.target_id` NOT NULL） |
 | **production target flag**（生产目标标记） | 平台级策略标记：按「目标是否关联了 production 类型环境」判定，命中则生产强审批 fail-closed，返回 `409 + reasons`（`ERR.08409005`）。不是一条环境记录，也不是部署目标本身。 | hub `run/service/production_guard.go`、`environment/repository.ProductionTargets`；编号 B-11 见 `hub/STORY-BACKLOG.md` §1；E2E 反向用例见 `shared/E2E-THREE-PIPELINES-2026-09-26.md` §3.5-4 |
 | **runner EnvironmentType**（runner 环境类型枚举） | runner API 的枚举 `EnvironmentType`（`dev/test/staging/prod/canary/bluegreen`）与 `IsValidEnvironment`，用于 CR / spec 层标注任务运行环境；与 `environments` 表行不是同一层概念。 | runner `api/v1alpha1/pipelinerun_types.go`；编号 C-13 见 `hub/STORY-BACKLOG.md` §4 |
-| **deployment env**（部署环境） | 运维概念：local kind 与云上托管 K8s 两套部署拓扑，含各自的镜像仓库、网关、DNS、证书链路。不是领域对象。 | `env/README.md`（local vs cloud 一页对照）；差异清单 `docs/plans/FIDELITY-KIND-VS-CLOUD-2026-10-09.md` |
+| **deployment env**（部署环境） | 运维概念：local kind 与云上托管 K8s 两套部署拓扑，含各自的镜像仓库、网关、DNS、证书链路。不是领域对象。 | `env/README.md`（local vs cloud 一页对照）；差异清单 `docs/plans/audits/2026-archived-FIDELITY-KIND-VS-CLOUD-2026-10-09.md` |
 
 写法约定：裸「环境」→ 写 `pipeline environment`；裸「生产环境」→ 按语境写 `production target flag`（策略判定）或 `production pipeline environment`（领域对象）；讲本地/云上部署时写 `deployment env`。
 
@@ -43,7 +43,7 @@
 | **Release** | 任务类型枚举 `Release`（声明式施加软件单元）及发布记录资源；CR 任务类型枚举为 `Build / Release / Approval / Test`（C-13）。Test 与 Build 共用脚本 Job 执行路径，按退出码判定。 | `runner/api/v1alpha1/pipelinerun_types.go`；`console/features/ui-09-backend-deps-api-contract.md` 附 D.3；`hub/STORY-BACKLOG.md` §4 C-13 |
 | **deploy（部署动作）** | 文档中不作为任务类型使用。runner 施加 Release 资源的函数为 `reconcileRollout`，错误与注释统一写 Release / Rollout；描述类型与资源写 `Release`，描述灰度施加过程写 `rollout`。 | `runner/internal/controller/taskrun_controller.go` |
 | **Rollout** | Rollout CR 与其状态机：`rollout_controller.go` 管理 stable / canary Deployment，字段 `RolloutSpec` / `RolloutPhase`，支持 pause / promote / rollback 与健康检查连败回滚。操作意图由 `Spec.DesiredAction` 单点表达，Status 只记录观测结果。 | `runner/internal/controller/rollout_controller.go`；`pkg/canary/engine.go`；`shared/DATA-MODEL.md` |
-| **Canary** | 金丝雀策略/引擎 `pkg/canary`：按权重步进（如 10/50/100、25/50/100）+ 暂停窗口 + HTTP/Prometheus 健康检查 + Ingress/DeploymentWeight 流量切分。规范用词 `Release` + `Canary`，不用 deploy 指代类型或策略。 | `runner/pkg/canary/engine.go`；`shared/E2E-THREE-PIPELINES-2026-09-26.md` §9；`plans/STATUS.md` §1.4 |
+| **Canary** | 金丝雀策略/引擎 `pkg/canary`：按权重步进（如 10/50/100、25/50/100）+ 暂停窗口 + HTTP/Prometheus 健康检查 + Ingress/DeploymentWeight 流量切分。规范用词 `Release` + `Canary`，不用 deploy 指代类型或策略。 | `runner/pkg/canary/engine.go`；`shared/E2E-THREE-PIPELINES-2026-09-26.md` §9；`plans/PLANS.md` §1.4 |
 
 ## 5. pipeline run / task / job
 
@@ -58,4 +58,4 @@
 ## 6. 兼容读取与编号
 
 - 暂停计时由 `RolloutStatus.PauseStartTime` / `PauseStepIndex` 承载，reconciler 单一写入；`sdp.io/pause-start` 注解仅用于旧 CR 的一次性迁移读取，写入后即删除，不进入 `Spec.DesiredAction` 枚举。
-- 已删档文档中的 `§x.y` 编号：只指向当时章节；当前状态一律以 `plans/STATUS.md` 为准，编号落点见 `docs/ID-INDEX.md`。
+- 已删档文档中的 `§x.y` 编号：只指向当时章节；当前状态一律以 `plans/PLANS.md` 为准，编号落点见 `docs/ID-INDEX.md`。

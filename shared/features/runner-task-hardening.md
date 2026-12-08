@@ -1,7 +1,7 @@
 # Runner 任务容器加固与多副本防呆（行为规格）
 
 > **范围**：runner 创建的任务 Job/Pod 的默认安全上下文与资源上限（O-31）、多副本 LeaderElection 的 chart 联动防呆（O-32）。
-> **权威边界**：本文件是行为规格；状态判断以 `plans/STATUS.md` §1/§2 为准；实现落点 `runner/pkg/executor/job_builder.go` 与 runner chart。
+> **权威边界**：本文件是行为规格；状态判断以 `plans/PLANS.md` §1/§2 为准；实现落点 `runner/pkg/executor/job_builder.go` 与 runner chart。
 
 ---
 

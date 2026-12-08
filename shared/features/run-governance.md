@@ -1,6 +1,6 @@
-> **来源**：行为规格唯一权威（原 plans/release-governance.md、plans/target-runtime.md 草案已随 O-38/O-39/O-41 落地删档，裁定记录见 `old/UNIMPLEMENTED-ANALYSIS-2026-10-23.md`）；API 契约以 [shared/API-REFERENCE.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/API-REFERENCE.md) 为准。
-> **拆分说明**：本文件是**行为规格**（运行治理三件套如何工作：可部署版本来源、运行级超时、同 pipeline 并发/排队）；设计起草证据与钢人记录见 `old/UNIMPLEMENTED-ANALYSIS-2026-10-23.md`。
-> **铁律**：本文件**只追加**——新增修订轮次追加到文件尾，禁止改写历史段落；状态判断一律以 [plans/STATUS.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/STATUS.md) 为准，本文件只维护行为规格。
+> **来源**：行为规格唯一权威（原 plans/release-governance.md、plans/target-runtime.md 草案已随 O-38/O-39/O-41 落地删档，裁定记录见 UNIMPLEMENTED-ANALYSIS-2026-10-23（已删档，git 历史可查））；API 契约以 [shared/API-REFERENCE.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/API-REFERENCE.md) 为准。
+> **拆分说明**：本文件是**行为规格**（运行治理三件套如何工作：可部署版本来源、运行级超时、同 pipeline 并发/排队）；设计起草证据与钢人记录见 UNIMPLEMENTED-ANALYSIS-2026-10-23（已删档，git 历史可查）。
+> **铁律**：本文件**只追加**——新增修订轮次追加到文件尾，禁止改写历史段落；状态判断一律以 [plans/PLANS.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/PLANS.md) 为准，本文件只维护行为规格。
 
 ---
 

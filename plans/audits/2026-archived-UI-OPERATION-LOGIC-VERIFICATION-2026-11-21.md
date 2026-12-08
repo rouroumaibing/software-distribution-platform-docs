@@ -1,6 +1,6 @@
 # UI 下发逻辑验证用例点
 
-> 关联：[console-ui-verification-testcases.md](console-ui-verification-testcases.md)（呈现层 38 例）、[GAP-CONSOLE-UI-VERIFICATION-2026-11-21.md](GAP-CONSOLE-UI-VERIFICATION-2026-11-21.md)（结构缺口）、[STATUS.md](STATUS.md)（进度权威）。
+> 关联：[console-ui-verification-testcases.md](console-ui-verification-testcases.md)（呈现层 38 例）、[GAP-CONSOLE-UI-VERIFICATION-2026-11-21.md](GAP-CONSOLE-UI-VERIFICATION-2026-11-21.md)（结构缺口）、[PLANS.md](PLANS.md)（进度权威）。
 > 来源：`console/src/api/*.ts` + 全部视图的写操作入口、`hub` handler/service 落库路径、本地 kind PG 实地核对。
 >
 > **定位差异**：既有 38 例验证的是「给定响应，UI 呈现是否符合规范」；本文验证的是「用户在 UI 点下去，后端逻辑是否真的执行」。前者可能假绿（toast 出现但没落库），后者以**后端状态真实改变**为判据。

@@ -11,7 +11,7 @@
 | 2026-09-24（第二次，**终局**） | **范围优先** | 横跨 ≥2 组件的文档**整体迁入、不拆分、不设主从**；六份横切文档自 hub/ 迁入（git mv，历史保留）。 |
 | 2026-09-24（代价确认） | **跨目录耦合接受** | 「改 hub 权限代码 → 去 shared/ 改文档」的跨目录耦合被明确接受——**全局视角优先于变更耦合**。此判据终局，不再回退到权威优先。 |
 
-> 裁定语义：目录位置表达的是**文档的治理范围主张**（这份内容属于整个平台），不是变更流程的镜像。防腐不靠位置，靠本 README 的维护纪律 + STATUS 指针协议 + 各域 index 交叉引用。
+> 裁定语义：目录位置表达的是**文档的治理范围主张**（这份内容属于整个平台），不是变更流程的镜像。防腐不靠位置，靠本 README 的维护纪律 + PLANS.md / DONE.md 指针协议 + 各域 index 交叉引用。
 
 ## 当前住户（20）
 
@@ -45,7 +45,7 @@
 
 - 住户文件**整体维护**：修改时直接改 shared/ 下的文件，禁止为"某组件视角"另拆副本（单组件视角的内容写进该组件自己的 STORY/feature 文档并互链）。
 - 各域 `index.md` 必须交叉引用被本域消费的住户文件。
-- 状态判断一律以 [plans/STATUS.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/STATUS.md) 为准；住户文件不自持状态标记。
+- 状态判断一律以 [plans/PLANS.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/PLANS.md) 为准；住户文件不自持状态标记。
 - 若某住户日后收敛为单组件内容（横跨不再成立），迁回该域并在本 README 记录一笔。
 
 ## 不入住（单组件内容）

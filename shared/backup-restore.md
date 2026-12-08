@@ -1,7 +1,7 @@
 # 备份与恢复（O-26）
 
 > **状态**：设计 + 脚本落地（`env` 仓 `backup/backup.sh`），云节点真集群首跑待演练。
-> 状态权威见 [plans/STATUS.md](../plans/STATUS.md) §2 O-26；操作面速查见 env 仓 `backup/README.md`。
+> 状态权威见 [plans/PLANS.md](../plans/PLANS.md) §2 O-26；操作面速查见 env 仓 `backup/README.md`。
 
 ## 目标
 

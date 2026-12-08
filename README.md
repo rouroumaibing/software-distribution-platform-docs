@@ -37,11 +37,11 @@
 - hub 控制面 Story：<https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/STORY-hub-implementation.md>
 - hub Backlog：<https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/STORY-BACKLOG.md>
 - hub 下发队列 ADR：<https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/ADR-dispatch-durable-queue.md>
-- 平台状态总览（唯一状态权威）：<https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/STATUS.md>
+- 平台状态权威：未落地 = <https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/PLANS.md>；已落地 = <https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/DONE.md>
 
 ## 3. 目录结构
 
-> 本节只列各域入口与全仓入口；具体文件清单以各域 `index.md` / `shared/README.md` 为准，状态以 `plans/STATUS.md` 为准。
+> 本节只列各域入口与全仓入口；具体文件清单以各域 `index.md` / `shared/README.md` 为准，状态以 `plans/PLANS.md`（未落地）/ `plans/DONE.md`（已落地）为准。
 
 ```
 software-distribution-platform-docs/
@@ -61,9 +61,10 @@ software-distribution-platform-docs/
 ├── shared/
 │   └── README.md                  # 跨组件文档目录（住户清单权威）
 └── plans/
-    ├── STATUS.md                  # 唯一状态权威 + 全局总索引
-    ├── CLOUD-GATE-CHECKLIST.md    # 云上验收 gate 待确认清单（执行编排，状态仍以 STATUS 为准）
-    ├── FIDELITY-KIND-VS-CLOUD-2026-10-09.md # 保真度差异清单 kind vs 云上（状态见 STATUS.md）
+    ├── PLANS.md                  # 未落地状态权威（#N / O-N 编号登记）+ 刻意不做
+    ├── DONE.md                   # 已落地清单（域级，含证据落点）
+    ├── CLOUD-GATE-CHECKLIST.md    # 云上验收 gate 待确认清单（执行编排）
+    ├── audits/                    # 历史审计 / 探索记录归档（结论已迁域文档）
     └── ...                        # 其余 GAP / 审计 / 测试清单文档（完整清单见下方索引表）
 ```
 
@@ -71,7 +72,7 @@ software-distribution-platform-docs/
 
 > **已删档的历史计划文档**（设计信息已迁入各域文档，git 历史可查）：`UNIMPLEMENTED-MODULES-PLAN.md`（批次记录 → 钢人裁定迁 APM §12.1 / DATA-MODEL §6.6·§9.11 / DELETE-CONTRACT §6.6-5）、`PENDING-TASKS-AUDIT-2026-09-23.md`（净结论 → STATUS）、`E2E-VERIFY-PLAN.md`（P6 → DATA-MODEL §9.11）、`ACCOUNT-PERMISSION-DECISIONS.md`（D1–D6 结论 → APM §12）。旧引用中的 §x.y 编号均指删档文档章节；编号映射见 ID-INDEX.md。
 
-> **已归档的历史论证文档**（未删除，移入 `old/`，仅余论证价值、结论已被取代）：`old/STEELMAN-ADR2-LEFTOVERS-2026-10-22.md`（#1 已落码，现行规格见 `runner/features/per-target-auth.md`）、`old/UNIMPLEMENTED-ANALYSIS-2026-10-23.md`（裁定已被 2026-10-26 反转取代，结论见 `plans/STATUS.md` 变更史）。
+> **已删档的历史论证文档**（git 历史可查）：STEELMAN-ADR2-LEFTOVERS-2026-10-22（#1 已落码 → `runner/features/per-target-auth.md`；#2 → PLANS.md #29、#3 → PLANS.md #35）、UNIMPLEMENTED-ANALYSIS-2026-10-23（裁定被 2026-10-26 反转取代 → O-34~O-41 已全部落地，见 `plans/DONE.md` §1）。`old/` 目录与 `plans/STATUS.md` 均于 2026-12-08 删档：STATUS 拆分为 `PLANS.md`（未落地）+ `DONE.md`（已落地）。
 
 ## 4. 文档索引
 
@@ -100,15 +101,15 @@ software-distribution-platform-docs/
 | [runner/STORY-runner-implementation.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/runner/STORY-runner-implementation.md) | runner  | runner 实现 Story     | §4.2.3 kubebuilder 安装、§4.3 任务处理/DAG 推进、§4.4 授权边界                 |
 | [shared/BUILD-TOOLCHAIN.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/BUILD-TOOLCHAIN.md) | 跨组件 | **三组件镜像构建工具链版本要求**（containerd 路线） | §1 版本要求（nerdctl >= 2.x / buildkit >= v0.34）/ §2 build.sh 行为要点 / §3 buildkitd mirrors / §4 落地位置 |
 | [shared/README.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/README.md) | 跨组件 | **跨组件文档目录**（判据：横跨 ≥2 组件整体迁入，不拆分、不设主从；住户清单以 shared/README.md 为准） | 住户清单 / 维护纪律 / 不入住说明 |
-| [plans/STATUS.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/STATUS.md) | 跨组件 | **平台状态总览（唯一状态权威）**：已完成清单 / 未完成清单 / 刻意不做 | §1 已完成（hub/runner/console/跨组件验证）、§2 未完成（25 项，含性质与前置；云上验收专项执行清单见 `plans/CLOUD-GATE-CHECKLIST.md`）、§3 刻意不做 |
+| [plans/PLANS.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/PLANS.md) | 跨组件 | **平台状态总览（唯一状态权威）**：已完成清单 / 未完成清单 / 刻意不做 | §1 已完成（hub/runner/console/跨组件验证）、§2 未完成（25 项，含性质与前置；云上验收专项执行清单见 `plans/CLOUD-GATE-CHECKLIST.md`）、§3 刻意不做 |
 | [plans/console-ui-verification-testcases.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/console-ui-verification-testcases.md) | console | **UI 验证测试用例计划**：行为交互 / 五态异常 / 视觉基线 / 业务链路 38 例，逐条步骤+判据+证据落点 | §1 覆盖与 DoD / §3~§7 用例 / §8 批次 gate / §10 已知降级点 |
-| [plans/FIDELITY-KIND-VS-CLOUD-2026-10-09.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/FIDELITY-KIND-VS-CLOUD-2026-10-09.md) | 跨组件 | 保真度差异清单 kind vs 云上（状态见 STATUS.md） | §1 差异项 / §2 收敛结论 |
-| [plans/GAP-GATEWAY-POLICY-2026-10-26.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/GAP-GATEWAY-POLICY-2026-10-26.md) | 跨组件 | 网关流量策略余量 Gap 跟踪（WS 长连 idle timeout 显式化 + 云上 ELB 健康检查探针核实；STATUS O-42） | §1 缺口清单 / §2·§3 方案候选 / §4 验证 gate |
+| [plans/audits/2026-archived-FIDELITY-KIND-VS-CLOUD-2026-10-09.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/audits/2026-archived-FIDELITY-KIND-VS-CLOUD-2026-10-09.md) | 跨组件 | 保真度差异清单 kind vs 云上（状态见 PLANS.md） | §1 差异项 / §2 收敛结论 |
+| [plans/GAP-GATEWAY-POLICY-2026-10-26.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/GAP-GATEWAY-POLICY-2026-10-26.md) | 跨组件 | 网关流量策略余量 Gap 跟踪（WS 长连 idle timeout 显式化 + 云上 ELB 健康检查探针核实；PLANS.md O-42） | §1 缺口清单 / §2·§3 方案候选 / §4 验证 gate |
 | [plans/HARBOR-REGISTRY-INTEGRATION-2026-09-28.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/HARBOR-REGISTRY-INTEGRATION-2026-09-28.md) | 跨组件 | Harbor 默认对接盘点（registry 可配置、harbor 非强制；①③收口；② Build→Harbor 留守 open） | §结论 默认 registry 全切 / §剩余 open 项 / §变更历史 |
 | [plans/HARBOR-DEPENDENCY-GAP-2026-10-20.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/HARBOR-DEPENDENCY-GAP-2026-10-20.md) | 跨组件 | 镜像仓库可替换 Gap 跟踪（设计已定；实现改点 A–D 待落实，E 已完成） | §1 Gap 定义 / §3 分层盘点 / §5 改点清单 / §7 gate 总表 |
 | [plans/LOCAL-RUNTIME-ISSUES.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/LOCAL-RUNTIME-ISSUES.md) | 跨组件 | 本地运行时问题排查与根因修复报告（启动期瞬态失败永久化根因；§10 为云上 gate P0-5 证据） | §2 问题清单与根因 / §3 修复记录 / §7 Status-Spec 机制隔离 / §10 对照实验 |
-| [plans/ONBOARDING-COGNITIVE-COST-AUDIT.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/ONBOARDING-COGNITIVE-COST-AUDIT.md) | 跨组件 | 项目认知成本与可理解性审计（隐性依赖三类；含新人阅读路径与残余风险） | §2 高成本问题清单 / §3 简化方案 / §5 新人阅读路径 / §8 残余风险 |
-| [plans/QUALITY-GATE-3TOOLS-REPORT.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/QUALITY-GATE-3TOOLS-REPORT.md) | 跨组件 | 三工具质量门核对报告（crapper/dryer/mutator；只读审计基线） | §2–§4 三工具结果 / §5 综合结论（测试盲区与未决项） |
+| [plans/audits/2026-archived-ONBOARDING-COGNITIVE-COST-AUDIT.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/audits/2026-archived-ONBOARDING-COGNITIVE-COST-AUDIT.md) | 跨组件 | 项目认知成本与可理解性审计（隐性依赖三类；含新人阅读路径与残余风险） | §2 高成本问题清单 / §3 简化方案 / §5 新人阅读路径 / §8 残余风险 |
+| [plans/audits/2026-archived-QUALITY-GATE-3TOOLS-REPORT.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/audits/2026-archived-QUALITY-GATE-3TOOLS-REPORT.md) | 跨组件 | 三工具质量门核对报告（crapper/dryer/mutator；只读审计基线） | §2–§4 三工具结果 / §5 综合结论（测试盲区与未决项） |
 | [shared/ADR-0001-runner-first-connect-enrollment.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/ADR-0001-runner-first-connect-enrollment.md) | 跨组件 | Runner 首连自注册 ADR（跨 hub+runner 线协议） | —— |
 | [shared/E2E-THREE-PIPELINES-2026-09-26.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/E2E-THREE-PIPELINES-2026-09-26.md) | 跨组件 | 三流水线整体 E2E 权威记录（场景/流程/缺口 G-1~G-14） | §9 缺口修复 |
 | [shared/ADR-0002-runner-install-bootstrap.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/ADR-0002-runner-install-bootstrap.md) | 跨组件 | Runner 安装引导 ADR（join-bundle API：网关 URL + CA 信任根 + enroll token 一次性下发，安装数据收编为 hub 能力） | §2 备选方案与双向钢人 / §6 遗留项 |
@@ -138,10 +139,11 @@ software-distribution-platform-docs/
 
 | 层 | 位置 | 收什么 | 追加/维护纪律 |
 | --- | --- | --- | --- |
-| 全局状态权威 | `plans/STATUS.md` | 完成清单（§1，`#N` 特性编号）+ 未完成登记（§2，`O-N` 编号）+ 刻意不做（§3）；**唯一状态权威 + 全局总索引** | 先改 STATUS 再动域文档；域文档不自持状态标记 |
+| 全局状态权威（未落地） | `plans/PLANS.md` | 未完成登记（`#N` / `O-N` 编号，含双向钢人结论）+ 刻意不做裁定；**唯一未完成状态权威** | 先改 PLANS.md 再动域文档；域文档不自持状态标记 |
+| 全局状态权威（已落地） | `plans/DONE.md` | 已落地清单（域级一行 + 证据落点，【未运行验证】显式标注）；**唯一完成状态权威** | 验收 gate 全闭才移入；行为规格不在本文件 |
 | feature | `<域>/features/` | 已完成/既成事实的设计文档，**一主题一文件** | 各自**只追加**，禁止改写历史段落 |
 | 活跃计划 | `<域>/plans/` | 只收**带实质设计内容的进行中计划**（有实施路径与验收 Gate） | 收口后归档/删除，结论迁 feature 文件 |
-| 裸待办 | 仅 STATUS §2 | 无设计内容的待办条目 | **禁止**为待办建文档；开工且产生设计内容后才建 plans/ 文件 |
+| 裸待办 | 仅 PLANS.md | 无设计内容的待办条目 | **禁止**为待办建文档；开工且产生设计内容后才建 plans/ 文件 |
 | 真全局文档 | `shared/` | 横跨 ≥2 组件的跨组件文档（整体迁入，不拆分、不设主从） | 判据与住户清单见 `shared/README.md`；住户数不在本表维护（详见 shared/README） |
 
 ### 6.2 归属原则：范围优先（第二次修订）

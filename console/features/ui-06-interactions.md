@@ -1,6 +1,6 @@
 > **来源**：[CONSOLE-UI-DESIGN.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/CONSOLE-UI-DESIGN.md) · §8 交互细节与状态
 > **拆分说明**：原文 1686 行按章节拆分归档至 `console/features/`，**章节号与原文一致**，外部引用「CONSOLE-UI-DESIGN §N.x」仍有效（章节→文件映射见原文档 §0.4）。
-> **铁律**：本文件**只追加**——新增修订轮次追加到文件尾，禁止改写历史段落；状态判断一律以 [plans/STATUS.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/STATUS.md) 为准，本文件只维护行为规格。
+> **铁律**：本文件**只追加**——新增修订轮次追加到文件尾，禁止改写历史段落；状态判断一律以 [plans/PLANS.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/PLANS.md) 为准，本文件只维护行为规格。
 
 ---
 
@@ -118,9 +118,9 @@
 
 ---
 
-## 8.x P2 体验层设计（收口，STATUS #23）
+## 8.x P2 体验层设计（收口，PLANS.md #23）
 
-> 来源：原 `console/plans/CONSOLE-P2-UX-DESIGN-2026-10-08.md`，闭环后折叠入本文件；运行详情页 URL 形态裁定另见 [ui-10 附 B.x](ui-10-decision-records.md)。状态以 STATUS §2 #23 为准。
+> 来源：原 `console/plans/CONSOLE-P2-UX-DESIGN-2026-10-08.md`，闭环后折叠入本文件；运行详情页 URL 形态裁定另见 [ui-10 附 B.x](ui-10-decision-records.md)。状态以 PLANS.md #23 为准。
 
 ### 8.x.1 日志下载 + 按 task 折叠 + 流式指示（RunMonitorView）
 

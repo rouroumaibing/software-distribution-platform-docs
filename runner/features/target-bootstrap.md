@@ -1,6 +1,6 @@
 > **来源**：[shared/ADR-0002-runner-install-bootstrap.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/ADR-0002-runner-install-bootstrap.md)（Runner 安装引导决策记录：背景 / 备选方案双向钢人 / 安全边界 / 验证记录）；原 `env/runner-install/` 消费形态摘要已并入本文件。
 > **拆分说明**：ADR-0002 为**决策记录**（为什么做、方案权衡、安全边界），本文件为**特性规格**（行为契约：谁消费、何时消费、占位符契约、信任锚两态、验收），二者互补不重复。
-> **铁律**：本文件**只追加**——新增修订轮次追加到文件尾，禁止改写历史段落；状态判断一律以 [plans/STATUS.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/STATUS.md) 为准，本文件只维护行为规格。
+> **铁律**：本文件**只追加**——新增修订轮次追加到文件尾，禁止改写历史段落；状态判断一律以 [plans/PLANS.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/PLANS.md) 为准，本文件只维护行为规格。
 
 ---
 

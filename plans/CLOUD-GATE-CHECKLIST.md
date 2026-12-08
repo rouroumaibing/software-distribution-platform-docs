@@ -1,11 +1,11 @@
 # 云上验收 gate 待确认清单（CLOUD-GATE-CHECKLIST）
 
-> 用途：云上 gate 实跑前的执行清单。把散落在 `STATUS.md`、各 GAP/审计文档、三份交付报告里的
+> 用途：云上 gate 实跑前的执行清单。把散落在 `PLANS.md`、各 GAP/审计文档、三份交付报告里的
 > 「未完成 / 待验证 / 他域 / 代码侧落地·验收 gate 待云上」条目，按**云上验收的相关性**收口到一处，
 > 供执行人逐项确认、打勾、留证。
 >
-> 状态权威仍是 `plans/STATUS.md`——本清单不自持状态，只做「云上验收专项」的执行编排；
-> 编号族权威见 `ID-INDEX.md`。凡本清单与 `STATUS.md` 冲突，以 `STATUS.md` 为准。
+> 状态权威仍是 `plans/PLANS.md`——本清单不自持状态，只做「云上验收专项」的执行编排；
+> 编号族权威见 `ID-INDEX.md`。凡本清单与 `PLANS.md` 冲突，以 `PLANS.md` 为准。
 >
 > 关联的证据与矛盾处置见本文 §5「过期内容处置」与 §6「报告间口径统一」。
 
@@ -23,7 +23,7 @@
 1. **云上环境是归零态**。2026-10-20 全量清理（SDP/harbor/nginx 命名空间与 PVC 全删），
    2026-10-23 曾重建并真集群验证，但 `FIDELITY` §6 明确「三项 gate 的 ✅ 是历史验收记录，非当前常驻状态」。
    **不重建部署链，则无任何云上 gate 可跑。**
-2. **「代码完成」≠「验收 gate 通过」**。`STATUS.md` 文首定义了完成语义：凡标「代码侧落地」而 gate 未跑者，
+2. **「代码完成」≠「验收 gate 通过」**。`PLANS.md` 文首定义了完成语义：凡标「代码侧落地」而 gate 未跑者，
    须显式标注「待云上」。本清单 P1 大都是这类——代码已落、只欠云上实跑，是本次要消化的主体。
 3. **本地已闭环 ≠ 云上已闭环**。网关后端 TLS（A–F）、OIDC 冷启动重试等已在本地 kind 验证，
    云上是另一次独立验收，需按本文逐项重跑确认。
@@ -48,20 +48,20 @@
 
 ## 2. P1｜云上 gate 直接相关（代码已落地，待云上实跑确认）
 
-这些是 `STATUS.md` 明确标注「代码侧落地·验收 gate 待云上」的项，是本次 gate 要消化的主体。
+这些是 `PLANS.md` 明确标注「代码侧落地·验收 gate 待云上」的项，是本次 gate 要消化的主体。
 
 | 编号 | 确认项 | 当前状态 | 云上确认动作 / 通过标准 | 权威落点 |
 | --- | --- | --- | --- | --- |
-| **O-42 G2** | 网关 ELB 健康探针归因 | 未归因（既有 4×200 属结果性通过） | 查 EG 插件 autogen ELB 的探针协议/路径/端口/Host；若用业务路径 + 无匹配路由的 Host 探活，Envoy 404 会误摘整入口 → 须改显式就绪端点 | `GAP-GATEWAY-POLICY-2026-10-26.md` §1 G2/§3/§4；`STATUS.md` §2 |
+| **O-42 G2** | 网关 ELB 健康探针归因 | 未归因（既有 4×200 属结果性通过） | 查 EG 插件 autogen ELB 的探针协议/路径/端口/Host；若用业务路径 + 无匹配路由的 Host 探活，Envoy 404 会误摘整入口 → 须改显式就绪端点 | `GAP-GATEWAY-POLICY-2026-10-26.md` §1 G2/§3/§4；`PLANS.md` §2 |
 | **O-42 G1** | WS 长 idle timeout 运行时存活 | 代码已落地（BackendTrafficPolicy `streamIdleTimeout=3600s`，helm 绿）；kind/云上长 idle 实测未跑 | 云上建 WS 长连保持 >1h 观察不断连；再跑 runner 断连重连对账回归 | `GAP-GATEWAY-POLICY-2026-10-26.md` §4 G1/§5 |
-| **ADR-0002** | runner join E2E（真实目标机） | 代码侧落地（join-bundle API + console 弹窗 + cloud-init 模板）；真机 join 未跑 | 云上创建 target → console 取安装命令 → 真实目标机执行 cloud-init → WS 回连 online；凭据/CA/通信任一环断裂即阻塞 | `STATUS.md` §1.1；`shared/ADR-0002-runner-install-bootstrap.md` |
-| **#1** | install/upgrade 执行器 E2E | 代码侧完成（2026-10-08）；镜像 tag 升级演练未跑 | 云上做一次镜像 tag 升级演练，覆盖派发→Job→版本对账→终态 | `STATUS.md` §2 行 86 |
-| **#31 / O-31** | Runner 任务容器安全加固 | 设计就绪，首步非特权 + dind 双任务验证未跑 | 云上跑非特权任务与 dind 构建任务各一，确认默认 SecurityContext/requests/limits 生效且不击穿 privileged 构建路径 | `STATUS.md` §2；`runner-hardening.md` |
-| **#32 / O-32** | Runner 多副本 LeaderElection 防呆 | chart 运维陷阱，待落地 | 确认 `replicaCount>1` 时 LE 自动开启；云上若扩副本，验无双 reconcile | `STATUS.md` §2；`runner-hardening.md` |
-| **#33 / O-33** | per-target 身份缩窄 | 三态鉴权已落地，仅剩加法缩窄 | 云上外部 runner 场景用 per-target 随机 token 替换共享 `TARGET_AUTH_TOKEN`，限制自动注册为可信 vendor/region | `STATUS.md` §2 行 103；`STEELMAN-ADR2`（历史论证）；`runner/features/per-target-auth.md`（行为规格） |
-| **#5** | 告警出口部署 | 规则文件 + promtool 验证已过；Prometheus 进集群 + Alertmanager webhook 未实装 | 云上部署 Prometheus/Alertmanager，验一条告警经 webhook 送达 | `STATUS.md` §2 行 88 |
-| **#25 / O-29** | 弱口令整改 / harbor 正规 CA + private | 生产 hardening 留待 O-29；自签 CA + dev 初始口令 | 云上确认 master 强随机、`valueFrom.secretKeyRef`、凭据轮换；正规 CA 与 sdp 项目 private + imagePullSecrets | `STATUS.md` §2 行 95/99；`HARBOR-DEPENDENCY-GAP-2026-10-20.md` |
-| **#8 / #10** | canary 真流量 + 精确权重回传 | 10-19 云上 PASS=9 FAIL=0（历史态），10-20 环境归零 | 本次 gate 的 `e2e-canary.sh` 重跑，验 50% 双版本并存 + 权重快照回流 + 100% 收口 | `STATUS.md` §1.4；`FIDELITY` §6；`e2e-canary.sh` |
+| **ADR-0002** | runner join E2E（真实目标机） | 代码侧落地（join-bundle API + console 弹窗 + cloud-init 模板）；真机 join 未跑 | 云上创建 target → console 取安装命令 → 真实目标机执行 cloud-init → WS 回连 online；凭据/CA/通信任一环断裂即阻塞 | `PLANS.md` §1.1；`shared/ADR-0002-runner-install-bootstrap.md` |
+| **#1** | install/upgrade 执行器 E2E | 代码侧完成（2026-10-08）；镜像 tag 升级演练未跑 | 云上做一次镜像 tag 升级演练，覆盖派发→Job→版本对账→终态 | `PLANS.md` §2 行 86 |
+| **#31 / O-31** | Runner 任务容器安全加固 | 设计就绪，首步非特权 + dind 双任务验证未跑 | 云上跑非特权任务与 dind 构建任务各一，确认默认 SecurityContext/requests/limits 生效且不击穿 privileged 构建路径 | `PLANS.md` §2；`runner-hardening.md` |
+| **#32 / O-32** | Runner 多副本 LeaderElection 防呆 | chart 运维陷阱，待落地 | 确认 `replicaCount>1` 时 LE 自动开启；云上若扩副本，验无双 reconcile | `PLANS.md` §2；`runner-hardening.md` |
+| **#33 / O-33** | per-target 身份缩窄 | 三态鉴权已落地，仅剩加法缩窄 | 云上外部 runner 场景用 per-target 随机 token 替换共享 `TARGET_AUTH_TOKEN`，限制自动注册为可信 vendor/region | `PLANS.md` §2 行 103；`STEELMAN-ADR2`（历史论证）；`runner/features/per-target-auth.md`（行为规格） |
+| **#5** | 告警出口部署 | 规则文件 + promtool 验证已过；Prometheus 进集群 + Alertmanager webhook 未实装 | 云上部署 Prometheus/Alertmanager，验一条告警经 webhook 送达 | `PLANS.md` §2 行 88 |
+| **#25 / O-29** | 弱口令整改 / harbor 正规 CA + private | 生产 hardening 留待 O-29；自签 CA + dev 初始口令 | 云上确认 master 强随机、`valueFrom.secretKeyRef`、凭据轮换；正规 CA 与 sdp 项目 private + imagePullSecrets | `PLANS.md` §2 行 95/99；`HARBOR-DEPENDENCY-GAP-2026-10-20.md` |
+| **#8 / #10** | canary 真流量 + 精确权重回传 | 10-19 云上 PASS=9 FAIL=0（历史态），10-20 环境归零 | 本次 gate 的 `e2e-canary.sh` 重跑，验 50% 双版本并存 + 权重快照回流 + 100% 收口 | `PLANS.md` §1.4；`FIDELITY` §6；`e2e-canary.sh` |
 
 ---
 
@@ -69,17 +69,17 @@
 
 | 编号 | 确认项 | 状态 | 说明 | 权威落点 |
 | --- | --- | --- | --- | --- |
-| **#26 / O-26** | 备份策略 | 未定 | 云上 PG/harbor/证书无定期备份；10-20 清理后无恢复手段 | `STATUS.md` §2 行 96 |
-| **#27 / O-27** | 证书续期策略 | 未定 | 自签 CA + 组件证书无自动续期/到期告警 | `STATUS.md` §2 行 97 |
-| **#29** | imagePullSecrets 支持 | 未实现 | private 项目前置，chart 尚未支持 | `STATUS.md` §2 行 99 |
-| **#30** | 权限「入口按权限降级隐藏」 | 产品决策未拍板 | 权限模型已实现，仅入口隐藏策略待定 | `STATUS.md` §2 行 100 / §3 |
-| **#35 / O-35** | 结构化日志 + 集中采集 | 设计就绪，未实施 | 可观测性，非 gate 硬阻塞 | `STATUS.md` §2 行 105 |
-| **#36 / O-36** | 通知渠道 Webhook 适配器 | 已落地（2026-12-06） | O-5 告警可经 Webhook 出站；`Dispatch` 生产调用方经单测覆盖（吞错契约） | `shared/features/notifications.md`；STATUS §1.1「通知渠道」行 |
+| **#26 / O-26** | 备份策略 | 未定 | 云上 PG/harbor/证书无定期备份；10-20 清理后无恢复手段 | `PLANS.md` §2 行 96 |
+| **#27 / O-27** | 证书续期策略 | 未定 | 自签 CA + 组件证书无自动续期/到期告警 | `PLANS.md` §2 行 97 |
+| **#29** | imagePullSecrets 支持 | 未实现 | private 项目前置，chart 尚未支持 | `PLANS.md` §2 行 99 |
+| **#30** | 权限「入口按权限降级隐藏」 | 产品决策未拍板 | 权限模型已实现，仅入口隐藏策略待定 | `PLANS.md` §2 行 100 / §3 |
+| **#35 / O-35** | 结构化日志 + 集中采集 | 设计就绪，未实施 | 可观测性，非 gate 硬阻塞 | `PLANS.md` §2 行 105 |
+| **#36 / O-36** | 通知渠道 Webhook 适配器 | 已落地（2026-12-06） | O-5 告警可经 Webhook 出站；`Dispatch` 生产调用方经单测覆盖（吞错契约） | `shared/features/notifications.md`；DONE.md.1「通知渠道」行 |
 | **E1** | 三仓证据留存遗漏 | 遗漏，待授权 | `evidence/` 未忽略、`cookies.txt` 含真实 `sdp_sess`、缺 `!evidence/baseline/` 例外；代码级治理需授权 | `audits/2026-11-19-verification-article-alignment-gap.md` §一 E1 |
 | **V1/V7/V9/V11-15** | verify skill 生态适配 | 未接 / pending | agent 生态适配或组织侧，仓库内能力已备 | 同上 alignment-gap §一/§二/§四 |
 | **landing-plan 拍板项** | E-05 阈值=3；observe→enforce 时机；视觉基线 diff 容差 / hub verify done 打哪个端点 | 待拍板 | 三份 landing-plan 各挂需拍板项 | `audits/2026-11-18-*-verification-system.landing-plan.md` |
 | **UI 验证缺口** | G1-G8 结构缺口 + 16 例未展开 + 视觉基线人审 | 未闭环 | 本地 kind 前端呈现验证，非云上 gate；18 PASS + 4 known-gap + 16 未展开，不虚报全量 | `GAP-CONSOLE-UI-VERIFICATION-2026-11-21.md`；`console-ui-verification-testcases.md` |
-| **O-17/O-18/O-22②** | 版本选择联动 / 构建环境模板 / Build→Harbor 对接 | 最小版落地，完整版留守 | 产品语义未定稿或 B2 决议本轮不开发 | `STATUS.md` §2 行 92-94 |
+| **O-17/O-18/O-22②** | 版本选择联动 / 构建环境模板 / Build→Harbor 对接 | 最小版落地，完整版留守 | 产品语义未定稿或 B2 决议本轮不开发 | `PLANS.md` §2 行 92-94 |
 
 ---
 
@@ -101,25 +101,25 @@
 
 ### 5.1 归档到 `docs/old/` 的旧文件
 
-按用户裁定，结论已被后续文档取代、仅余历史论证价值的文件移入 `docs/old/`（不删除、不新建替身）：
+按用户裁定，结论已被后续文档取代、仅余历史论证价值的文件移入 `docs/old/`（不删除、不新建替身）。**2026-12-08 更新：`docs/old/` 已整目录删档**——STEELMAN 遗留项 #2/#3 已登记 `plans/PLANS.md` #29/#35，反转结论已落地为 O-34~O-41（见 `plans/DONE.md` §1），原文 git 历史可查：
 
 | 文件 | 归档理由 | 现行权威落点（引用方改指这里） |
 | --- | --- | --- |
-| `STEELMAN-ADR2-LEFTOVERS-2026-10-22.md` | #1 已落码，正文「join 链路当前不可用 / enrollToken 无消费者」已被 10-23 真集群验证推翻；行 9 自述「#1 已实现」与正文自相矛盾 | 行为规格 → `runner/features/per-target-auth.md`；状态 → `STATUS.md` §2 O-33 |
-| `UNIMPLEMENTED-ANALYSIS-2026-10-23.md` | 主体裁定 `NOT-NEEDED(-NOW)` 已被文首/文末「2026-10-26 再分析反转」全盘推翻，O-37~O-41 升格 FILL/KEEP 并落码 | 结论 → `STATUS.md` 变更史 10-23/10-26 条；各 `plans/` 文档「文档命运裁定」行 |
+| `STEELMAN-ADR2-LEFTOVERS-2026-10-22.md` | #1 已落码，正文「join 链路当前不可用 / enrollToken 无消费者」已被 10-23 真集群验证推翻；行 9 自述「#1 已实现」与正文自相矛盾 | 行为规格 → `runner/features/per-target-auth.md`；状态 → `PLANS.md` §2 O-33 |
+| `UNIMPLEMENTED-ANALYSIS-2026-10-23.md` | 主体裁定 `NOT-NEEDED(-NOW)` 已被文首/文末「2026-10-26 再分析反转」全盘推翻，O-37~O-41 升格 FILL/KEEP 并落码 | 结论 → `PLANS.md` 变更史 10-23/10-26 条；各 `plans/` 文档「文档命运裁定」行 |
 
 > **不归档**（仍是活跃权威落点，尽管文件名带历史日期）：`FIDELITY-KIND-VS-CLOUD-2026-10-09.md`（云上 gate 清单，
 > 被 NETWORKING-GATEWAY / ui-12 引用）、`GAP-GATEWAY-POLICY-2026-10-26.md`（O-42 活跃缺口，G2 随云上执行）、
 > `E2E-THREE-PIPELINES-2026-09-26.md`（G-1~G-14 权威定义 + 修复证据）、`GAP-BACKEND-TLS-2026-10-22.md`
-> （验收证据仍被 STATUS/backend-tls.md 引用）、`HARBOR-*-2026-*.md`（O-22② 留守登记）。
+> （验收证据仍被 PLANS.md/backend-tls.md 引用）、`HARBOR-*-2026-*.md`（O-22② 留守登记）。
 
 ### 5.2 就地修正的失效表述（保留文件，只改错误结论/数字）
 
 | 文件 / 行 | 问题 | 处置 |
 | --- | --- | --- |
-| `README.md` §4 行 98 | 称 STATUS §2「未完成 10 项」，实际 25 项 | 更新数字 |
-| `STATUS.md` §2 行 82 | 「真阻塞项见 O-4」，但 §2 无 O-4 行 | 改指实际阻塞项（O-31~O-33 / #1） |
-| `STATUS.md` §2 行 104/107-111 | #34/#37-#41 性质列仍写「登记/待落地」，同表结论与变更史已标「已落地」 | 性质列改「已落地」 |
+| `README.md` §4 行 98 | 称 PLANS.md「未完成 10 项」，实际 25 项 | 更新数字 |
+| `PLANS.md` §2 行 82 | 「真阻塞项见 O-4」，但 §2 无 O-4 行 | 改指实际阻塞项（O-31~O-33 / #1） |
+| `PLANS.md` §2 行 104/107-111 | #34/#37-#41 性质列仍写「登记/待落地」，同表结论与变更史已标「已落地」 | 性质列改「已落地」 |
 | `GAP-BACKEND-TLS-2026-10-22.md` §2 行 18、§1 行 13-14 | 「运行层未验证 / 真集群未回归」与文首行 6「A-F 已闭环」冲突 | 标注为历史初稿结论 |
 | `console-ui-verification-testcases.md` 行 342 vs 344 | 行 342「26/38 全绿」口径失真，行 344 已更正为 18+4+16 | 行 342 标「历史口径，已被 344 取代」 |
 | `GAP-CONSOLE-UI-VERIFICATION-2026-11-21.md` §1 行 10 | 12+8=20 ≠「16 条未展开」 | 核对更正数字 |
@@ -129,13 +129,13 @@
 
 ## 6. 报告间口径统一（避免交叉误读）
 
-- **O-33 / #1 定性**：`STEELMAN-ADR2` 历史论证称「身份语义断裂 / join 不可用」，`STATUS.md` §2 O-33 与
-  `runner/features/per-target-auth.md` 现行口径为「三态鉴权已落地，仅剩加法缩窄」。以 STATUS 为准。
+- **O-33 / #1 定性**：`STEELMAN-ADR2` 历史论证称「身份语义断裂 / join 不可用」，`PLANS.md` §2 O-33 与
+  `runner/features/per-target-auth.md` 现行口径为「三态鉴权已落地，仅剩加法缩窄」。以 PLANS.md 为准。
 - **云上 gate 状态**：`FIDELITY` §6 表格「三项 gate ✅」是 2026-10-19 历史态，环境已于 10-20 归零；
   不可据该表格断言当前云上已通过。以本文 §1 P0-1 的实测为准。
 - **审计族 vs alignment-gap**：11-18 三份 verification-system 报告 D4 判「done 停在 build/health」，
   11-19 alignment-gap 判「真跑 PASS」——非矛盾，是第二轮补齐；各报告按时间轮次理解。
-- **编号前缀混用**：`ID-INDEX.md` 定义 O-17~O-42 为 O- 族，`STATUS.md` §2 部分写成纯数字 #22/#25-#41。
+- **编号前缀混用**：`ID-INDEX.md` 定义 O-17~O-42 为 O- 族，`PLANS.md` §2 部分写成纯数字 #22/#25-#41。
   同项不同写法，以内容（标题/落点）对应，不以前缀字符串匹配。
 
 ---
@@ -144,11 +144,11 @@
 
 - [x] §1 P0-1 ~ P0-5 环境前置全部通过（kubeconfig / SWR 登录 / 跳板机构建链 / hosts 指向网关 ELB）
 - [ ] §2 P1 十项逐项确认并留证（O-42 G1/G2、ADR-0002、#1、#31-33、#5、#25/29、#8/10）
-  - 2026-11-24 实跑仅覆盖其中 #8/10（canary 重跑，gate 第三步）与 #25/29 部分（keycloak realm 口令/imagePullSecrets 修复，见 §8.3-1/2）；其余项（O-42 G1/G2、ADR-0002、#1、#31-33、#5）**验收未执行**，仅重登记状态；G1 另有新负发现见 §8.6。状态权威仍以 `STATUS.md` §2 各行为准。
+  - 2026-11-24 实跑仅覆盖其中 #8/10（canary 重跑，gate 第三步）与 #25/29 部分（keycloak realm 口令/imagePullSecrets 修复，见 §8.3-1/2）；其余项（O-42 G1/G2、ADR-0002、#1、#31-33、#5）**验收未执行**，仅重登记状态；G1 另有新负发现见 §8.6。状态权威仍以 `PLANS.md` §2 各行为准。
 - [x] §3 P2 他域项已明确责任方/结论（runner→hub 回流仍 open，见 §8）
 - [x] §4 gate-cloud.sh 四步全绿，`gate-evidence/20261124T094214Z/summary.txt` FAIL=0
 - [x] §5 过期内容已归档/就地修正，引用无死链
-- [x] gate-cloud.sh 实跑结论回填 `STATUS.md` 变更史 + 本文
+- [x] gate-cloud.sh 实跑结论回填 `PLANS.md` 变更史 + 本文
 
 ---
 
@@ -197,7 +197,7 @@
 ### 8.6 负发现
 
 - **O-42 G1 阻塞升级**：CCE 官方 Envoy Gateway 插件的 CRD **不识别 `BackendTrafficPolicy.spec.timeout.http.streamIdleTimeout` 字段**（helm 渲染告警 `unknown field spec.timeout.http.streamIdleTimeout`，见 env 仓库 `log/2026-11-24-cloud-gate-deploy.md` §4.1）。即本地 kind 验证过的 WS 长 idle 保障在云上**未生效**，G1 从「云上实测未跑」升级为「云上配置层即被丢弃」，需先核对 CCE EG 插件 CRD 版本支持的替代配置（如 EG 版本升级或 annotation 路径）再谈实测。
-- **O-25 裁定偏移**：为打通 keycloak password grant（gate 动态取 token），realm 导入改为 admin credential `temporary:false` + `requiredActions:[]`——与 O-25 设计的「首登强制改密（UPDATE_PASSWORD）」语义相悖。当前形态仅适用于验收环境；生产 hardening（O-29）须恢复 UPDATE_PASSWORD 并改走 console 首登链路，STATUS.md §2 已同步登记。
+- **O-25 裁定偏移**：为打通 keycloak password grant（gate 动态取 token），realm 导入改为 admin credential `temporary:false` + `requiredActions:[]`——与 O-25 设计的「首登强制改密（UPDATE_PASSWORD）」语义相悖。当前形态仅适用于验收环境；生产 hardening（O-29）须恢复 UPDATE_PASSWORD 并改走 console 首登链路，PLANS.md 已同步登记。
 
 ---
 

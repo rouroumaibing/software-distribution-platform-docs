@@ -153,9 +153,9 @@
 ### D. 文档与知识入口
 
 **D1. 入口 README 与状态权威冲突 — 严重度：高**
-证据：`docs/README.md:96,141` 写「云上验收 gate 未跑，#10 依赖」；`docs/plans/STATUS.md:76` 记录 `e2e-canary.sh PASS=9 FAIL=0，#10 关闭`（另见 `:140` 云上环境后续清理，当前不可直接复现）。
+证据：`docs/README.md:96,141` 写「云上验收 gate 未跑，#10 依赖」；`docs/plans/PLANS.md:76` 记录 `e2e-canary.sh PASS=9 FAIL=0，#10 关闭`（另见 `:140` 云上环境后续清理，当前不可直接复现）。
 机制：新人从入口读到的是过期状态，可能误判功能未完成或重复验证。
-简化：入口 README 删除所有状态句，统一写「状态见 STATUS.md」。
+简化：入口 README 删除所有状态句，统一写「状态见 PLANS.md」。
 
 **D2. 编号定义指向已删档文档 — 严重度：高**
 证据：`docs/hub/STORY-BACKLOG.md:26` 的 B-11 结尾引用 `plans/UNIMPLEMENTED-MODULES-PLAN.md`；该文件在 `docs/README.md:113` 明确列为已删档。
@@ -173,7 +173,7 @@
 简化：各仓只留一句「版本要求见 BUILD-TOOLCHAIN.md」。
 
 **D5. local kind 与云上是两套拓扑，无决策入口 — 严重度：中高**
-证据：`env/local-kind-dev/README.md:3,29,33,46`（harbor、CoreDNS rewrite、8443、社区 EG chart）对比 `env/prod-deplyment/README.md:12,41-43`（无 harbor、CCE 官方 EG 插件、ELB + 内网 DNS）；差异清单在 `docs/plans/FIDELITY-KIND-VS-CLOUD-2026-10-09.md:4,69`。
+证据：`env/local-kind-dev/README.md:3,29,33,46`（harbor、CoreDNS rewrite、8443、社区 EG chart）对比 `env/prod-deplyment/README.md:12,41-43`（无 harbor、CCE 官方 EG 插件、ELB + 内网 DNS）；差异清单在 `docs/plans/audits/2026-archived-FIDELITY-KIND-VS-CLOUD-2026-10-09.md:4,69`。
 机制：镜像链路、网关、证书分发全不同，新人必须同时维护两套心智模型。
 简化：`env/README.md` 顶部加一页 local vs cloud 对照 + 决策树。
 
@@ -219,14 +219,14 @@
 - hub `runnerproto` 消息类型集中定义，`gateway.readLoop` 单一 switch 分流；`unregister` 用 `owned` 比对防滚动重启误删连接。
 - runner 核心逻辑（`findRunnableTasks`、`SnapshotSpec`、`canary.Evaluate`、`BuildJobSpec`）是纯函数且有单测；wire 协议集中在 `api/v1alpha1`。
 - console `utils/*.ts` 坚持零 import 纯逻辑，node 可直接冒烟；`constants/runCenter.ts` 与 `styles/tokens.css` 是有效单一真源。
-- docs `plans/STATUS.md` 的「完成 / 未完成 / 刻意不做」三段式，以及 hub `REVIEW.md` 的「触发器×检查×依据」清单，都是可直接执行的判卷工具。
+- docs `plans/PLANS.md` 的「完成 / 未完成 / 刻意不做」三段式，以及 hub `REVIEW.md` 的「触发器×检查×依据」清单，都是可直接执行的判卷工具。
 
 ---
 
 ## 5. 新人第一周建议阅读路径
 
 1. `docs/README.md` 的 §6 形态论 + §4 索引（**跳过状态描述**）→ 建立「docs = 设计真源，STATUS = 状态权威」的边界感。
-2. `docs/plans/STATUS.md` §1 → §2 → §3 → 先知道什么已完成，不被 STORY 里的旧勾选框误导。
+2. `docs/plans/PLANS.md` §1 → §2 → §3 → 先知道什么已完成，不被 STORY 里的旧勾选框误导。
 3. `docs/shared/CROSS-COMPONENT-ALIGNMENT.md` + `DATA-MODEL.md` 的 §9.0 术语段 → 先钉死术语。
 4. 三仓 README 的模块地图（hub `:38-52`、runner `:38-43`、console 顶部），按 STATUS 的证据落点跳代码。
 5. 主干链路按序读：`hub/internal/run/service/pipeline_run.go` → `hub/internal/gateway/gateway.go` → `runner/api/v1alpha1` → `runner/internal/controller/pipelinerun_controller.go` → `console/src/api/run.ts` + 运行中心视图。

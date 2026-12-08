@@ -9,7 +9,7 @@
 
 状态标记:✅ 已落地 ｜ 🟡 部分 ｜ ⬜ 未落地(已登记) ｜ ⛔ 刻意不做/裁定不实现
 
-> **状态权威在 [plans/STATUS.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/STATUS.md)**(三轮 source-grounded 复核后统一收口)。本文只维护故事与验收视角,每条标记已按实际代码刷新;变更状态先改 STATUS。
+> **状态权威在 [plans/PLANS.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/PLANS.md)**(三轮 source-grounded 复核后统一收口)。本文只维护故事与验收视角,每条标记已按实际代码刷新;变更状态先改 STATUS。
 
 ---
 
@@ -38,7 +38,7 @@
 ### Epic 5:多集群接入
 - ✅ 作为平台管理员,我希望注册一个新的 K8s 集群(厂商、region、状态),以便流水线能把任务调度过去
 - ✅ 作为集群接入方,我希望我的集群只需要对外发起连接(不需要开放入站访问),以降低跨云网络打通的成本
-- 🟡 作为平台管理员,我希望在集群离线超过一定时长后收到告警,以便及时处理接入异常 —— 埋点已接入(hub/runner `/metrics`);**告警规则与验证属运维环境项**(STATUS O-5)
+- 🟡 作为平台管理员,我希望在集群离线超过一定时长后收到告警,以便及时处理接入异常 —— 埋点已接入(hub/runner `/metrics`);**告警规则与验证属运维环境项**(PLANS.md O-5)
 
 ### Epic 6:流水线定义
 - ✅ 作为组件负责人,我希望创建流水线并定义多个顺序执行的阶段,每个阶段内可以有多个并行子任务,以便描述"构建→归档"或"审批→部署→测试"这类流程
@@ -91,7 +91,7 @@
 - ✅ 作为研发工程师,我希望部署任务按配置的权重步进策略(比如 10%→50%→100%)逐步放量,每步观察健康指标后再继续 —— `pkg/canary/engine.go` + IngressCanary(B-04)
 - ✅ 作为系统,我希望健康检查连续失败达到阈值后自动回滚,而不需要人工干预 —— `pkg/health` HTTP/Prometheus 真实探测计入 `ConsecutiveFailures`(B-05)
 - ✅ 作为研发工程师,我希望能在灰度过程中手动暂停或立即全量回滚 —— `RolloutReconciler` 暂停/晋升/回滚控制
-- 🟡 (增强)canary 精确权重从 `Rollout.Status.CurrentWeight` 回传 console —— 现为步骤器近似展示(STATUS #8)
+- 🟡 (增强)canary 精确权重从 `Rollout.Status.CurrentWeight` 回传 console —— 现为步骤器近似展示(PLANS.md #8)
 
 ### Epic 5:Hub 长连接
 - ✅ 作为集群接入方,我希望 Agent 只需要对外发起连接就能被 Hub 纳管,不需要开放 K8s API Server 的入站访问
@@ -99,8 +99,8 @@
 - ✅ 作为系统,我希望重连后能对账"哪些下发的任务还没执行完",避免断线期间的指令丢失或重复执行 —— `OnConnect` + `ResyncAll`(C-05)
 
 ### Epic 6:多集群部署
-- 🟡 作为集群接入方,我希望用一个 Helm Chart 一键把 Agent 部署到自己的集群,而不需要理解内部实现细节 —— runner chart 已可 `helm install`;"一键"引导编排属 §9.9 特性(STATUS O-1)
-- ⬜ 作为平台管理员,我希望 Agent 升级时有版本兼容性检查,避免新版本 Hub 跟旧版本 Agent 不兼容导致故障 —— 前置 = 版本矩阵(已落)+ `agent_version` 上报 + per-target 身份(STATUS #2)
+- 🟡 作为集群接入方,我希望用一个 Helm Chart 一键把 Agent 部署到自己的集群,而不需要理解内部实现细节 —— runner chart 已可 `helm install`;"一键"引导编排属 §9.9 特性(PLANS.md O-1)
+- ⬜ 作为平台管理员,我希望 Agent 升级时有版本兼容性检查,避免新版本 Hub 跟旧版本 Agent 不兼容导致故障 —— 前置 = 版本矩阵(已落)+ `agent_version` 上报 + per-target 身份(PLANS.md #2)
 
 ---
 
@@ -108,7 +108,7 @@
 
 ### Epic 1:登录与认证
 - ✅ 作为研发工程师,我希望打开控制台未登录时自动跳转 Keycloak 登录页,登录后自动跳回原来想访问的页面
-- ✅ 作为研发工程师,我希望 token 快过期时静默刷新,而不是突然被强制登出打断操作 —— console `src/stores/auth.ts:34` `automaticSilentRenew: true`（oidc-client-ts 静默刷新,STATUS #6 已收口）
+- ✅ 作为研发工程师,我希望 token 快过期时静默刷新,而不是突然被强制登出打断操作 —— console `src/stores/auth.ts:34` `automaticSilentRenew: true`（oidc-client-ts 静默刷新,PLANS.md #6 已收口）
 
 ### Epic 2:服务树导航
 - ✅ 作为研发工程师,我希望在左侧看到"服务树→服务→组件→流水线→阶段→运行记录"的层级导航,点击任意一层能钻取下去 —— `ServiceTreeView`(懒加载)
@@ -145,4 +145,4 @@
 1. ~~**M1 · 打通单条流水线全链路**~~ ✅ 真集群 E2E(`e2e-smoke.sh` PASS=15 FAIL=0):hub 触发 → runner Reconcile → Job 执行 → 状态回传 → console 可见
 2. ~~**M2 · Console 补上服务树导航 + 流水线可视化编排**~~ ✅ C-01/C-12 + 服务树懒加载
 3. ~~**M3 · 灰度发布**~~ ✅ `pkg/canary` + IngressCanary + 灰度监控面板(精确权重回传为增强项)
-4. 🟡 **M4 · 多集群规模化**:runner chart 已可安装;剩 Agent 版本兼容性检查(STATUS #2)、§9.9 一键接入(STATUS O-1)、告警规则(STATUS O-5)
+4. 🟡 **M4 · 多集群规模化**:runner chart 已可安装;剩 Agent 版本兼容性检查(PLANS.md #2)、§9.9 一键接入(PLANS.md O-1)、告警规则(PLANS.md O-5)

@@ -1,6 +1,6 @@
 # 网关流量策略余量 Gap 跟踪（WS 长连超时 + ELB 健康检查探针）
 
-> **来源**：`shared/NETWORKING-GATEWAY.md` §6/§7.2 落地时登记的两项遗留观察项，按指针协议升格为活跃 Gap 跟踪（STATUS §2 O-42）。
+> **来源**：`shared/NETWORKING-GATEWAY.md` §6/§7.2 落地时登记的两项遗留观察项，按指针协议升格为活跃 Gap 跟踪（PLANS.md O-42）。
 > **权威关系**：网关架构与运维手册权威在 `shared/NETWORKING-GATEWAY.md`；本文档只跟踪「缺口清单 + 方案候选 + 验证 gate」，行为规格以权威文档为准。
 
 ## 1. 缺口清单
@@ -8,7 +8,7 @@
 | # | 缺口 | 现状 | 影响 |
 | --- | --- | --- | --- |
 | G1 | hub HTTPRoute `/gateway`（runner 回流 WS 长连）无显式超时 Policy → **已落**：hub chart `httproute.yaml` 以 BackendTrafficPolicy `timeout.http.streamIdleTimeout`（默认 `3600s`，values `gatewayRoute.streamIdleTimeout` 可覆盖）按 rule name `gateway` 精确挂 `/gateway` 规则（sectionName 规则级，`/api` 不受影响）；EG v1.6 字段面已核对（官方 concepts + API spec 双源确认） | kind 长 idle WS 实测待环境（见 §4）；EG 默认（未升级 chart 前）= listener 继承 5m |
-| G2 | 云上 CCE EG 插件自动建 ELB 的健康检查探针参数未盘点归因 | 2026-10-19 云上端到端 4×200 属**结果性通过**，探针协议/路径/端口/Host 是「配置正确」还是「未启用主动探活」未归因（`plans/FIDELITY-KIND-VS-CLOUD-2026-10-09.md` §6 #4） | 探针若以业务路径 + 无匹配 HTTPRoute 的 Host 探活，Envoy 返回 404，健康后端被误判不健康 → 整入口摘流放大为平台不可用 |
+| G2 | 云上 CCE EG 插件自动建 ELB 的健康检查探针参数未盘点归因 | 2026-10-19 云上端到端 4×200 属**结果性通过**，探针协议/路径/端口/Host 是「配置正确」还是「未启用主动探活」未归因（`plans/audits/2026-archived-FIDELITY-KIND-VS-CLOUD-2026-10-09.md` §6 #4） | 探针若以业务路径 + 无匹配 HTTPRoute 的 Host 探活，Envoy 返回 404，健康后端被误判不健康 → 整入口摘流放大为平台不可用 |
 
 ## 2. 方案候选（G1）
 
@@ -39,5 +39,5 @@
 
 | 日期 | 变更 |
 | --- | --- |
-| 2026-10-26 | 首次成文：自 `shared/NETWORKING-GATEWAY.md` 落地时登记的两项遗留观察项升格；STATUS §2 登记 O-42。 |
+| 2026-10-26 | 首次成文：自 `shared/NETWORKING-GATEWAY.md` 落地时登记的两项遗留观察项升格；PLANS.md 登记 O-42。 |
 | 2026-10-26 | G1 按方案 A 落地：hub chart 加 BackendTrafficPolicy（`streamIdleTimeout` 默认 1h，sectionName 挂 `/gateway` rule）；EG v1.6 字段面核对完成；helm lint/template 绿；kind 长 idle 实测与 runner 回归随下次本地部署执行。G2 维持云上重建随行（归因先行）。 |

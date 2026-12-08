@@ -1,7 +1,7 @@
 # 通知渠道（行为规格）
 
 > **范围**：hub 通知投递的渠道抽象、邮件与 Webhook 双渠道行为、订阅字段与入口校验（O-36）。
-> **权威边界**：本文件是行为规格；状态判断以 `plans/STATUS.md` §1/§2 为准；实现落点 `hub/internal/notification/`。
+> **权威边界**：本文件是行为规格；状态判断以 `plans/PLANS.md` §1/§2 为准；实现落点 `hub/internal/notification/`。
 
 ---
 

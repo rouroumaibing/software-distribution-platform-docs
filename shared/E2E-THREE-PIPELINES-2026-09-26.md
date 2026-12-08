@@ -94,7 +94,7 @@ console 逐页检查（浏览器实际渲染，非仅 API）：
 
 ## 6. 缺口登记（测试中发现的代码问题）
 
-> 测试结束后同步到 `docs/hub/STORY-BACKLOG.md`（B-XX 编号）与 `plans/STATUS.md`。此处先按 G-XX 登记，证据均为 文件:行号 级。
+> 测试结束后同步到 `docs/hub/STORY-BACKLOG.md`（B-XX 编号）与 `plans/PLANS.md`。此处先按 G-XX 登记，证据均为 文件:行号 级。
 > **状态（第二批）**：G-1~G-12 已全部修复并 kind 回归通过（见 §9）；G-3（软件包版本选择）、G-4 完整版（专用构建环境模板）留 follow-up story。
 
 | # | 严重度 | 缺口 | 证据 | 影响 |

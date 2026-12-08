@@ -210,7 +210,7 @@ hub 拿到 KC 登录 client token（Flow A password grant / Flow B code 交换�
 ## 10. 落地状态
 
 - **已落地**：Flow A 全链路（login / 强制改密 / 坑1-3）、Flow B code 交换 + PKCE、session cookie + AES-GCM、middleware session 路径、`/api/v1/auth/*` 五端点；`/api/v1/auth/config` + DB 持久化 login 模式（`settings` 表 + `LOGIN_MODE` 种子）、`PUT /api/v1/login` + 禁切回校验、IDP CRUD 透传（`/api/v1/identityprovider*` + `/types`）、LoginClientImpersonate 二次签发（token exchange）、CreateUser `temporary=false`、console 登录页单入口 + 管理员 Radio + IDP 管理页、middleware azp 目标迁移资源 client（sdp-backend）。
-- 状态以 [STATUS.md](../plans/STATUS.md) 为准。
+- 状态以 [PLANS.md](../plans/PLANS.md) 为准。
 
 ## 11. 相关文档
 

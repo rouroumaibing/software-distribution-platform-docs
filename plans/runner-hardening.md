@@ -1,6 +1,6 @@
-> **性质**：活跃设计草案（O-33 加法缩窄版，未实现）。状态以 `plans/STATUS.md` §2 #33 为准。
+> **性质**：活跃设计草案（O-33 加法缩窄版，未实现）。状态以 `plans/PLANS.md` §2 #33 为准。
 > **拆分**：O-31/O-32 已落地，行为规格见 `shared/features/runner-task-hardening.md`；O-33 已落地的「per-target 三态鉴权」见 [runner/features/per-target-auth.md](../runner/features/per-target-auth.md)，本文件仅维护未落地的「缩窄版」设计。
-> **铁律**：状态判断一律以 STATUS 为准，本文件维护设计草案。
+> **铁律**：状态判断一律以 PLANS.md 为准，本文件维护设计草案。
 
 ---
 

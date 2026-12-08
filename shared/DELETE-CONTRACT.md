@@ -34,9 +34,9 @@
 - `DELETE /services/:id` —— `internal/catalog/service/service.go` `Catalog.Delete`：✅ **已落地**。经窄接口 `ActiveRunCounter.CountActiveByService`（下钻 component → pipeline → run）计数，有活跃 phase → `409 + {reasons}`；否则软删。**不**对"有下级 component"拒绝（§6.4 结论 2：级联软删）。
 - `DELETE /components/:id` —— `internal/component/service/component.go` `ComponentService.Delete`：✅ **已落地**。同上，经 `CountActiveByComponent` 计数；有活跃运行 → `409 + {reasons}`；否则软删（`Base.DeletedAt`）。
 - `DELETE /environments/:id` —— `internal/environment/service/environment.go` `EnvironmentService.Delete`：✅ **已落地（告警式，非拒绝）**。删前统计该环境的配置覆盖条数并以 `applog.Warnf` 记结构化告警日志（**非 `audit_log` 表**），随后硬删（§6.4 #8）；其配置历史行因 FK 已摘（B-14）而存活。
-- **部分落地（更新）**：§6.4 的"域内级联软删"中 **service→component 段已实现并真集群验证**——`Catalog.Delete` 在同一事务内级联软删下级 component、硬删 `component_role_bindings`（实测 DB 侧两表 `deleted_at` 时间戳一致、bindings 零残留）；缺陷登记与后续范围（org→service、制品/对象处理）见 `plans/STATUS.md` §16.3。
-- **事务性保障（§4.2 步骤 5）已落地**：活跃运行判定经 `guard func(tx *gorm.DB) error` 回调收进级联事务内复检（`cascade.Deleter.DeleteComponentSubtree / DeleteServiceSubtree` 在触碰任何行之前执行 guard，报活跃 run 即整体回滚返回 409），并发插入无从绕过校验；service 层 fast-path 409 仅作 UX 前置（`plans/STATUS.md` §2 #12 已收口，移入 §1）。
-- 新 console（Vue3 重写版）当前**无服务树删除入口**：`ServiceTreeView.vue` 无删除流、`src/api/catalog.ts` 未封装树删除端点。后端契约（§1.3，`409+{reasons}`）已就绪，删除 UI 属 console 迭代项（`plans/STATUS.md` §2 #13）。
+- **部分落地（更新）**：§6.4 的"域内级联软删"中 **service→component 段已实现并真集群验证**——`Catalog.Delete` 在同一事务内级联软删下级 component、硬删 `component_role_bindings`（实测 DB 侧两表 `deleted_at` 时间戳一致、bindings 零残留）；缺陷登记与后续范围（org→service、制品/对象处理）见 `plans/PLANS.md` §16.3。
+- **事务性保障（§4.2 步骤 5）已落地**：活跃运行判定经 `guard func(tx *gorm.DB) error` 回调收进级联事务内复检（`cascade.Deleter.DeleteComponentSubtree / DeleteServiceSubtree` 在触碰任何行之前执行 guard，报活跃 run 即整体回滚返回 409），并发插入无从绕过校验；service 层 fast-path 409 仅作 UX 前置（`plans/PLANS.md` §2 #12 已收口，移入 §1）。
+- 新 console（Vue3 重写版）当前**无服务树删除入口**：`ServiceTreeView.vue` 无删除流、`src/api/catalog.ts` 未封装树删除端点。后端契约（§1.3，`409+{reasons}`）已就绪，删除 UI 属 console 迭代项（`plans/PLANS.md` §2 #13）。
 
 ## 2. 流水线删除 `DELETE /pipelines/:id`（N-5）
 
@@ -100,7 +100,7 @@
 
 ### 4.4 关联 backlog
 - `hub/STORY-BACKLOG.md` 新增 **B-12：后端 DELETE 级联校验（N-15 / N-5）落地**（见该文 §1）；本轮另增 B-13~B-16（见 §6.7）。
-- **状态**：B-12 / B-13 / B-14 / B-15 ✅ 已完成；B-16 🟡 部分（源头已堵）。本轮实现清单、验证 gate 与"明确不做"见 `plans/STATUS.md` §3。
+- **状态**：B-12 / B-13 / B-14 / B-15 ✅ 已完成；B-16 🟡 部分（源头已堵）。本轮实现清单、验证 gate 与"明确不做"见 `plans/PLANS.md` §3。
 
 ## 5. 关联文档
 - console 设计决策（前后端分工 + 钢人论证）：[`console/CONSOLE-UI-DESIGN.md`](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/CONSOLE-UI-DESIGN.md) 附 C
@@ -108,7 +108,7 @@
 - hub API 参考：`shared/API-REFERENCE.md` §3/§4
 - 数据模型（环境分组落库）：`shared/DATA-MODEL.md` §8
 - hub 待办汇总：`hub/STORY-BACKLOG.md`（B-12 ~ B-16）
-- 未落地模块总表与执行顺序：[`plans/STATUS.md`](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/STATUS.md)（§3 为 Epic A 的交付清单 / gate / 落地结果）
+- 未落地模块总表与执行顺序：[`plans/PLANS.md`](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/PLANS.md)（§3 为 Epic A 的交付清单 / gate / 落地结果）
 
 ---
 
@@ -464,7 +464,7 @@
 | B-15 | stages/templates **补 `deleted_at`** + **封父存在性校验** + **修 `pipelines` 唯一约束** | §6.6-3（✅ 后两项 + 模型映射已于 落地，只剩 `deleted_at`） |
 | B-16 | artifacts **源头治理**（级联 + 清理标记 + `expires_at` 生效）+ **孤儿对账（仅报告）** | §6.6-4 |
 
-> **B-12 ~ B-16 状态**：B-12 ✅、B-13 ✅（#11 以 `409 + {reasons}` 实现，见 §6.4）、B-14 ✅（落地记录见 §6.6-2）、B-15 ✅（`deleted_at` 落地记录见 §6.6-3）、**B-16 ✅（只剩域内级联软删一项，见 §6.4）** —— `ArtifactService.Delete` 失败时记结构化日志（不吞错）；`expires_at` 经保留期 GC 生效（`artifact/service/gc.go`，`ARTIFACT_GC_INTERVAL` 默认 `0` = 关闭，先删对象后删行）；`cleanup_state` 清理标记（`migrations/0016`：对象删失败 ⇒ 行**保留** + `pending_deletion` + 下一轮自动重试）；周期性孤儿对账（仅报告、默认关闭）。**仍未做**：Artifact 的域内级联软删（§6.4）——service→component 段已落地并经真集群验证（§1.3），剩余为 org→service 及制品/对象处理（当前权威登记见 `plans/STATUS.md` §2 #9）。
+> **B-12 ~ B-16 状态**：B-12 ✅、B-13 ✅（#11 以 `409 + {reasons}` 实现，见 §6.4）、B-14 ✅（落地记录见 §6.6-2）、B-15 ✅（`deleted_at` 落地记录见 §6.6-3）、**B-16 ✅（只剩域内级联软删一项，见 §6.4）** —— `ArtifactService.Delete` 失败时记结构化日志（不吞错）；`expires_at` 经保留期 GC 生效（`artifact/service/gc.go`，`ARTIFACT_GC_INTERVAL` 默认 `0` = 关闭，先删对象后删行）；`cleanup_state` 清理标记（`migrations/0016`：对象删失败 ⇒ 行**保留** + `pending_deletion` + 下一轮自动重试）；周期性孤儿对账（仅报告、默认关闭）。**仍未做**：Artifact 的域内级联软删（§6.4）——service→component 段已落地并经真集群验证（§1.3），剩余为 org→service 及制品/对象处理（当前权威登记见 `plans/PLANS.md` §2 #9）。
 
 #### 6.6-5 保留期 GC 的落地裁定（第十五批双向钢人，权威落点）
 

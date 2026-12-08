@@ -1,6 +1,6 @@
-> **来源**：行为规格唯一权威（原 plans/observability-security.md、plans/data-lifecycle.md 草案已随 O-34/O-35/O-37 落地删档，裁定记录见 `old/UNIMPLEMENTED-ANALYSIS-2026-10-23.md`）；保留 GC 骨架范本 `hub/internal/artifact/service/gc.go`（`ArtifactGC`）。
+> **来源**：行为规格唯一权威（原 plans/observability-security.md、plans/data-lifecycle.md 草案已随 O-34/O-35/O-37 落地删档，裁定记录见 UNIMPLEMENTED-ANALYSIS-2026-10-23（已删档，git 历史可查））；保留 GC 骨架范本 `hub/internal/artifact/service/gc.go`（`ArtifactGC`）。
 > **拆分说明**：本文件是**行为规格**（API 边界防护三件套 + 数据保留 GC + 结构化日志如何工作）；O-35 已实施（见 §5）。
-> **铁律**：本文件**只追加**——新增修订轮次追加到文件尾，禁止改写历史段落；状态判断一律以 [plans/STATUS.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/STATUS.md) 为准，本文件只维护行为规格。
+> **铁律**：本文件**只追加**——新增修订轮次追加到文件尾，禁止改写历史段落；状态判断一律以 [plans/PLANS.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/PLANS.md) 为准，本文件只维护行为规格。
 
 ---
 

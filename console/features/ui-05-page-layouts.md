@@ -1,6 +1,6 @@
 > **来源**：[CONSOLE-UI-DESIGN.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/CONSOLE-UI-DESIGN.md) · §7 页面布局
 > **拆分说明**：原文 1686 行按章节拆分归档至 `console/features/`，**章节号与原文一致**，外部引用「CONSOLE-UI-DESIGN §N.x」仍有效（章节→文件映射见原文档 §0.4）。
-> **铁律**：本文件**只追加**——新增修订轮次追加到文件尾，禁止改写历史段落；状态判断一律以 [plans/STATUS.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/STATUS.md) 为准，本文件只维护行为规格。
+> **铁律**：本文件**只追加**——新增修订轮次追加到文件尾，禁止改写历史段落；状态判断一律以 [plans/PLANS.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/PLANS.md) 为准，本文件只维护行为规格。
 
 ---
 
@@ -521,7 +521,7 @@
 - **登录页自有**：`/user/login` 单路由，`state.mode` 在 `login` / `updatePassword` 间切换，URL 不变。**不**走 Keycloak 托管登录/改密页——强制改密状态经 Flow A 的 password grant 显式暴露（`Account is not fully set up`），前端结构化可见，无需启发式检测。
 - **密码语义与 M1 一致**：密码只存 Keycloak，console 不落库、不回显。
 - **初始口令生命周期**：bootstrap admin 完成改密后，仓库内初始口令对该环境即失效；口令遗失经 master admin 重置。
-- 实现状态以 [STATUS.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/STATUS.md) 为准。
+- 实现状态以 [PLANS.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/PLANS.md) 为准。
 
 #### 7.15.1 登录入口：自有 /user/login 页（取消 login-hint 中间说明页）
 

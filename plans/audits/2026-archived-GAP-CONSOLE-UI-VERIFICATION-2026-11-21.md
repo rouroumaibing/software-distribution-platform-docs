@@ -1,6 +1,6 @@
 # Console UI 验证结构缺口 — Gap 跟踪
 
-> 关联：[console-ui-verification-testcases.md](console-ui-verification-testcases.md)（38 条用例计划）、[STATUS.md](STATUS.md)（进度权威）、`console/scripts/criteria.mjs`（判据契约 SSOT）、`console/scripts/seed-fixtures.mjs`（可复用造数）。
+> 关联：[console-ui-verification-testcases.md](console-ui-verification-testcases.md)（38 条用例计划）、[PLANS.md](PLANS.md)（进度权威）、`console/scripts/criteria.mjs`（判据契约 SSOT）、`console/scripts/seed-fixtures.mjs`（可复用造数）。
 > 适用范围：`software-distribution-platform-console` + hub 数据模型。
 >
 > **状态**：2026-11-21 在 kind 集群以真实认证 + 契约关卡逐条执行。凡「前端无 DOM / 无任务类型 / DB 无字段」的用例属**产品结构缺口**，不能靠造数补齐，也不写成测试通过——集中登记于此，转产品待办。测试侧已用 `suite.skip` 显式标注并附缺口编号，不虚报进度。

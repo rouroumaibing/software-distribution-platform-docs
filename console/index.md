@@ -1,7 +1,7 @@
 # console 域文档索引
 
 > 前端控制台（Vue3 + Pinia + Vue Router + OIDC/Keycloak）。代码仓：<https://github.com/rouroumaibing/software-distribution-platform-console>
-> 状态判断一律以 [plans/STATUS.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/STATUS.md) 为准；本目录文档只维护行为规格与设计事实。
+> 状态判断一律以 [plans/PLANS.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/PLANS.md) 为准；本目录文档只维护行为规格与设计事实。
 
 ## 事实源（唯一）
 
@@ -30,7 +30,7 @@
 
 ## plans/（活跃计划，只收带实质设计内容的进行中项）
 
-当前无活跃计划。已完成计划（A/B/C/D 节全部落地者）按指针协议迁 `features/`，裸待办条目只登记在 [STATUS §2](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/STATUS.md)，不进本目录。
+当前无活跃计划。已完成计划（A/B/C/D 节全部落地者）按指针协议迁 `features/`，裸待办条目只登记在 [PLANS.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/PLANS.md)，不进本目录。
 
 ## 跨域引用（住户在 shared/，完整清单见 [shared/README.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/README.md)）
 

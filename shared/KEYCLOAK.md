@@ -362,7 +362,7 @@ E2E 证据（全部经网关 https 或 hub API 实测）：discovery 通告 issu
 
 ### 7.1 口令策略分层裁定（harbor / keycloak 解耦）
 
-平台对默认口令不再「一刀切强制改强口令」，按依赖强度分层处置（详见 STATUS O-25）：
+平台对默认口令不再「一刀切强制改强口令」，按依赖强度分层处置（详见 PLANS.md O-25）：
 
 - **Keycloak（强依赖）—— 保留初始口令 `sdp@12345`**：realm `sdp` 的 **bootstrap** `admin` 预置账号已设 `credentials[].temporary: true`（见 §5），Keycloak 在**首次登录时硬性拦截要求改密**（`UPDATE_PASSWORD` requiredAction 等价落地），HTTP API 侧表现为 password grant 返回 `400 invalid_grant "Account is not fully set up"`（见 §6.5）。即「保留初始密码 + 首登强制改密」**已落地，无需改码**；master realm 的 `KEYCLOAK_ADMIN_PASSWORD` 仅用于首次引导（已存在 admin 则失效），保留为 dev 默认。
 - **Harbor（周边依赖）—— 解耦**：见 env 仓 `harbor/values.yaml` —— 删除写死的 `adminPassword`，由 bitnami 随机生成 22 位存 Secret（lookup 持久化，upgrade 不重置），部署后从 Secret 取回（见 `harbor/harbor-command-guide.txt`）。

@@ -1,7 +1,7 @@
 # 证书生命周期（O-27 / O-29）
 
 > **状态**：自签续期 + 正规 CA 替换脚本落地（env 仓 `cert-build/cert-renew.sh`、`cert-replace-ca.sh`），正规 CA 换入待生产化窗口执行。
-> 状态权威见 [plans/STATUS.md](../plans/STATUS.md) §2 O-25/O-27/O-29。
+> 状态权威见 [plans/PLANS.md](../plans/PLANS.md) §2 O-25/O-27/O-29。
 
 ## 1. 现状事实（决定方案形态）
 
