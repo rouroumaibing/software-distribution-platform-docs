@@ -25,6 +25,7 @@
   - `SDP_GOPROXY`：覆盖 `GOPROXY`（默认 `https://goproxy.cn,direct`）。**不继承节点 `GOPROXY`**——CCE 节点该值常是不可达的 `proxy.golang.org`，直连会污染模块拉取。
   - `go build -buildvcs=false`：交付源码 tar 排除 `.git`，无 VCS 信息，必须关闭 VCS stamping，否则 `go build` 失败。
   - `APT_MIRROR`（Dockerfile `ARG`，默认 `mirrors.huaweicloud.com/ubuntu`）：替换 `deb http://archive.ubuntu.com/ubuntu`。云内网直连 `archive.ubuntu.com` 不通时走镜像源；替换值**必须含 `http://` scheme**，否则写出 `deb mirrors.huaweicloud.com/...` 触发 apt `Malformed entry`。
+  - `SDP_KUBECTL_BASE_URL` / `SDP_HELM_BASE_URL`（runner 专属，build.sh `--build-arg` 接线 Dockerfile 同名 `ARG`）：runner 镜像内 kubectl（dl.k8s.io，**无国内原始二进制镜像**）与 helm（get.helm.sh）下载源；helm 国内可用 `https://mirrors.huaweicloud.com/helm/<HELM_VERSION>`（与官方文件逐字节同源），kubectl 无镜像源时可用节点本地 HTTP 服务按 `${BASE}/release/<ver>/bin/<arch>/` 布局兜底。
 - **共享构建缓存（PERFORMANCE-100X P-7）**：
   - hub/runner：`GOCACHE`/`GOMODCACHE` 默认指向 `${HOME}/.cache/sdp-build/{go-build,go-mod}`（仓外稳定目录，可挂 PVC/NFS 多节点共享）；`SDP_GOCACHE_DIR`/`SDP_GOMODCACHE_DIR` 覆盖，显式置空恢复 Go 默认。
   - console：`SDP_PNPM_STORE_DIR` 指向共享 pnpm store（命中只做硬链接不走网络），置空恢复 pnpm 默认。
