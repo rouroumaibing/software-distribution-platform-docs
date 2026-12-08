@@ -55,7 +55,7 @@
 | **O-42 G2** | 网关 ELB 健康探针归因 | 未归因（既有 4×200 属结果性通过） | 查 EG 插件 autogen ELB 的探针协议/路径/端口/Host；若用业务路径 + 无匹配路由的 Host 探活，Envoy 404 会误摘整入口 → 须改显式就绪端点 | `GAP-GATEWAY-POLICY-2026-10-26.md` §1 G2/§3/§4；`PLANS.md` §2 |
 | **O-42 G1** | WS 长 idle timeout 运行时存活 | 代码已落地（BackendTrafficPolicy `streamIdleTimeout=3600s`，helm 绿）；kind/云上长 idle 实测未跑 | 云上建 WS 长连保持 >1h 观察不断连；再跑 runner 断连重连对账回归 | `GAP-GATEWAY-POLICY-2026-10-26.md` §4 G1/§5 |
 | **ADR-0002** | runner join E2E（真实目标机） | 代码侧落地（join-bundle API + console 弹窗 + cloud-init 模板）；真机 join 未跑 | 云上创建 target → console 取安装命令 → 真实目标机执行 cloud-init → WS 回连 online；凭据/CA/通信任一环断裂即阻塞 | `PLANS.md` §1.1；`shared/ADR-0002-runner-install-bootstrap.md` |
-| **#1** | install/upgrade 执行器 E2E | 代码侧完成（2026-10-08）；镜像 tag 升级演练未跑 | 云上做一次镜像 tag 升级演练，覆盖派发→Job→版本对账→终态 | `PLANS.md` §2 行 86 |
+| **#1** | install/upgrade 执行器 E2E | **✅ 闭环（2026-12-08 云上实跑）**：op 全生命周期（pending_approval→approve→queued→泵投递→Job patch 镜像+rollout→WS 重连→agent_info 对账 succeeded）；移 DONE，修复记录见 DONE §1.4 | ~~镜像 tag 升级演练~~ 已执行（B→C 真实切换） | `plans/DONE.md` §1.4 |
 | **#31 / O-31** | Runner 任务容器安全加固 | 设计就绪，首步非特权 + dind 双任务验证未跑 | 云上跑非特权任务与 dind 构建任务各一，确认默认 SecurityContext/requests/limits 生效且不击穿 privileged 构建路径 | `PLANS.md` §2；`runner-hardening.md` |
 | **#32 / O-32** | Runner 多副本 LeaderElection 防呆 | chart 运维陷阱，待落地 | 确认 `replicaCount>1` 时 LE 自动开启；云上若扩副本，验无双 reconcile | `PLANS.md` §2；`runner-hardening.md` |
 | **#33 / O-33** | per-target 身份缩窄 | 三态鉴权已落地，仅剩加法缩窄 | 云上外部 runner 场景用 per-target 随机 token 替换共享 `TARGET_AUTH_TOKEN`，限制自动注册为可信 vendor/region | `PLANS.md` §2 行 103；`STEELMAN-ADR2`（历史论证）；`runner/features/per-target-auth.md`（行为规格） |
@@ -143,8 +143,9 @@
 ## 7. 执行勾选栏（回填）
 
 - [x] §1 P0-1 ~ P0-5 环境前置全部通过（kubeconfig / SWR 登录 / 跳板机构建链 / hosts 指向网关 ELB）
-- [ ] §2 P1 十项逐项确认并留证（O-42 G1/G2、ADR-0002、#1、#31-33、#5、#25/29、#8/10）
-  - 2026-11-24 实跑仅覆盖其中 #8/10（canary 重跑，gate 第三步）与 #25/29 部分（keycloak realm 口令/imagePullSecrets 修复，见 §8.3-1/2）；其余项（O-42 G1/G2、ADR-0002、#1、#31-33、#5）**验收未执行**，仅重登记状态；G1 另有新负发现见 §8.6。状态权威仍以 `PLANS.md` §2 各行为准。
+- [ ] §2 P1 十项逐项确认并留证（O-42 G1/G2、ADR-0002、#31-33、#5、#25/29、#8/10）
+  - 2026-11-24 实跑仅覆盖其中 #8/10（canary 重跑，gate 第三步）与 #25/29 部分（keycloak realm 口令/imagePullSecrets 修复，见 §8.3-1/2）；其余项（O-42 G1/G2、ADR-0002、#31-33、#5）**验收未执行**，仅重登记状态；G1 另有新负发现见 §8.6。状态权威仍以 `PLANS.md` §2 各行为准。
+  - 2026-12-08：#1（upgrade E2E）闭环移除（云上实跑，见 §2 表）。
 - [x] §3 P2 他域项已明确责任方/结论（runner→hub 回流仍 open，见 §8）
 - [x] §4 gate-cloud.sh 四步全绿，`gate-evidence/20261124T094214Z/summary.txt` FAIL=0
 - [x] §5 过期内容已归档/就地修正，引用无死链

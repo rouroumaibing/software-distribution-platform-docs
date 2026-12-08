@@ -78,6 +78,7 @@
 - `GET /components/:id/pipelines`
 - `GET /components/:id/artifacts`
 - `POST /components/:id/role-bindings` · `GET /components/:id/role-bindings` · `DELETE /role-bindings/:id`
+- `GET /components/:id/capabilities`（权限自报告：返回当前 subject 对该组件的有效 action 列表 `{actions: string[]}`；与权限中间件同一 `ResolveComponentActions` 合并逻辑（owner 旁路 + bindings），UI 降级与 403 永不背离；401/400 契约同 userinfo；component:read 门禁，路由在 main.go 挂 wrap 不进 swagger，**刻意不注册进 handler RegisterRoutes**）
 
 ### 环境（environment/handler/environment.go）
 - `POST /environments` · `GET /environments/:id` · `PUT /environments/:id` · `DELETE /environments/:id`（经 `common.RegisterCRUD[models.Environment]` 注册；**无全局 `GET /environments` 列表端点**，列表走组件作用域）
