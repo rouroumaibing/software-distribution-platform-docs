@@ -1,7 +1,10 @@
 # SDP Console 前端设计文档（CONSOLE-UI-DESIGN）
 
-> **事实源声明（合并）**：本文是 console 前端设计的**唯一事实源**。
-> - **IA / 页面 / 交互 / 视觉以可交互原型 [`CONSOLE-UI-prototype.html`](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/CONSOLE-UI-prototype.html) 为早期交互参考，非最新事实源**：原型是 IA 的交互化呈现，但已落后于已落地的真实实现——组件详情为 **11 个扁平 Tab**（`ComponentDetailView.vue:31-43`，详见 ui-08 §10.2）、认证改为 **BFF/会话模型**（shared/AUTH-ARCHITECTURE.md）、并新增审计 Tab。当文档（已对齐真实实现）与原型不一致时，**以文档 + 真实实现为准，并把原型补齐到最新**（漂移方向为"文档领先原型"）；原型顶部契约注释已标注其快照状态。
+> **事实源声明（合并）**：三类产物职责严格分层，**冲突时按下述顺序裁定**，不得再以「XX 为准」的笼统表述替代：
+> - **① 已落地行为的事实源 = console 源码**（`software-distribution-platform-console/src/`）。用户实际看到的行为由它决定；路由、视图 key、Tab 集合、筛选枚举一律以源码常量为准（`src/router/index.ts`、`src/constants/runCenter.ts`、`src/views/ComponentDetailView.vue:31-43` 等）。
+> - **② 未落地设计的事实源 = 本文 + `features/` 分章**。只描述尚未实现的目标态与决策；凡已落地项必须与 ① 同源，发现冲突 = 文档缺陷，须回写并记入变更历史。状态判断另以 `plans/PLANS.md` 为准。
+> - **③ 原型 [`CONSOLE-UI-prototype.html`](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/CONSOLE-UI-prototype.html) = 交互示意，非任何事实源**：它是 IA 的交互化快照，允许领先于实现（探索增量）也允许落后（如组件详情 11 Tab、认证 BFF/会话模型、审计 Tab 曾落后）。**文档与原型不一致时既不自动信文档也不自动信原型——一律先与 ① 代码对账，再把落后方补齐**。原型顶部标注同步基线与已知差异；不得从原型推断 URL / 枚举 / 计数契约。
+> - **强制同步关卡**：`software-distribution-platform-console/scripts/prototype-contract-smoke.mjs`（`pnpm test:prototype-contract`）机械比对三方页面集合、视图 key、Tab key、筛选枚举；漂移即 FAIL。ui-08 §10.4 的人工核对项由该 gate 取代。
 > - **后端接口契约**（请求体 / 响应 / 字段名 / 端点 / DAG 映射）→ [`shared/API-REFERENCE.md`](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/API-REFERENCE.md)；**删除语义** → [`shared/DELETE-CONTRACT.md`](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/DELETE-CONTRACT.md)；**数据模型 / RBAC 表** → [`shared/DATA-MODEL.md`](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/DATA-MODEL.md)。本文不重复这些契约，只写 console 侧的消费方式。
 > - 章节号沿用自旧文档：仍具权威性的章节（执行模型、异常分支、权限与审批 UX、四态、验收、流水线 4 类模式、API 桩状态）按**原章节号**收录于本文，以保证 `hub/`、`runner/`、`README.md` 中的既有引用继续有效（见文末「章节号稳定性约定」）。此前的 `CONSOLE-UI重设计文档.md`（IA v3 重设计）与 `CONSOLE-UI设计文档.md`（IA v2 合并版）已由本文取代，仓内不存在。
 > - 标注约定：`【假设】`= 据上下文推导，需确认；`【待确认】`= 存在歧义 / 待拍板；`【后端依赖】`= 需 hub 补端点或核对；`【原型未展开】`= 原型中为占位页，只有结构没有内容。

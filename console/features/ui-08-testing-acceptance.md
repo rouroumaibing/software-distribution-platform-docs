@@ -114,4 +114,8 @@
 7. **导航稳定性测试** —— 连续操作（跳组件 / 用 ⌘K / 看运行与发布）后，左栏**仍是同样 5 项、顺序不变**（`总览 → 服务树 → 运行中心 → 用户与权限 → 接入管理`）。
 8. **文档—原型一致性测试（新增）** —— 逐项核对：左栏 5 项及顺序、运行中心视图数与筛选枚举、组件详情主 Tab 数与顺序、状态图标集、面包屑段位。**任一不符即视为文档缺陷或原型缺陷，必须先裁定再交付。**
 
+### 追加修订：三方一致性由机器 gate 取代人工核对
+
+上述第 8 项原为人工逐项核对，实践中未能拦住 `approve` / `approvals` 视图 key 漂移与「两视图 vs 三视图」的正文冲突。现由 `console pnpm test:prototype-contract`（`scripts/prototype-contract-smoke.mjs`）机械执行：以源码常量（`src/router/index.ts`、`src/constants/runCenter.ts`、`src/views/ComponentDetailView.vue`）为事实源，比对原型页面集合 / 视图 key / Tab key，并校验三方权威声明存在性；漂移即 FAIL。人工第 8 项保留为 gate 之外的视觉层核对（状态图标集、面包屑段位）。权威层级见 `CONSOLE-UI-DESIGN.md` §0。
+
 ---

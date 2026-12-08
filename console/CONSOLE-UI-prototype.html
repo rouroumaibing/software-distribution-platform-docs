@@ -5,8 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>SDP Console · UI 原型</title>
 <!--
+  权威层级（CONSOLE-UI-DESIGN §0）：① 已落地行为 = console 源码；② 未落地设计 = 设计文档；③ 本原型仅为交互示意，非契约源。
+  冲突时先与源码对账再补落后方；禁止从本原型推断 URL / 视图 key / 筛选枚举。同步基线见下「快照状态声明」与 NOTE。
   结构契约核对（本原型须体现的硬性设计决策）：
-  1) 左栏"精简 + 有界"：**恒 5 项** —— 总览 / 服务树 / 运行中心 / 用户与权限 / 接入管理（K8s 集群 + 主机 + 凭据的统一注册表）。
+  1) 左栏"精简 + 有界"：**恒 7 项，分 3 组** —— 工作台(总览 / 服务树 / 运行中心) · 权限与审计(用户与权限 / 权限审批 / 审计日志) · 接入与环境(接入管理：K8s 集群 + 主机 + Runner + 凭据 + 集群权限的统一注册表)。
+     认证设置并入「用户与权限」页签；平台设置 / 升级审批 / 凭据管理收进平台管理台入口页，不占左栏。
      不放 Org→Service→Component 全量树，也不放任何随资源增长的列表（如"最近访问"）；
      跨组件浏览统一收在"运行中心"的两个视图(运行/发布)内；运行实例以「流水线名称」为主标识、附「流水线ID(uuid)」，点名称看该流水线运行详情  ✔
   2) 全局搜索：顶栏搜索 = 任意资源直达主路径(服务端 GET /search?q=)，替代"树里找"  ✔
@@ -18,9 +21,14 @@
      环境展示与服务树**同一套树行(.tnode/.tree)**：分组=父节点(chev 折叠 + hover「＋」新建环境)，环境=叶子子节点(状态 dot + 「目标类型·通道」角标)；配置页左侧环境选择复用同一棵树(SSOT)  ✔
   5) 流水线 CRUD：新建入口 + 列表(运行/编辑/删除，列表仅存在于组件详情·交付·流水线) + 编辑器工具条(保存/触发/删除) + 删除强确认(后端 verdict)  ✔
   6) 总览指挥中心：待办(可点) + KPI + 最近运行(全局) + 异常集群条  ✔
-  7) 双主题：明/暗切换 + 灰阶开关；状态=图标+文字+色  ✔
+  7) 双主题：明/暗切换；状态=图标+文字+色  ✔
   8) 四态演示：组件→交付→流水线 列表可切 空/加载/错误/成功  ✔
   9) **快照状态声明**：本原型组件详情 Tab 已对齐真实实现（11 个扁平 Tab，含新增审计，无"交付"分组）；认证已迁移到 BFF/会话模型（shared/AUTH-ARCHITECTURE.md），本原型**已含登录 / 回调 / 登出流程屏**（pageLogin：Flow A 自研表单 + Flow B 企业账号 SSO 模拟 + 强制改密分支；登出经 openLogout 清会话回登录页）。最新认证交互以真实实现（console 仓 LoginView/AuthCallback）+ 本文档（ui-08 §10.2 / §7.15 / AUTH-ARCHITECTURE.md）为准。
+  10) 2026-12-08 同步：组件 Tab 按 capabilities 有效动作降级（permissions 需 component:manage，caps=null 不降级）；
+      shell 折叠持久化 + 窄屏自动折叠、浮层 outside-click/Escape 关闭、审批角标 30s 刷新、--todo-badge-bg 独立 token；
+      新增平台管理台 / 组织工作台 / 操作台账三个入口页（左栏仅组织工作台条件可见，另两个从用户菜单 / 接入管理进入）。
+  11) 2026-12-08 IA 重整（方案 A）：左栏 12 项 → 3 组 7 项（工作台 / 权限与审计 / 接入与环境）；
+      认证设置并入「用户与权限」页签、集群权限并入「接入管理」页签；平台设置 / 升级审批 / 凭据管理收进平台管理台入口页。
   本契约仅用于生成后核对，核对后即弃。
 -->
 <style>
@@ -36,6 +44,7 @@
   --fail-bg:#FCE8E6; --fail-fg:#D93025;
   --pend-bg:#F1F3F4; --pend-fg:#5F6368;
   --warn-bg:#FEF7E0; --warn-fg:#B06000;
+  --todo-badge-bg:#B06000;
   --shadow:0 1px 2px rgba(0,0,0,.05),0 1px 3px rgba(0,0,0,.04);
   --radius:12px;
 }
@@ -51,9 +60,9 @@
   --fail-bg:#3A1A17; --fail-fg:#FF7B6E;
   --pend-bg:#24282F; --pend-fg:#98A0AD;
   --warn-bg:#3A2F10; --warn-fg:#F0B429;
+  --todo-badge-bg:#F0B429;
   --shadow:0 1px 2px rgba(0,0,0,.45);
 }
-.gray{ filter:grayscale(1); }
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%}
 body{font-family:"Inter","Noto Sans SC",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif;
@@ -82,7 +91,7 @@ a{color:var(--accent);text-decoration:none;cursor:pointer}
 .nav-item.active{background:var(--rail-active-bg);color:var(--rail-active-fg);font-weight:600}
 .nav-item .ni{width:19px;height:19px;flex:0 0 19px;display:grid;place-items:center}
 .nav-item .ni svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.nav-badge{margin-left:auto;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--warn-bg);color:var(--warn-fg);font-size:11px;font-weight:600;display:grid;place-items:center}
+.nav-badge{margin-left:auto;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--todo-badge-bg);color:#fff;font-size:11px;font-weight:600;display:grid;place-items:center}
 .rail.collapsed .nav-badge{position:absolute;top:2px;right:2px;min-width:15px;height:15px;font-size:10px;padding:0 3px}
 .rail.collapsed .nlabel,.rail.collapsed .rgroup{display:none}
 .rail.collapsed .nav-item{justify-content:center;padding:9px 0}
@@ -351,16 +360,15 @@ textarea.input{min-height:92px;resize:vertical;font-family:"SF Mono",ui-monospac
           搜索组件 / 流水线…<span class="kbd" style="margin-left:auto">⌘K</span>
         </div>
         <div id="notifWrap" style="position:relative">
-          <button class="tbtn" id="notifBtn" title="通知中心（待审批 / 失败运行 / 目标异常）" style="position:relative">🔔
+          <button class="tbtn" id="notifBtn" title="通知中心（待审批 / 失败运行 / 目标异常）" aria-haspopup="true" aria-expanded="false" style="position:relative">🔔
             <span id="notifDot" style="position:absolute;top:-4px;right:-4px;background:var(--fail-fg);color:#fff;font-size:10px;font-weight:700;border-radius:9px;padding:0 4px;line-height:13px"></span>
           </button>
           <div id="notifDrop" hidden style="position:absolute;right:0;top:38px;width:340px;background:var(--surface);border:1px solid var(--hairline);border-radius:10px;box-shadow:var(--shadow);z-index:60;overflow:hidden"></div>
         </div>
         <button class="tbtn" id="noteBtn" title="显示/隐藏设计备注（后端依赖与待确认项，仅评审用）">ⓘ 设计备注</button>
         <button class="tbtn" id="themeBtn" title="切换明/暗主题"></button>
-        <button class="tbtn" id="grayBtn" title="灰阶模式（验证状态是否仍可辨）">灰阶</button>
         <div class="usermenu" id="usermenu">
-          <button class="avatar-btn" id="userBtn" title="账户（点击展开）">
+          <button class="avatar-btn" id="userBtn" title="账户（点击展开）" aria-haspopup="true" aria-expanded="false">
             <span class="avatar" style="width:30px;height:30px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-size:12px;font-weight:700">ZS</span>
           </button>
           <div class="usermenu-drop" id="userDrop" hidden>
@@ -370,6 +378,11 @@ textarea.input{min-height:92px;resize:vertical;font-family:"SF Mono",ui-monospac
             </div>
             <div class="um-item" data-user-act="profile">个人中心</div>
             <div class="um-item" data-user-act="pat">个人访问令牌</div>
+            <div class="um-sep"></div>
+            <div class="um-item" data-user-act="admin-dashboard">平台管理台</div>
+            <div class="um-item" data-user-act="org-dashboard">组织工作台 · acme-corp</div>
+            <div class="um-item" data-user-act="toggle-caps">原型演示：${S.caps===null?'降级 Tab（无 component:manage）':'恢复全量 Tab'}</div>
+            <div class="um-item" data-user-act="toggle-org">原型演示：${S.orgAdmin?'隐藏组织入口':'显示组织入口（org_admin）'}</div>
             <div class="um-sep"></div>
             <div class="um-item danger" data-user-act="logout">退出</div>
           </div>
@@ -452,13 +465,13 @@ const badge = (p)=>{const m=PH[p]||PH.pending;return `<span class="badge ${m[0]}
 
 /* ============ state ============ */
 const S = {
-  page:'dashboard', theme:'light', gray:false, collapsed:false,
+  page:'dashboard', theme:'light', collapsed:false,
   open:{o1:true,s1:true}, comp:'comp-web', catSel:'c1',
   compTab:'overview', sub:{}, envGroup:'', envName:'', envEdit:false, collapsedGroups:[],
   plState:'success', editorName:'日常流水线', editorKind:'build', editorDesc:'', editorStages:[], editorSel:null, catq:'', notes:false,
   /* 运行中心的三个视图（跨组件巡视统一入口，不再是左栏三个独立菜单） */
   runTab:'runs', runFilter:'all',
-  /* 「接入管理」页内的视图：K8s 集群 / 主机 / 凭据 */
+  /* 「接入管理」页内的视图：K8s 集群 / 主机 / Runner / 凭据 / 集群权限 */
   adminTab:'k8s',
   /* —— 运行域闭环补充（2026-10-08）：单次运行详情 / 分页 / 时间范围 / 通知 —— */
   runDetail:null,               /* 运行详情页作用域：当前 run id（GET /runs/:id） */
@@ -467,6 +480,9 @@ const S = {
   runsTime:'all',               /* 时间范围筛选：all / 1h / 24h / 7d（真实由 GET /runs?since= 过滤） */
   /* 认证门禁（BFF/会话模型，shared/AUTH-ARCHITECTURE.md §2）：原型启动即未登录，须先经登录 / SSO 入系统 */
   authed:false, authMode:'login', authSso:null, authDemoForcePw:false, authErr:'',
+  /* PLANS #30 UI 降级：caps=null = 认证旁路 / 拉取失败时全量展示（服务端 403 才是墙）；
+     数组 = GET /components/:id/capabilities 的有效动作集。orgAdmin / agentTarget 供原型演示角色与台账作用域。 */
+  caps:null, orgAdmin:false, org:'acme-corp', agentTarget:'kind-e2e-01',
 };
 
 /* ============ 流水线编排：编辑器状态（阶段可前后移动、子任务上下移动、并行↔串行切换） ============ */
@@ -627,27 +643,28 @@ function openRequestModal(){
   });
 }
 
-/* ============ rail（精简且有界：恒 5 项，与资源数量无关） ============ */
-/* 主区（不挂分组标签）：总览 → 服务树 → 运行中心，顺序 = 用户心智顺序（看态势 → 找资源 → 巡视运行）。
-   去掉"全局/资源"两个标签：服务树与运行中心已同处一段，再给单条目挂分组标题就是冗余。 */
-const MAIN_NAV = [
-  ['dashboard','总览','grid'],
-  ['catalog','服务树','layers'],
-  ['runs','运行中心','play'],
+/* ============ rail（精简且有界：3 组 7 项，与资源数量无关） ============ */
+/* IA 重整（方案 A）：按"谁能进/能做什么"与"连到哪/怎么投"收拢为 3 组；
+   认证设置并入「用户与权限」页签、集群权限并入「接入管理」页签，
+   平台设置 / 升级审批 / 凭据管理收进平台管理台入口页，不占左栏。 */
+const NAV_GROUPS = [
+  {label:'工作台', items:[
+    ['dashboard','总览','grid'],
+    ['catalog','服务树','layers'],
+    ['runs','运行中心','play'],
+  ]},
+  {label:'权限与审计', items:[
+    ['admin-perm','用户与权限','shield'],
+    ['admin-approval','权限审批','check'],
+    ['admin-audit','审计日志','list'],
+  ]},
+  {label:'接入与环境', items:[
+    ['admin-target','接入管理','cloud'],
+  ]},
 ];
-/* 九个管理域按「管的是什么」分两组：平台治理管人与规则，交付前置管部署条件。
-   单一导航源：左栏列全部管理域，页内不再用 Tab 重复枚举。 */
-const ADMIN_NAV = [
-  ['admin-approval','权限审批','check','平台治理'],
-  ['admin-perm','用户与权限','shield'],
-  ['admin-auth','认证设置','key'],
-  ['admin-audit','审计日志','list'],
-  ['admin-settings','平台设置','gear'],
-  ['admin-upgrade','升级审批','arrowup'],
-  ['admin-target','接入管理','cloud','交付前置'],
-  ['admin-credentials','凭据管理','lock'],
-  ['admin-clusterperm','集群权限','server'],
-];
+/* 组织工作台（L2）：按 org_admin 身份条件渲染，每个组织一个固定入口；
+   与资源数量无关（S5 不变量仍成立：固定项 + 身份条件，非随组件/组织数膨胀的列表）。 */
+const ORG_NAV = [['org-dashboard','acme-corp','layers']];
 
 function renderRail(){
   const rail = document.getElementById('rail');
@@ -656,17 +673,19 @@ function renderRail(){
   rail.innerHTML = `
     <div class="rail-head">
       <div class="brand"><span class="brand-dot"></span><span class="nlabel">SDP Console</span></div>
-      <button class="collapse" id="collapseBtn" title="折叠/展开">${S.collapsed?'»':'«'}</button>
+      <button class="collapse" id="collapseBtn" title="折叠/展开" aria-expanded="${!S.collapsed}">${S.collapsed?'»':'«'}</button>
     </div>
     <div class="rail-body">
-      ${MAIN_NAV.map(([k,l,ic])=>`<div class="nav-item ${navActive(k)}" data-nav="${k}"><span class="ni">${svg(ic)}</span><span class="nlabel">${l}</span></div>`).join('')}
-      ${ADMIN_NAV.map(([k,l,ic,grp])=>{
+      ${NAV_GROUPS.map(g=>`<div class="rgroup nlabel" style="margin-top:16px">${g.label}</div>${g.items.map(([k,l,ic])=>{
         const badge = k==='admin-approval' ? PERM_REQUESTS.filter(r=>r.status==='pending').length : 0;
-        return `${grp?`<div class="rgroup nlabel" style="margin-top:16px">${grp}</div>`:''}<div class="nav-item ${navActive(k)}" data-nav="${k}"><span class="ni">${svg(ic)}</span><span class="nlabel">${l}</span>${badge?`<span class="nav-badge">${badge}</span>`:''}</div>`;
-      }).join('')}
+        return `<div class="nav-item ${navActive(k)}" data-nav="${k}"><span class="ni">${svg(ic)}</span><span class="nlabel">${l}</span>${badge?`<span class="nav-badge">${badge}</span>`:''}</div>`;
+      }).join('')}`).join('')}
+      ${S.orgAdmin ? `<div class="rgroup nlabel" style="margin-top:16px">组织</div>` +
+        ORG_NAV.map(([k,l,ic])=>`<div class="nav-item ${navActive(k)}" data-nav="${k}" data-org="${l}"><span class="ni">${svg(ic)}</span><span class="nlabel">${l}</span></div>`).join('') : ''}
     </div>`;
 }
-/* 左栏规模不变量：条目数 = 3(主区) + 9(管理:平台治理 6 + 交付前置 3) = 恒 12，与组件数量无关 */
+/* 左栏规模不变量：条目数 = 3(工作台) + 3(权限与审计) + 1(接入与环境) = 恒 7 + 组织(按 org_admin 身份条件)，
+   与组件 / 组织资源数量无关；认证 / 凭据 / 集群权限收进对应页签，平台设置 / 升级审批收进平台管理台入口页（S5）。 */
 
 
 /* ============ 设计备注（评审用；与文档附 A 同源，默认不显示） ============ */
@@ -674,10 +693,12 @@ const NOTE = {
   dashboard:['KPI 与「最近运行」所需的全局运行端点 <span class="mono">GET /runs</span> 已落地（支持 <span class="mono">page/pageSize/phase</span>，附 A · N-1）；KPI 的时间窗/聚合口径仍待补。',
              '「待我审批」的"待我"这层身份过滤需 <span class="mono">assignee=me</span>（附 A · N-2），未落地前退化按 <span class="mono">phase=WaitingApproval</span> 筛。'],
   runs:['「待我审批」当前只能按 <span class="mono">phase=WaitingApproval</span> 筛；按人过滤需 <span class="mono">assignee=me</span>（附 A · N-2）。',
-        '运行中心两视图 URL 形态 = <span class="mono">/runs?view=runs|releases&amp;phase=&amp;page=</span>（query，非嵌套子路由；流水线视图已移除，N-13 的 ?view= 形态对余下两视图继续有效）。本原型以内存状态模拟该 query。见文档 <b>附 B</b>（N-13 / B.9）。'],
+        '运行中心三视图 URL 形态 = <span class="mono">/runs?view=runs|releases|approvals&amp;phase=&amp;page=</span>（query，非嵌套子路由；流水线视图已移除，审批视图由 ui-12 §5.1 追加，key = approvals）。本原型以内存状态模拟该 query；key 与真实 <span class="mono">constants/runCenter.ts</span> 逐字一致。见文档 <b>附 B</b>（N-13 / B.9）。'],
   'runs-releases':['hub 已提供全局发布端点与完整 CRUD（<span class="mono">GET /releases</span> 等，附 A · N-3 核对）——发布视图可直接走后端全局端点；服务树索引 + 扫描运行（取 <span class="mono">kind=release</span>）的前端聚合仅作过渡兜底。',
              '「已暂停」<b>已是本原型的一等状态</b>（<span class="mono">PH.paused</span> ⏸ 徽章 + <span class="mono">RUN_FILTERS.releases</span> 筛选 + 数据行可筛出结果），已回写文档 §7.6。<b>后端支持仍是缺口</b>：<span class="mono">Paused</span> 是 Rollout（runner <span class="mono">Rollout</span> CRD）的<b>任务级</b>状态，不在 <span class="mono">PipelineRunPhase</span> 六个枚举里，逐 run 拉 tasks 才能判定（N+1）——等 <span class="mono">GET /releases?scope=global&amp;state=paused</span>（附 A · N-3；附 B · B.9）。真实实现版在该端点落地前<b>不渲染该死筛选</b>（不渲染无 handler 的装饰控件）。'],
-  catalog:['<b>本页不常驻左栏的理由</b>：组件数会持续增长，树放左栏会导致条目无界增长 + 首屏变慢。左栏条目数恒为 5，与资源数无关。',
+  'runs-approvals':['审批中心第三视图（ui-12 §5.1，key = approvals）：真实实现数据源 <span class="mono">GET /approvals?view=</span>（待我审批 / 我发起 / 已处理），原型以 RUNS 的 waiting 状态模拟。',
+        '<b>与权限审批严格分区</b>：本视图处理运行卡点 <span class="mono">pipeline_approvals</span>；<span class="mono">permission_requests</span> 在左栏「权限审批」页。防自审由 hub 判定。'],
+  catalog:['<b>本页不常驻左栏的理由</b>：组件数会持续增长，树放左栏会导致条目无界增长 + 首屏变慢。左栏条目数恒为 7（方案 A：工作台 3 + 权限与审计 3 + 接入与环境 1），与资源数无关。',
            '懒加载依赖 <span class="mono">GET /orgs</span> → <span class="mono">/orgs/:id/services</span> → <span class="mono">/services/:id/components</span>（附 A · N-9）；若后端只有"整树"单端点，降级为<b>一次拉取 + 前端虚拟滚动</b>。',
            '搜索依赖 <span class="mono">GET /search?q=</span>（附 A · N-8）。',
            '节点数 ≥200 启用虚拟滚动窗口。'],
@@ -685,26 +706,30 @@ const NOTE = {
              '「配置」= 参数（环境已升为顶级 Tab）；「交付」= 流水线 + 运行 + 发布（流水线列表的唯一归属地；跨组件巡视不再单列流水线视图）。',
              '详情页所有信息查询（概览 / 流水线 / 运行 / 发布 / 环境 / 参数 / 制品 / 权限 / 日志）统一以<b>组件 uuid</b> 为作用域主键——对齐 old 后端 <span class="mono">/api/component/:uuid/...</span>（<span class="mono">:uuid</span> 即组件主键，<span class="mono">CreateComponent</span> 生成 <span class="mono">uuid.New().String()</span>）：<span class="mono">GET /api/component/:uuid</span>、<span class="mono">/pipelines</span>、<span class="mono">/environments</span>、<span class="mono">/parameters/:environment_id</span>、<span class="mono">/products</span>、<span class="mono">/changes</span>。本原型以 <span class="mono">ComponentAPI</span> 内存模拟：入参统一为 uuid，内部按 uuid→label 解析后过滤，与后端"查询按 component_id(uuid) 过滤"一致。',
              '<span class="mono">/pipelines</span> 的 CRUD 端点已核对存在（<span class="mono">POST /pipelines</span>、<span class="mono">GET/PUT/DELETE /pipelines/:id</span>、<span class="mono">GET /api/component/:uuid/pipelines</span>，附 A · N-4）；删除语义（硬删/软删/保留历史）仍待拍板（附 A · N-5）。',
-             '「新建流水线」在组件详情内触发：组件上下文已锁定为当前组件，对话框不再提供跨组件选择，POST /pipelines 的 componentId 直接取当前组件 uuid（数据库归属同一组件，不出现其它组件）。'],
+             '「新建流水线」在组件详情内触发：组件上下文已锁定为当前组件，对话框不再提供跨组件选择，POST /pipelines 的 componentId 直接取当前组件 uuid（数据库归属同一组件，不出现其它组件）。',
+             'PLANS #30：Tab 可见性由 GET /components/:id/capabilities 的有效动作集收敛（permissions 需 component:manage）；caps=null（认证旁路 / 拉取失败）不降级、全量展示，服务端 403 仍是最终门禁。可用用户菜单「原型演示」切换降级态。'],
   editor:['阶段可前后移动（重排执行顺序）；阶段内子任务可上下移动（重排 displayOrder）；阶段内由 <span class="mono">executionMode</span>（并行/串行）一键切换（原静态「并行 ▾」已改为可点击切换）。',
           '编排完成「保存」→ 生成请求体（JSON / YAML 可切换预览），映射到 hub 流水线接口：已在 hub 的流水线 = <span class="mono">PUT /api/v1/pipelines/:id</span>（更新），本次新建 = <span class="mono">POST /api/v1/pipelines</span>（创建）；请求体含 componentId / name / kind / description / stages[]（name / sequence / executionMode / tasks[]：type / name / displayOrder / image / command / args / timeoutSeconds）。',
           '注意：hub 现 <span class="mono">POST /pipelines</span> 为扁平创建（仅 componentId / name / kind / description），阶段/任务经 <span class="mono">POST /pipelines/:id/stages</span> → <span class="mono">/stages/:id/tasks</span> 级联落库；console 侧发出完整 DAG，由 console 展开为多次调用（待拍：是否新增「整 DAG 一次提交」端点）。',
           '保存 = 阶段/任务的 <span class="mono">POST/PUT/DELETE</span>；流水线级删除见附 A · N-4 / N-5。',
           '现编辑器仅 <span class="mono">kind=build</span> 可编排，是否放开 release/custom 待定（附 A · N-7）。',
           '子任务 <b>产品语言</b>：填了「发布目标」→ 发布任务（阶段任务在做什么），填了「审批人」→ 人工审核阶段，否则 → 构建/运行任务。<b>Build/Release/Approval 不是用户可选的「类型」分类</b>，只是上述描述在请求体里的内部派发码（<span class="mono">deriveType()</span> 对齐 hub <span class="mono">pipeline_task_templates.type</span>）。编辑器只显产品语言描述，不露 Build/Release/Approval 原词；<b>不引入模版目录</b>；type 仅作请求体序列化产物进入 hub 供 runner 派发。'],
-  'admin-target':['本页 = <b>对接目标的统一注册表</b>（K8s 集群 + 主机 + 凭据）。目标类型 targetKind 与接入通道 access 两个正交维度的落点；<b>环境不是目标本身</b>，只是"引用其中一行 + 一个命名空间 / 主机列表"。',
+  'admin-target':['本页 = <b>对接目标的统一注册表</b>（K8s 集群 + 主机 + Runner + 凭据 + 集群权限五个页签；方案 A 将「集群权限」从独立页并入）。目标类型 targetKind 与接入通道 access 两个正交维度的落点；<b>环境不是目标本身</b>，只是"引用其中一行 + 一个命名空间 / 主机列表"。',
                    'K8s 集群健康来自 Runner 心跳（离线 Runner 重连后自动重放 Pending 任务）；<b>主机目标没有心跳</b>——无常驻 Agent，状态只能是"上次连接测试的结果"，需要主动测试才刷新。',
                    '<b>「平台底座」角标</b>：单机版下平台底座（hub / console）与目标同集群——注意 <b>runner 是接入侧代理，其组件身份与部署形态无关</b>（docs/hub/DATA-MODEL.md §9.3）。',
                    '<b>凭据页只出现引用名</b>：明文在 hub 侧 Secret，平台 DB 不落明文；被引用计数为 0 的凭据可安全轮转 / 删除。',
                    '缺口（待后端）：统一注册表 <span class="mono">GET /targets</span>（含 <span class="mono">targetKind=host</span>）、<span class="mono">/credentials</span> CRUD、<span class="mono">POST /targets/:id/enroll-token</span>（现网关为全局共享 token + runner 自报目标名，见 API-REFERENCE「接入管理」⚠️）、<span class="mono">POST /environments/:id/test</span>。'],
-  'admin-perm':['§7.14 M1–M4（用户 / 用户组 / 角色与绑定）。用户/组目录经 hub 代理 Keycloak Admin（N-34，前端不持 Admin 凭据）；主体 = token sub；/org: 组织组只读且不作 RBAC 主体；绑定有效期不允许默认永久挂账。仅平台管理员可见（user:manage）。'],
+  'admin-perm':['§7.14 M1–M4（用户 / 用户组 / 角色与绑定）。用户/组目录经 hub 代理 Keycloak Admin（N-34，前端不持 Admin 凭据）；主体 = token sub；/org: 组织组只读且不作 RBAC 主体；绑定有效期不允许默认永久挂账。仅平台管理员可见（user:manage）。方案 A 将「认证设置」并入本页第 4 个页签。'],
   'admin-approval':['权限申请 <span class="mono">permission_requests</span> 的审批收件箱；批准后 hub 自动写绑定并带有效期。与运行审批 <span class="mono">pipeline_approvals</span> 严格分区（后者在运行详情页）。<b>提升为一级导航的理由</b>：待办类工作必须有独立可见入口 + 角标，藏在 Tab 后管理员看不到。'],
   'admin-audit':['平台级审计全局视图；审计覆盖运行 / 凭据 / 目标 / 权限多域，<b>不属于「用户与权限」的子分区</b>（原 Tab 归位）。全部操作由 hub 统一中间件落 <span class="mono">audit_log</span>，前端零手写。'],
+  'admin-dashboard':['平台管理台（/admin/dashboard，L1 platform-admin）：入口聚合页，链接到既有治理子页（方案 A 后兼收平台设置 / 升级审批 / 凭据管理等低频入口），不重复其交互。'],
+  'org-dashboard':['组织工作台（/org/dashboard?org=<slug>，L2 org_admin）：真实实现的守卫在 router.beforeEach，不满足 → /forbidden；原型以用户菜单「原型演示」模拟身份条件入口。'],
+  'agent-ops':['操作台账（/admin/targets/:targetId/agent-ops）：左侧 install / upgrade / exec 历史，右侧 SSE（/agent-ops/:id/stream）实时输出，离线重连重放全量日志；版本来源 GET /package-versions。'],
 };
-/* 运行中心承载两个视图（运行/发布），备注按当前视图出（评审信息与附 A 同源，一处不落） */
+/* 运行中心承载三个视图（运行/发布/审批），备注按当前视图出（评审信息与附 A 同源，一处不落） */
 function noteKey(){
   if(S.page!=='runs') return S.page;
-  return S.runTab==='releases' ? 'runs-releases' : 'runs';
+  return S.runTab==='releases' ? 'runs-releases' : (S.runTab==='approvals' ? 'runs-approvals' : 'runs');
 }
 function noteBar(page){
   const items = NOTE[page]; if(!items || !items.length) return '';
@@ -753,7 +778,7 @@ const todoCard = (ic,bg,fg,count,title,desc,to,toTab,toFilter)=>`<div class="car
   <div style="margin-left:auto;color:var(--text-sub)">→</div></div>`;
 
 /* 运行中心 = 跨组件巡视的唯一入口，内含三个视图；左栏不再为「流水线 / 发布」各占一项 */
-const RUN_VIEWS = [['runs','运行'],['releases','发布'],['approve','审批']];
+const RUN_VIEWS = [['runs','运行'],['releases','发布'],['approvals','审批']];
 const RUN_FILTERS = {runs:[['all','全部'],['running','运行中'],['failed','失败'],['waiting','待我审批']],
   releases:[['all','全部'],['running','进行中'],['paused','已暂停'],['succeeded','成功']]};
 
@@ -765,19 +790,19 @@ function pageRuns(){
   const timeCutMin = {'1h':60,'24h':24*60,'7d':7*24*60}[S.runsTime]||Infinity;
   const byTime = (id)=> (RUNS_AGO[id]??0) <= timeCutMin;
   const rows = tab==='releases' ? RELEASES.filter(r=>S.runFilter==='all'||r.phase===S.runFilter)
-             : tab==='approve' ? RUNS.filter(r=>r.phase==='waiting')
+             : tab==='approvals' ? RUNS.filter(r=>r.phase==='waiting')
              : RUNS.filter(r=>(S.runFilter==='all'||r.phase===S.runFilter) && byTime(r.id));
   /* 分页（2026-10-08 补）：后端 GET /runs 支持 page/pageSize，前端切片模拟同形态 */
   const total = rows.length, pages = Math.max(1, Math.ceil(total/S.runsPageSize));
   S.runsPage = Math.min(Math.max(1,S.runsPage), pages);
   const view = rows.slice((S.runsPage-1)*S.runsPageSize, S.runsPage*S.runsPageSize);
-  const colN = tab==='runs'?8:((tab==='approve'||tab==='releases')?7:6);
+  const colN = tab==='runs'?8:((tab==='approvals'||tab==='releases')?7:6);
   let head, body;
   if(tab==='releases'){
     head = `<tr><th>组件</th><th>环境</th><th>版本</th><th>灰度步骤</th><th>健康度</th><th>状态</th><th></th></tr>`;
     body = view.map(r=>`<tr><td><b>${r.comp}</b>${r===curRelease(r.comp,r.env)?'':' <span class="hint">（历史）</span>'}</td><td><span class="chip">${r.env}</span></td><td class="mono">${esc(r.ver||'—')}</td><td>${r.step}</td><td>${r.health}</td><td>${badge(r.phase)}</td>
         <td style="text-align:right"><button class="link" data-act="canary-ctrl" data-comp="${r.comp}" data-env="${r.env}">控制 →</button></td></tr>`).join('');
-  } else if(tab==='approve'){
+  } else if(tab==='approvals'){
     head = `<tr><th>流水线</th><th>流水线ID</th><th>组件</th><th>触发人</th><th>状态</th><th>停留</th><th></th></tr>`;
     body = view.map(r=>{ const sp=r.pipeline.split(' / '); return `<tr><td>${sp[1]}</td><td class="mono">${r.pid}</td><td>${sp[0]}</td><td>${r.by}</td><td>${badge(r.phase)}</td><td class="hint">${r.at}</td>
         <td style="text-align:right"><button class="link" data-act="approve-run" data-rid="${r.id}">审批 →</button></td></tr>`; }).join('');
@@ -1027,7 +1052,12 @@ const ComponentAPI = {
 function pageComponent(){
   const uuid = curUuid();                       // 当前组件 uuid：详情页所有查询的作用域主键
   // 组件详情 Tab：对齐真实实现 ComponentDetailView.vue:31-43 —— 11 个扁平 Tab（交付三子 Tab 已提升为顶级，新增审计）
-  const mainTabs = [['overview','概览'],['config','配置'],['pipelines','流水线'],['runs','运行'],['releases','发布'],['artifacts','制品'],['environments','环境'],['permissions','权限'],['audit','审计'],['logs','日志'],['vars','变量与密钥']];
+  const allTabs = [['overview','概览'],['config','配置'],['pipelines','流水线'],['runs','运行'],['releases','发布'],['artifacts','制品'],['environments','环境'],['permissions','权限','component:manage'],['audit','审计'],['logs','日志'],['vars','变量与密钥']];
+  /* PLANS #30 降级（console d488c5c）：caps=null → 全量；数组 → 按有效动作收敛。
+     无 action 的 Tab 人人可见；直链到不可见 Tab 时回概览（服务端 403 才是最终门禁）。 */
+  const can = (action)=> S.caps===null || !action || S.caps.includes(action);
+  const mainTabs = allTabs.filter(t=>can(t[2]));
+  if(!can((allTabs.find(t=>t[0]===S.compTab)||[])[2])) S.compTab='overview';
   const tabBtn = ([k,l])=>`<div class="tab ${S.compTab===k?'active':''}" data-ctab="${k}">${l}</div>`;
   let body='';
   if(S.compTab==='overview'){
@@ -1509,10 +1539,11 @@ function pageEditor(){
 }
 
 function pageAdminPerm(){
-  /* §7.14 M1–M4：用户 / 用户组 / 角色与绑定（S.pamTab 承载）。权限审批与审计日志已提升为左栏独立页。
+  /* §7.14 M1–M4：用户 / 用户组 / 角色与绑定（S.pamTab 承载）。权限审批与审计日志已提升为左栏独立页；
+     认证设置（原独立页）按方案 A 并入本页第 4 个页签。
      主体模型：Keycloak 只做身份、hub 唯一权限权威（主体 = token sub）；用户/组目录经 hub 代理 KC Admin（N-34）。 */
   const tab = S.pamTab || 'users';
-  const tabs = [['users','用户',KC_USERS.length],['groups','用户组',KC_GROUPS.length],['roles','角色与绑定',PLATFORM_BINDINGS.length]];
+  const tabs = [['users','用户',KC_USERS.length],['groups','用户组',KC_GROUPS.length],['roles','角色与绑定',PLATFORM_BINDINGS.length],['auth','认证设置','']];
   const seg = `<span class="seg">${tabs.map(([k,l,n])=>`<button class="${tab===k?'on':''}" data-act="pam-tab" data-tab="${k}">${l} <span class="mono">${n}</span></button>`).join('')}</span>`;
   let body='';
   if(tab==='users'){
@@ -1568,6 +1599,17 @@ function pageAdminPerm(){
       <div class="card flush"><table class="table">
         <thead><tr><th>主体</th><th>类型</th><th>角色</th><th>有效期</th><th>授权人</th><th>时间</th><th></th></tr></thead>
         <tbody>${bindRows}</tbody></table></div>`;
+  } else if(tab==='auth'){
+    const [title,desc] = ADMIN_PLACEHOLDERS['admin-auth'];
+    body = `<div class="h2" style="margin-top:4px">${title}</div>
+      <div class="toolbar2"><span class="hint">协议层登录模式与身份提供商目录（realmsettings），需平台级 user:manage；本域原为左栏独立页，方案 A 并入本页。</span></div>
+      <div class="card flush"><table class="table"><thead><tr><th>配置项</th><th>当前值</th><th>说明</th></tr></thead><tbody>
+        <tr><td>登录模式</td><td class="mono">BFF 会话</td><td class="hint">自研表单 + 企业账号 SSO，认证迁移至 BFF/会话模型（AUTH-ARCHITECTURE.md）</td></tr>
+        <tr><td>身份提供商目录</td><td class="mono">realmsettings</td><td class="hint">Keycloak realm 配置，前端不持 Admin 凭据（N-34）</td></tr>
+        <tr><td>强制改密</td><td class="mono">UPDATE_PASSWORD</td><td class="hint">首登 / 重置密码走 requiredActions，明文不经过 console</td></tr>
+      </tbody></table></div>
+      <div class="infobar" style="margin-top:14px"><div class="infobar-h">原型占位</div>
+        <div class="infobar-b">${desc} 完整交互见 console 源码对应视图；原型不伪造该域的列表与数据。</div></div>`;
   }
   return `<div class="wrap">
     <div class="title">用户与权限</div>
@@ -1650,12 +1692,70 @@ function pageAdminPlaceholder(key){
       <div class="infobar-b">本页承载于左栏导航结构验证；完整交互与真实端点见 console 源码对应视图。原型不伪造该域的列表与数据。</div></div>
   </div>`;
 }
+/* 平台管理台（/admin/dashboard）：L1 入口聚合。方案 A 后，平台设置 / 升级审批 / 凭据管理等低频入口
+   从左栏收进本页，不重复子页交互。 */
+function pageAdminDashboard(){
+  const items = [
+    ['admin-perm','用户与平台权限','用户 / 用户组 / 组织与平台角色绑定'],
+    ['admin-target','接入管理','目标集群接入与凭据'],
+    ['admin-credentials','凭据管理','平台级凭据存储'],
+    ['admin-audit','平台审计日志','平台操作审计'],
+    ['admin-settings','平台设置','平台全局配置'],
+    ['admin-upgrade','升级审批','Runner 升级操作审批流'],
+  ];
+  return `<div class="wrap">
+    <div class="title">平台管理台</div>
+    <div class="sub">平台级入口聚合（L1 platform-admin，ACCESS-CONTROL §6）；各子页的完整交互见对应管理页。</div>
+    <div class="row" style="gap:12px;flex-wrap:wrap;margin-top:16px">
+      ${items.map(([k,l,d])=>`<div class="card" data-nav="${k}" style="width:250px;cursor:pointer"><div class="title" style="font-size:14px">${l}</div><div class="hint" style="margin-top:6px">${d}</div></div>`).join('')}
+    </div>
+  </div>`;
+}
+/* 组织工作台（/org/dashboard?org=）：L2 org_admin，客户端二次校验 + 组织作用域入口占位。 */
+function pageOrgDashboard(){
+  const org = S.org || 'acme-corp';
+  return `<div class="wrap">
+    <div class="title">组织工作台 · ${esc(org)}</div>
+    <div class="sub">你是组织 <b>${esc(org)}</b> 的管理员（L2：org_admin）；真实实现的守卫不满足时重定向 /forbidden。</div>
+    <div class="row" style="gap:12px;margin-top:16px">
+      <div class="card" style="flex:1"><div class="title" style="font-size:14px">组织资源</div><div class="hint" style="margin-top:6px">组织作用域内的组件、环境与流水线（待接入）。</div></div>
+      <div class="card" style="flex:1"><div class="title" style="font-size:14px">组织成员</div><div class="hint" style="margin-top:6px">为该组织签发 RoleBinding / kubeconfig（ACCESS-CONTROL §7）。</div></div>
+    </div>
+    <div class="infobar" style="margin-top:14px"><div class="infobar-h">原型占位</div>
+      <div class="infobar-b">本页同步真实实现的 L2 守卫语义与入口占位；组织级资源承载与成员签发交互见 console 源码 OrgDashboardView.vue。</div></div>
+  </div>`;
+}
+/* 操作台账（/admin/targets/:targetId/agent-ops）：左侧操作历史 + 右侧 SSE 实时输出。 */
+function pageAgentOps(){
+  const tid = S.agentTarget || 'kind-e2e-01';
+  const ops = [
+    {t:'upgrade', v:'v0.4.2 → v0.5.0', st:'succeeded', at:'今天 14:32', by:'张三'},
+    {t:'install', v:'v0.4.2', st:'running', at:'今天 11:08', by:'李四'},
+    {t:'exec', v:'—', st:'failed', at:'昨天 18:45', by:'张三'},
+  ];
+  return `<div class="wrap">
+    <div class="title">操作台账 · <span class="mono">${esc(tid)}</span></div>
+    <div class="sub">目标上的 install / upgrade / exec 历史；右侧实时输出由 SSE（<span class="mono">/agent-ops/:id/stream</span>）推送，离线重连重放全量日志。</div>
+    <div class="row" style="gap:14px;align-items:stretch;margin-top:16px">
+      <div class="card flush" style="width:47%"><table class="table"><thead><tr><th>类型</th><th>版本</th><th>状态</th><th>时间</th><th>操作人</th></tr></thead><tbody>
+        ${ops.map(o=>`<tr><td>${o.t}</td><td class="mono">${o.v}</td><td>${badge(o.st==='succeeded'?'succeeded':o.st==='running'?'running':'failed')}</td><td class="mono">${o.at}</td><td>${o.by}</td></tr>`).join('')}
+      </tbody></table></div>
+      <div class="card" style="flex:1"><div class="title" style="font-size:14px">实时输出 · SSE</div>
+        <pre class="mono" style="margin-top:10px;padding:12px;background:var(--surface-2);border-radius:8px;font-size:12px;line-height:1.6;white-space:pre-wrap">[14:32:01] 拉取镜像 sdp-runner:v0.5.0 ...
+[14:32:12] 校验签名 OK
+[14:32:45] rolling update 3/3
+[14:33:02] upgrade succeeded</pre>
+        <div class="hint" style="margin-top:10px">平台包版本矩阵 GET /package-versions：console v1.4.0 / hub v1.4.0 / runner v0.5.0</div>
+      </div>
+    </div>
+  </div>`;
+}
 /* 「平台管理 → 接入管理」= 接入目标的统一注册表（K8s 集群 + 主机 + 凭据）。
    层级关系：目标（注册表里的一行）→ 环境（引用一行 + ns / 主机列表）。
    两者是**引用关系**而非从属：同一集群可被多个组件的多个环境引用，所以注册表在平台管理下、环境在组件详情下。 */
 function pageAdminTarget(){
   const tab = S.adminTab || 'k8s';
-  const tabs = [['k8s','K8s 集群',K8S_TARGETS.length],['hosts','主机（SSH）',HOSTS.length],['runner','Runner',RUNNERS.length],['creds','凭据',CREDS.length]];
+  const tabs = [['k8s','K8s 集群',K8S_TARGETS.length],['hosts','主机（SSH）',HOSTS.length],['runner','Runner',RUNNERS.length],['creds','凭据',CREDS.length],['clusterperm','集群权限','']];
   const seg = `<span class="seg">${tabs.map(([k,l,n])=>`<button class="${tab===k?'on':''}" data-act="admin-tab" data-tab="${k}">${l} <span class="mono">${n}</span></button>`).join('')}</span>`;
   const TSTAT = { online:'<span class="badge b-succ">在线</span>', offline:'<span class="badge b-fail">离线</span>', unknown:'<span class="badge b-pend">未验证</span>' };
   const tstat = s => TSTAT[s] || TSTAT.unknown;
@@ -1700,9 +1800,21 @@ function pageAdminTarget(){
         <td>${r.queued} 待执行 / ${r.running} 执行中</td>
         <td>${r.status==='online'?'<span class="badge b-succ">在线</span>':r.status==='offline'?'<span class="badge b-fail">离线</span>':'<span class="badge b-pend">未知</span>'}</td>
         <td class="mono">${esc(r.hb)}</td>
-        <td style="text-align:right"><button class="link" data-act="runner-detail" data-rid="${esc(r.name)}">详情</button></td></tr>`).join('');
+        <td style="text-align:right"><button class="link" data-act="runner-detail" data-rid="${esc(r.name)}">详情</button> · <button class="link" data-nav="agent-ops">操作台账</button></td></tr>`).join('');
     info = `<div class="infobar"><div class="infobar-h">Runner = 接入侧代理（身份与部署形态无关）</div>
       <div class="infobar-b">Runner 在目标集群内回连 hub，承接构建 / 发布 / 执行任务；队列与心跳来自 Runner 自身上报。升级 = <span class="mono">POST /targets/:id/upgrade</span>（hub 已落地，执行器待补 §9.9）；安装 = <span class="mono">POST /targets/:id/install</span>。canary 的 CurrentWeight / agent_version / TaskRun 产物三项回流为 runner→hub 已知协议缺口（联调勿依赖）。</div></div>`;
+  } else if(tab==='clusterperm'){
+    const [title,desc] = ADMIN_PLACEHOLDERS['admin-clusterperm'];
+    head = '<tr><th>主体</th><th>目标集群</th><th>角色</th><th>命名空间</th><th>来源</th><th></th></tr>';
+    rows = `<tr>
+        <td><span class="mono">pipeline-runner</span></td>
+        <td><span class="mono">kind-e2e-01</span></td>
+        <td><span class="chip mono">sdp-runner</span></td>
+        <td class="mono">sdp-workflow</td>
+        <td class="hint">kubeconfig 驱动角色绑定</td>
+        <td class="hint">创建 / 吊销见 console 源码</td></tr>`;
+    info = `<div class="infobar"><div class="infobar-h">${title}（方案 A 并入本页页签）</div>
+      <div class="infobar-b">${desc} 即 kubeconfig 直连通道下，hub 在目标集群内为 Runner ServiceAccount 建立 RoleBinding；agent 通道由集群内 Runner 回连，不需要此类绑定。完整交互见 console 源码对应视图。</div></div>`;
   } else {
     head = '<tr><th>目标</th><th>厂商 / 地域</th><th>接入通道</th><th>状态</th><th>Runner</th><th>OS / 架构</th><th>最近心跳</th><th>被引用</th><th>健康依据</th><th></th></tr>';
     rows = K8S_TARGETS.map(c=>`<tr>
@@ -1715,7 +1827,7 @@ function pageAdminTarget(){
         <td class="mono">${esc(c.hb)}</td>
         <td class="mono">${c.refs} 个环境</td>
         <td>${c.mode==='agent'?'<span class="hint">Runner 心跳</span>':'<span class="hint">连接测试</span>'}</td>
-        <td style="text-align:right"><button class="link" data-act="target-note">详情</button>${c.mode==='agent'?` · <button class="link" data-act="runner-inst" data-tid="${c.id}">Runner</button>`:''}</td></tr>`).join('');
+        <td style="text-align:right"><button class="link" data-act="target-note">详情</button>${c.mode==='agent'?` · <button class="link" data-act="runner-inst" data-tid="${c.id}">Runner</button> · <button class="link" data-nav="agent-ops" data-tid="${c.id}">操作台账</button>`:''}</td></tr>`).join('');
     info = `<div class="infobar"><div class="infobar-h">单机版：平台底座所在集群也在本表</div>
       <div class="infobar-b">平台底座所在集群也在这张表里——它既是<b>平台底座</b>（hub / console 跑在里面），
       也是<b>被发布目标</b>（本地 Runner 回连、流水线在本地集群执行）。这只是<b>部署位置</b>的巧合；Gen0 安装是<b>一体化</b>的（console / hub / runner 同批装齐），故本行<b>天然已装 runner</b>（表内 <span class="mono">agent=v0.4.2</span> 即此义），动作为<b>升级</b>；
@@ -1723,7 +1835,7 @@ function pageAdminTarget(){
       「平台管理 → 接入管理」的 Runner 心跳口径内——它们的健康靠连接测试，走的是直连通道（凭据由 hub 持有）。
       「OS / 架构」列是 runner 身份帧上报的<b>运行事实</b>，只读展示、<b>无表单可配置</b>（手填事实必漂移；K8s nodeInfo / Actions runner labels 同款模式）；容器引擎类型不采集——构建/部署走 K8s Job API，CRI 已抽象引擎差异。</div></div>`;
   }
-  const addBtn = tab==='creds' ? '＋ 新建凭据' : (tab==='hosts' ? '＋ 登记主机' : (tab==='runner' ? '' : '＋ 注册目标'));
+  const addBtn = tab==='creds' ? '＋ 新建凭据' : (tab==='hosts' ? '＋ 登记主机' : (tab==='runner' ? '' : (tab==='clusterperm' ? '' : '＋ 注册目标')));
   return `<div class="wrap">
     <div class="title">接入管理</div>
     <div class="sub">接入目标的统一注册表 —— <b>环境只是"引用其中一行"</b>。K8s 集群靠 Runner Agent 回连或 hub 直连 apiserver；
@@ -1731,7 +1843,7 @@ function pageAdminTarget(){
     <div class="toolbar2" style="margin-top:18px">${seg}<div class="spacer"></div>
       ${tab==='creds'
         ? '<button class="btn btn-primary btn-sm" data-act="cred-create">＋ 新建凭据</button>'
-        : tab==='runner'
+        : (tab==='runner' || tab==='clusterperm')
         ? ''
         : `<button class="btn btn-primary btn-sm" data-act="reg-target" data-kind="${tab==='hosts'?'host':'k8s'}">${addBtn}</button>`}</div>
     <div class="card flush"><table class="table"><thead>${head}</thead><tbody>${rows}</tbody></table></div>
@@ -1761,6 +1873,7 @@ const PAGES = {dashboard:pageDashboard, runs:pageRuns, rundetail:pageRunDetail,
   'admin-auth':()=>pageAdminPlaceholder('admin-auth'), 'admin-settings':()=>pageAdminPlaceholder('admin-settings'),
   'admin-upgrade':()=>pageAdminPlaceholder('admin-upgrade'), 'admin-credentials':()=>pageAdminPlaceholder('admin-credentials'),
   'admin-clusterperm':()=>pageAdminPlaceholder('admin-clusterperm'),
+  'admin-dashboard':pageAdminDashboard, 'org-dashboard':pageOrgDashboard, 'agent-ops':pageAgentOps,
   notif:pageNotifCenter, pat:pagePat, 'artifacts-global':pageGlobalArtifacts};
 
 /* ============ crumb（唯一面包屑；中间层可点，不再在内容区重复一条） ============ */
@@ -1772,15 +1885,18 @@ function renderCrumb(){
   else if(S.page==='rundetail') segs = [['运行中心','runs'],[`运行详情 · <span class="mono">${S.runDetail||''}</span>`]];
   else if(S.page==='runs')      segs = S.runTab==='runs' ? [['运行中心']]
                                       : [['运行中心','runs'],[(RUN_VIEWS.find(v=>v[0]===S.runTab)||[])[1]||'']];
-  else if(S.page==='admin-perm')    segs = [['平台治理'],['用户与权限']];
-  else if(S.page==='admin-approval') segs = [['平台治理'],['权限审批']];
-  else if(S.page==='admin-audit')    segs = [['平台治理'],['审计日志']];
-  else if(S.page==='admin-auth')     segs = [['平台治理'],['认证设置']];
-  else if(S.page==='admin-settings') segs = [['平台治理'],['平台设置']];
-  else if(S.page==='admin-upgrade')  segs = [['平台治理'],['升级审批']];
-  else if(S.page==='admin-target')       segs = [['交付前置'],['接入管理']];
-  else if(S.page==='admin-credentials')  segs = [['交付前置'],['凭据管理']];
-  else if(S.page==='admin-clusterperm')  segs = [['交付前置'],['集群权限']];
+  else if(S.page==='admin-perm')    segs = [['权限与审计'],['用户与权限']];
+  else if(S.page==='admin-approval') segs = [['权限与审计'],['权限审批']];
+  else if(S.page==='admin-audit')    segs = [['权限与审计'],['审计日志']];
+  else if(S.page==='admin-auth')     segs = [['权限与审计'],['认证设置']];
+  else if(S.page==='admin-settings') segs = [['平台管理台','admin-dashboard'],['平台设置']];
+  else if(S.page==='admin-upgrade')  segs = [['平台管理台','admin-dashboard'],['升级审批']];
+  else if(S.page==='admin-dashboard')    segs = [['平台管理台']];
+  else if(S.page==='org-dashboard')      segs = [['组织'],[S.org||'acme-corp']];
+  else if(S.page==='agent-ops')          segs = [['接入与环境'],['接入管理','admin-target'],['操作台账']];
+  else if(S.page==='admin-target')       segs = [['接入与环境'],['接入管理']];
+  else if(S.page==='admin-credentials')  segs = [['接入与环境'],['凭据管理']];
+  else if(S.page==='admin-clusterperm')  segs = [['接入与环境'],['集群权限']];
   else if(S.page==='notif')         segs = [['通知中心']];
   else if(S.page==='pat')           segs = [['个人中心'],['个人访问令牌']];
   else if(S.page==='artifacts-global') segs = [['平台管理'],['全局制品库']];
@@ -1842,13 +1958,19 @@ function render(){
   renderRail(); renderCrumb();
   document.getElementById('content').innerHTML = (S.notes?noteBar(noteKey()):'') + (PAGES[S.page]||pageDashboard)();
   document.getElementById('rail').classList.toggle('collapsed', S.collapsed);
-  document.getElementById('grayBtn').classList.toggle('on', S.gray);
   document.getElementById('noteBtn').classList.toggle('on', S.notes);
-  document.body.classList.toggle('gray', S.gray);
   const tb = document.getElementById('themeBtn');
   tb.innerHTML = svg(S.theme==='dark'?'sun':'moon') + (S.theme==='dark'?'明':'暗');
 }
 /* go(page, runTab, runFilter)：进"运行中心"默认落在"运行"视图；显式带参数才切视图/筛选（左栏点菜单=回到默认） */
+/* 折叠状态持久化（刷新不丢）；窄屏 ≤1024px 由 matchMedia 自动收起，手动选择优先。
+   同步 console 862804a：layout shell 状态轴补丁。 */
+const COLLAPSED_KEY = 'sdp.rail.collapsed';
+try { S.collapsed = localStorage.getItem(COLLAPSED_KEY)==='1' || (window.matchMedia && matchMedia('(max-width: 1024px)').matches); } catch(e) {}
+function toggleCollapsed(){
+  S.collapsed=!S.collapsed;
+  try { localStorage.setItem(COLLAPSED_KEY, S.collapsed?'1':'0'); } catch(e) {}
+}
 function go(page, runTab, runFilter){
   S.page=page; S.plState='success';
   if(page==='editor') S.editorDirty=true;   // 进入编排页即视为有未保存配置，供「返回」做未保存确认
@@ -2076,7 +2198,7 @@ function delEnv(name){
 
 /* ============ events ============ */
 document.getElementById('rail').addEventListener('click', (e)=>{
-  const col = e.target.closest('#collapseBtn'); if(col){ S.collapsed=!S.collapsed; render(); return; }
+  const col = e.target.closest('#collapseBtn'); if(col){ toggleCollapsed(); render(); return; }
   const nav = e.target.closest('[data-nav]');
   if(nav){ go(nav.dataset.nav, nav.dataset.runTab, nav.dataset.runFilter); return; }
 });
@@ -2116,7 +2238,11 @@ document.getElementById('content').addEventListener('input', (e)=>{
   const pr=e.target.closest('[data-perm-role]'); if(pr){ const arr=PERMISSION_BINDINGS[compLabel(curUuid())]; const i=+pr.dataset.permRole; if(arr&&arr[i]){ arr[i].role=pr.value; toast('已更新角色：'+arr[i].subject+' → '+pr.value); } }
 });
 document.getElementById('content').addEventListener('click', (e)=>{
-  const nav=e.target.closest('[data-nav]'); if(nav){ go(nav.dataset.nav, nav.dataset.runTab, nav.dataset.runFilter); return; }
+  const nav=e.target.closest('[data-nav]'); if(nav){
+    if(nav.dataset.tid) S.agentTarget=nav.dataset.tid;
+    if(nav.dataset.org) S.org=nav.dataset.org;
+    go(nav.dataset.nav, nav.dataset.runTab, nav.dataset.runFilter); return;
+  }
   const rt=e.target.closest('[data-run-tab]'); if(rt){ S.runTab=rt.dataset.runTab; S.runFilter='all'; render(); return; }
   const rf=e.target.closest('[data-run-filter]'); if(rf){ S.runFilter=rf.dataset.runFilter; render(); return; }
   const an=e.target.closest('[data-act="add-node"]'); if(an){ showAddNodeDialog(an.dataset.target, an.dataset.label); return; }
@@ -2846,13 +2972,26 @@ function openSearch(){
 document.getElementById('searchBtn').addEventListener('click', openSearch);
 document.addEventListener('keydown', (e)=>{
   if((e.metaKey||e.ctrlKey) && e.key.toLowerCase()==='k'){ e.preventDefault(); openSearch(); }
+  if(e.key==='Escape'){
+    const nd=document.getElementById('notifDrop'), ud=document.getElementById('userDrop');
+    if(nd) nd.hidden=true; if(ud) ud.hidden=true;
+  }
 });
 
+/* shell 状态轴（console 862804a）：窄屏自动折叠；审批待办角标与通知同周期（30s）刷新；
+   浮层点击外部收起。原型以静态数据模拟轮询，真实实现走 loadPermApprovalCount()。 */
+if(window.matchMedia && matchMedia('(max-width: 1024px)').addEventListener){
+  matchMedia('(max-width: 1024px)').addEventListener('change', (e)=>{ if(e.matches){ S.collapsed=true; render(); } });
+}
+setInterval(()=>{ if(S.authed) renderRail(); }, 30000);
+document.addEventListener('pointerdown', (e)=>{
+  const wrap=document.getElementById('notifWrap'), drop=document.getElementById('notifDrop');
+  if(wrap && drop && !drop.hidden && !wrap.contains(e.target)) drop.hidden=true;
+});
 document.getElementById('themeBtn').addEventListener('click', ()=>{
   S.theme = S.theme==='dark'?'light':'dark';
   document.documentElement.dataset.theme = S.theme; render();
 });
-document.getElementById('grayBtn').addEventListener('click', ()=>{ S.gray=!S.gray; render(); });
 document.getElementById('noteBtn').addEventListener('click', ()=>{ S.notes=!S.notes; render(); });
 
 /* 右上角账户菜单：点击头像展开/收起，点击外部收起 */
@@ -2869,6 +3008,10 @@ document.getElementById('userDrop').addEventListener('click', (e)=>{
   const act=it.dataset.userAct;
   if(act==='profile') openProfile();
   else if(act==='pat') go('pat');
+  else if(act==='admin-dashboard') go('admin-dashboard');
+  else if(act==='org-dashboard'){ S.org='acme-corp'; go('org-dashboard'); }
+  else if(act==='toggle-caps'){ S.caps = S.caps===null ? ['component:read'] : null; render(); }
+  else if(act==='toggle-org'){ S.orgAdmin=!S.orgAdmin; render(); }
   else if(act==='logout') openLogout();
 });
 document.addEventListener('click', ()=>{ const d=document.getElementById('userDrop'); if(d) d.hidden=true; });
