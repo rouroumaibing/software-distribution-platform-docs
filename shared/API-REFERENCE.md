@@ -252,6 +252,7 @@ console 编排器「保存」时生成的标准请求体，统一映射：
 - `GET {GATEWAY_PATH}`（默认 `/gateway/ws`）WebSocket；非 REST。
 
 ### /api/v1 之外的非业务端点（main.go，补录）
+- `GET /healthz` / `GET /readyz`（**始终挂载**，`cmd/hub/main.go` 的 `r.GET(…)`，实现 `internal/health`）：Kubernetes 探针端点，均免鉴权、不进 swagger（与 `/metrics` 同一立场）。`/healthz`=存活（纯进程，不碰 DB——外部依赖故障不得触发重启风暴）；`/readyz`=就绪（DB ping，不可达返 503，经 probe 把副本从网关后端池摘除）。`/api/v1/ops/health` 恒返 200 且挂平台权限中间件，不能作探针目标。hub chart 据此声明 startup/readiness/liveness 三探针（`build/hub/…/templates/deployment-hub.yaml`）。
 - `GET /metrics`（**始终挂载**，`cmd/hub/main.go` 的 `r.GET("/metrics", …)`）：B-09 hub 侧指标面，经 `metrics.GinMiddleware()` 采集每请求计数与延迟，`metrics.GinHandler()` 暴露。
 - `ANY /debug/pprof/*any`（**默认关闭**，`cfg.PprofEnabled` 开启时挂载，`cmd/hub/main.go` 的 `r.Any("/debug/pprof/*any", …)`）：转接 `http.DefaultServeMux` 上的 pprof 处理器。
 - `GET /swagger/*any`（**默认关闭**，`cfg.SwaggerEnabled` 开启时挂载，`cmd/hub/main.go` 的 `r.GET("/swagger/*any", …)`）：Swagger UI（`/swagger/index.html`），建议仅在 dev/staging 开启。
