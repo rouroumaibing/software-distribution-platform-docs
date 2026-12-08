@@ -175,3 +175,11 @@ hub `internal/runnerproto` 副本与 runner `api/v1alpha1` 源**必须保持字�
 - **独立构建验证**：`go list -deps ./... | grep -i runner` 为空；`go build ./...` / `go vet ./...` 通过；hub 不再依赖 runner 源码树。
 - **契约测试守护**：`internal/runnerproto/contract_test.go` + `internal/runnerproto/testdata/contract/*.json`（14 个 runner 真实序列化样本）。测试用 `DisallowUnknownFields` 解码再编码并 `JSONEq` 比对；已做一次「故意改坏一个 JSON tag → 测试失败」的破坏-恢复验证，证明测试真能拦下漂移。`make package` 的最终独立构建门禁建议在目标 Linux/amd64 机器补跑（本机 macOS 仅跑通 build/vet/单包测试）。
 - **未采用方案 A/B**：未抽独立协议仓库、也未在 runner 内建子模块——避免引入版本化模块源（在 `goproxy.cn` 不通的部署环境下反而会被卡死），符合「最小新增基础设施」约束。
+
+---
+
+## 11. 变更历史
+
+| 日期 | 变更内容 | 原因 |
+| --- | --- | --- |
+| 2026-12-08 | 实现对齐决策 A 的「离线=排队」语义：`tryDeliver` 对 `gateway.ErrNoRunner` 特判，job 释放回 `pending`（新增 `DispatchJobStore.MarkPending` / `DispatchJobRepository.MarkPending`），不烧重试预算、不会因目标持续离线而判 dead；重试预算（`MaxDispatchAttempts`）只计真实投递失败。backoff 基数 30s→5s、上限 5m→2m（离线路径已改由 reconnect drain 即时投递，backoff 只为真实瞬态失败收敛加速）。连线即时 re-drain 此前已挂 `SetConnectHandler`（`cmd/hub/main.go`），本轮补 ADR §8 三态之外的连线变体单测（`pipeline_run_offline_test.go` 4 例） | 性能执行轮发现实现与决策 A 冲突：ErrNoRunner 走 attempts++→backoff→dead 路径，目标离线约 39 分钟后 job 被判死、reconnect drain 不投 dead job，违反「离线=排队，连线即投」；第一性根因是把「暂无路由」混同于「投递失败」 |

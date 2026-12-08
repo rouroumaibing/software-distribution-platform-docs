@@ -1,0 +1,143 @@
+# PERFORMANCE-100X — SDP 全链路提速设计
+
+> **性质**：设计文档（Proposed，未实现）。范围：hub / runner / console / env 全链路性能，目标为关键链路 100 倍级提升。
+> **方法**：先落基线度量，再按杠杆分层实施；本文只描述现状、杠杆与 gate，不做变更叙述。
+
+---
+
+## 1. 目标定义
+
+「100 倍」不是全系统每个操作的统一倍数，而是按链路分别定义的验收目标：
+
+| # | 链路 | 基线指标 | 目标 |
+| --- | --- | --- | --- |
+| T-1 | 触发 → 目标集群 Job 创建 | `trigger` API 调用到 Job Pod Created | 在线路径维持亚秒级；离线重投 ≤ 1s（连线触发） |
+| T-2 | 用户感知延迟 | console 轮询间隔（progress 3s / 通知 30s） | 事件推送 ≤ 100ms |
+| T-3 | 单组件冷构建 | 模块拉取 + 全量编译 + 镜像打包 | 命中共享缓存后 ≤ 30s（视组件规模） |
+| T-4 | 制品/镜像 1→N 节点扇出 | hub 中转串行下载总时间 | P2P 近线性扇出：N=1000 时总时间 ≈ 单节点下载时间 |
+| T-5 | 任务 Pod 冷启动 | 含镜像拉取（秒~分钟级） | 预热命中后 ≤ 5s |
+| T-6 | E2E 验证 | pytest 串行 | 分片并行，时间 ÷ shard 数 |
+
+**物理上限声明**：单目标下载带宽、单次部署的串行业务步骤（人工审批）不承诺 100 倍——带宽与人工是天花板，任何架构绕不过。
+
+---
+
+## 2. 现状与瓶颈（按实际代码）
+
+| # | 事实 | 证据 |
+| --- | --- | --- |
+| F-1 | 下发链路已是耐久队列 + WS 推送；在线路径事件驱动，离线重投由 sweep goroutine 定时器驱动 | ADR-002（`shared/ADR-dispatch-durable-queue.md`）；hub `internal/run/service/pipeline_run.go:1264` `sweepInterval` ticker |
+| F-2 | console 感知延迟 = 轮询间隔：RunMonitor 3s 轮询 progress；MainLayout 30s 轮询通知；ReleaseDetailView 轮询灰度快照；日志流已有 SSE 基建 | console `src/views/RunMonitorTab.vue:40`、`src/layout/MainLayout.vue:79`、`src/api/run.ts:103/170` |
+| F-3 | 运行级日志 SSE 后端已存在（2s ticker 增量推送） | hub `internal/run/handler/run_stream.go:84` |
+| F-4 | 构建为单节点 buildkitd（`tcp://127.0.0.1:1234`），无跨构建共享缓存层；三仓 `build/<comp>/build.sh` 同型 | `shared/BUILD-TOOLCHAIN.md` §2 |
+| F-5 | 制品上传/下载为 hub 中转或 presign 直传（local/S3/switchable 三后端）；下载入口 `GET /artifacts/{id}/download` | hub `internal/artifact/storage/`（`store.go`/`switchable.go`）、`service/artifact.go` |
+| F-6 | 镜像分发走 OCI registry（默认 harbor，可配置替换） | `shared/runner-reflux-spec.md` §4 v4 裁定 |
+| F-7 | runner 任务 Job 冷启动含镜像拉取；无预热机制 | runner `internal/controller/taskrun_controller.go`（Job 创建路径） |
+| F-8 | hub 侧定时器群：sweep / shard refill / approval timeout / retention / artifact GC / reconcile，均为后台低频任务，非主路径瓶颈 | hub 全仓 `time.NewTicker` 盘点 |
+| F-9 | 协调层为共享 PG 租约两级选主（2s 续约 / 10s TTL），状态只存 PG | `shared/hub/features/coordination-design.md` |
+| F-10 | E2E/部署验证走 pytest 串行 collect→run | pytest 仓 CI 链（ruff→collect→配置冒烟） |
+
+**瓶颈归纳**（四个杠杆，对应四类提速物理来源）：
+
+1. **消除等待**：轮询间隔（F-2）、sweep 定时重投（F-1 离线半边）、镜像冷拉取（F-7）。
+2. **消除串行**：构建阶段缓存未命中即全量（F-4）、部署链串行步骤、pytest 串行（F-10）。
+3. **换分发拓扑**：制品扇出 hub 中转 = 带宽单点（F-5/F-6）。
+4. **增量/缓存化**：构建缓存（F-4）、镜像层（F-6/F-7）。
+
+---
+
+## 3. 设计方案（三层路线图）
+
+### 3.1 第一层：消除等待与轮询（目标 T-1 / T-2，风险低）
+
+| # | 改动 | 落点 | 说明 |
+| --- | --- | --- | --- |
+| P-1 | **前端全面 SSE 化** | console + hub | 复用 `run_stream.go` 的 SSE 模式：progress / 通知 / 灰度快照三路改事件推送，轮询降级兜底保留（与日志流同款「SSE 失败静默、轮询兜底」模式）。通知推送可挂既有 WS 通知流 |
+| P-2 | **离线投递语义对齐 + 重投收敛** | hub `internal/run/service` | 连线即时 re-drain 已挂 `SetConnectHandler`（既有）；本轮落地：`ErrNoRunner` 释放 job 回 pending 不烧重试预算（对齐 ADR-002 决策 A），backoff 30s→5s / 5m→2m |
+| P-3 | **慢查询索引审计** | hub `internal/*/repository` | 以 listPaged / 进度端点查询形状为准做 EXPLAIN 审计；列表端点只取投影字段，消除 N+1 |
+| P-4 | **pytest 分片并行** | pytest 仓 | `-n` 分片 + kind 测试床预热复用，shard 间无共享状态依赖（按 TestCase/api,ssh,ui 目录天然分片） |
+
+### 3.2 第二层：换分发拓扑与构建基建（目标 T-3 / T-4 / T-5，架构改动）
+
+| # | 改动 | 落点 | 说明 |
+| --- | --- | --- | --- |
+| P-5 | **P2P 分发层** | env + harbor 前置 | Dragonfly（Apache 2.0）架在 harbor / S3 前：镜像拉取与制品下载经 P2P，节点间互传；hub 代码零改动（分发层是部署形态，hub 只认 registry/storage URL）。这是 T-4「100 倍甚至更多」的兑现点——吞吐随目标数近线性 |
+| P-6 | **镜像预热** | runner / env | 目标集群 DaemonSet 预拉常用镜像（runner 自身 + 高频任务镜像）；配合 P-5 后冷拉取退化为 P2P 命中 |
+| P-7 | **构建共享缓存** | 三仓 `build/<comp>/build.sh` | GOCACHE / module cache 远端化（go 1.27 原生支持 GOMODCACHE+S3 类后端或自建 cache 服务）；buildkit cache mount 常态化；pnpm store 共享。三仓 build.sh 同型，改动须三仓同步 |
+| P-8 | **多节点 build farm** | env / 部署层 | 按 component 维度并行构建；单组件内仍走 buildkit 层缓存。与 P-7 叠加后冷构建退化为小概率事件 |
+| P-9 | **部署链并行化** | pytest 仓 `TestCase/ssh/test_deploy_sdp.py` | 依赖分析结论：链几乎全序（certs→gateway→stock→PG→helm 均真依赖），唯一安全重叠是 harbor ∥ certs/gateway——harbor 已改为独立 SSH 会话的后台线程（P-9 落地形态），关键路径省掉 harbor 就绪段 |
+
+### 3.3 第三层：换范式（"甚至更多"的来源，产品形态改变）
+
+| # | 方向 | 说明 |
+| --- | --- | --- |
+| P-10 | **增量分发** | OCI 层级去重 + zstd 压缩 + 懒加载（Nydus / eStargz / SOCI）：推「差量」而非「全量」，Pod 按需拉层、秒级 Ready |
+| P-11 | **常驻热备 + 原子切流** | 冷发布改常驻热备、发布即切流：发布延迟从分钟级到毫秒级，倍数无理论上限；改变的是发布形态而非速度，需产品侧拍板 |
+
+---
+
+## 4. 实施顺序与依赖
+
+```
+基线度量（§5）
+  └→ 第一层 P-1/P-2/P-3/P-4（互相独立，可并行）
+       └→ 第二层 P-7 → P-8（缓存先行，farm 后置）
+            P-5 → P-6（分发层先行，预热后置）
+            P-9（独立）
+                 └→ 第三层 P-10/P-11（依赖 P-5/P-6 落地后评估收益）
+```
+
+依赖约束：
+
+- P-5 引入 Dragonfly 属部署层新增组件，不进三仓 chart（与「Gateway 级资源不进三仓 chart」同一边界逻辑）；以 pytest 仓部署用例模板为真源。
+- P-7 涉及三仓 build.sh 同型改动，须三仓同步（BUILD-TOOLCHAIN §4 约定）。
+- P-1 的三路 SSE 中，通知路可复用既有 WS 通知流；progress/快照路走 hub HTTP SSE（与 run_stream 同栈），不新增 WS 通道类型（runner→hub 线协议不受影响，无需升 v1alpha1 版本）。
+
+---
+
+## 5. 基线度量（先行，无基线则不可验收）
+
+在 kind 测试床与云上环境各落一组基准，脚本化、可重复：
+
+| # | 度量项 | 方法 |
+| --- | --- | --- |
+| M-1 | 触发→Job Created 延迟 | trigger API 打点 + Job 创建时间戳差值，P50/P95 |
+| M-2 | 页面感知延迟 | 状态变更落库 → console 呈现的端到端时间戳差 |
+| M-3 | 冷/热构建耗时 | 清缓存与命中缓存各跑一轮三仓构建，记录分段（模块拉取/编译/打包） |
+| M-4 | 1→N 制品扇出时间 | N ∈ {10, 100, 1000} 模拟目标并发拉取同一制品，记录总完成时间 |
+| M-5 | 任务 Pod 冷启动 | Job Created → Running 时间差，区分镜像拉取段 |
+
+度量产物：`evidence/performance/baseline-<环境>-<日期>.json`（沿用各仓 evidence 目录惯例）。
+
+---
+
+## 6. 验收 gate
+
+- 每层实施后重跑 §5 基线，对照 §1 目标表逐项对账；未达标项留档原因（物理上限 or 回归瓶颈）。
+- hub / runner：`go build` / `go vet` / `go test` / `gofmt` 全绿（既有 gate 不放松）。
+- console：`pnpm build` + `pnpm test`（smoke 数量即契约）全绿；SSE 化后轮询兜底路径回归通过。
+- P-2 改动须补 ADR-002 §8 三态单测的连线触发变体（连线→即时 re-drain→job dispatched）。
+- P-5 上线前跑向后兼容冒烟：不经 P2P 的直连 harbor / storage 路径全链路可用（分发层故障可降级）。
+
+---
+
+## 7. 风险与边界
+
+| # | 风险 | 缓解 |
+| --- | --- | --- |
+| R-1 | P-1 SSE 化后连接数随并发用户增长，hub 长连接压力 | SSE 断线自动降级轮询；每用户连接上限；优先复用既有通知 WS |
+| R-2 | P-5 Dragonfly 为新增常驻组件，运维面增加 | 仅作为 harbor/storage 的加速旁路，直连路径保留为降级路径 |
+| R-3 | P-7 共享缓存引入缓存污染/回滚风险（坏缓存跨构建传播） | 缓存键含源码 digest；缓存服务独立于制品存储，不与 artifacts 表混用 |
+| R-4 | P-8 多节点构建的资源竞争与构建结果不一致 | 按 component 划分构建节点亲和，单 component 仍单节点串行保序 |
+| R-5 | 第三层改变产品形态（常驻热备），超出「提速」范畴 | P-10/P-11 单独立项评估，不进本轮实施范围 |
+
+---
+
+## 8. 变更历史
+
+| 日期 | 变更内容 | 原因 |
+| --- | --- | --- |
+| 2026-12-08 | v1 初稿：三层路线图 P-1~P-11 + 基线度量 M-1~M-5 | 性能执行轮立项 |
+| 2026-12-08 | 第一层落地：P-1 三路 SSE（hub `progress_stream.go`/`handler_stream.go` + `sse.go` helper，路由 `/runs/:id/progress/stream`、`/notifications/stream`、`/releases/snapshot/stream`；console `streamRunProgress`/`streamNotifications`/`streamReleaseSnapshots` + 三视图接入，轮询兜底全保留）；P-2 离线语义修复（`MarkPending` + ErrNoRunner 特判 + backoff 收紧，ADR-002 §8 连线变体单测 4 例）；P-3 三个复合索引（pipeline_runs (cr_name,target_id)、dispatch_jobs (target_id,state,created_at)、task_run_logs (run,task,created_at)）；P-4 xdist 分片契约（pytest-xdist 依赖 + `xdist_group` marker + docs/PARALLEL-EXECUTION.md）| 执行轮：gate 全绿（hub build/vet/test/gofmt；console pnpm build+test）|
+| 2026-12-08 | 第二层落地：P-7 三仓 build.sh 共享缓存（GOCACHE/GOMODCACHE/SDP_PNPM_STORE_DIR，BUILD-TOOLCHAIN.md 同步）；P-9 部署链依赖分析 + harbor 后台线程重叠；P-5/P-6 部署层产物（env 仓 `dragonfly/` 快速部署清单 + containerd 接入契约、`image-prewarm/` 预热 DS）——**云上验收 gate 未跑**（T-4/T-5 需集群）| 执行轮；P-9 的 2~3x 预期按真实依赖图修正为「关键路径省 harbor 就绪段」|
+| 2026-12-08 | 度量落地：pytest 仓 `scripts/performance/`（baseline.py M-1/M-2/M-4 + build-bench.sh M-3 + README M-5 命令）| 验收前置：无基线不可对账 |
