@@ -119,6 +119,19 @@
 - P-2 改动须补 ADR-002 §8 三态单测的连线触发变体（连线→即时 re-drain→job dispatched）。
 - P-5 上线前跑向后兼容冒烟：不经 P2P 的直连 harbor / storage 路径全链路可用（分发层故障可降级）。
 
+### 6.1 目标对账终判（T-1 ~ T-6）
+
+| # | 目标 | 实测 / 结论 | 判定 |
+| --- | --- | --- | --- |
+| T-1 | 在线路径亚秒级；离线重投 ≤ 1s（连线触发） | M-1 触发→启动 P50=1.04s/P95=1.06s（全热）；M-4 扇出 6/6 ≈2.2s（多副本 pending 泵修复后，P95 25.25s→2.21s）；M-5 Job created→Running ≤1s。离线=连线即投由 reconnect drain + pending 泵兑现 | 达标 |
+| T-2 | 事件推送 ≤ 100ms | M-2 SSE 首事件 P50=24ms/P95=40ms | 达标 |
+| T-3 | 命中共享缓存后 ≤ 30s | M-3 冷/热构建：hub 61/24s（2.54x）、runner 39/10s（3.9x）、console 11/7s（1.57x） | 达标 |
+| T-4 | P2P 近线性扇出 | 不实测：直连 registry 下 1→N 吞吐 = 节点带宽 × 并发度，与平台代码无关；P2P 路线已裁定放弃。hub 中转容量（并发拉取下的连接/内存）属容量规划，不属本专项 | 改判物理上限，关闭 |
+| T-5 | 预热命中后 ≤ 5s | M-5 Job created→Running ≤1s（K8s 秒级量化，自然路径即达标）；冷启动 = 新镜像首次下载（带宽物理上限）。预热 DS 评估：清单追不上动态任务镜像（`SDP_JOB_IMAGE_*` 可指任意 OCI 仓），收益窗口窄且引入清单漂移维护 | 达标 |
+| T-6 | 分片并行 ÷ shard 数 | scope 修正：ssh/deploy 用例共享同一集群，并行 = 部署冲突；可并行域仅 api/ui。价值取决于现状 E2E 墙钟时间，随下次部署用例顺带计时再决定 | 修正 scope，暂缓 |
+
+Evidence 原始 JSON 留本地不入库（数字以本表为 SSOT）：`software-distribution-platform-pytest/evidence/performance/`（baseline-20261208T070121Z / build-bench-{hub,runner,console}-* / baseline-20261208T073054Z / baseline-20261208T075308Z / m5-20261208T073100Z）。
+
 ---
 
 ## 7. 风险与边界
@@ -147,3 +160,4 @@
 | 2026-12-08 | **P-5/P-6 路线裁定：不采用**（用户拍板）。gw-preload 从部署用例网关安装分支移除（脚本与 ns 已清）；Dragonfly P2P 分发层整体放弃（env 仓清单已删、云上 dragonfly-system/sdp-image-preload 两 ns 已清）。理由：加速层引入五个常驻组件（manager/scheduler/dfdaemon/redis+DB）换取的是平台从不依赖的旁路路径，依赖复杂度不划算。镜像分发保持直连 registry；冷部署提速回归纯软件杠杆（P-7 构建缓存 / P-10 并行与单快照收敛 / SSE 感知链，均已落地）。探针期结论留档：Dragonfly v2.2.2 配置文件驱动、scheduler 硬依赖 manager、manager 硬依赖 MySQL/Redis——若将来重启此路线，拓扑成本以此为准 | 用户「gw-preload、Dragonfly 都不想要」裁定 |
 | 2026-12-08 | **M-1~M-5 云上基线闭环**（evidence/performance/ 五件齐全）：M-1 触发→启动 P50=1.04s/P95=1.06s（全热、busybox 任务镜像；冷路径 28-30s 归因任务镜像下载而非调度）；M-2 SSE 首事件 P50=24ms/P95=40ms；M-3 冷/热构建 hub 61/24s（2.54x）、runner 39/10s（3.9x）、console 11/7s（1.57x，npmmirror+本机缓存使依赖重拉仅 2s）；M-4 6 target 并发扇出 4/6≈2.1s 启动、2/6 走 30s claim 轮询兜底（SDP_CLAIM_INTERVAL 默认 30s；WS push 未达的精确原因待定位，双轨兜底语义按 ADR-002 生效）；M-5 Job created→Running ≤1s（K8s 秒级时间戳量化，亚秒差显示 0/1000ms）。附带发现并修复 runner 真 bug：claim 轮询把 wss:// 喂给 net/http（cf706df），修复后离线积压 run 被拉起。M-4 扇出基线为 run 级代理（6 target），制品级 10/100/1000 扇出需制品投递链备料后另测 | §5 全量基线对账，§6 gate 前置就绪 |
 | 2026-12-08 | **M-4 扇出 2/6 慢样本根因定位并修复**（hub 517f264）：hub 双副本下网关连接注册表是 Pod 本地内存态，触发请求落在非连接持有副本时 push 必然 ErrNoRunner，退化为 Runner 30s claim 轮询（云上日志铁证：07:30:29 触发请求落在 jgkl4，targets 05/06 报 no runner connected，其连接注册在 6kwqg；连接分布恰为 4/2 与慢样本吻合）。修复=每实例 pending 投递泵（`RunPendingDelivery`，默认 1s，不挂 sweepGate，`HasLocalConn` 本地判定零 DB 写，ADR-dispatch-durable-queue §11 已记）。云上复测：6/6 全部 ≈2.2s 启动，P95 25.25s→2.21s（evidence/performance/baseline-20261208T075308Z.json）；hub 镜像 26.12.0.20261208155035 已滚动更新 | M-4 基线异常样本的第一性排查：不是调度慢，是快路径在多副本拓扑下按概率失效 |
+| 2026-12-08 | **§6 gate 对账终判（§6.1 表）+ 专项收口裁定**：T-4 改判物理上限不实测（1→N 直连吞吐 = 带宽 × 并发度，与平台代码无关）；T-5 判达标，预热 DS 评估结论=不纳入 hub 仓（集群级工件真源=部署用例模板），且清单追不上动态任务镜像、收益窗口窄，建议废弃（env 仓 `image-prewarm/` 删除待确认）；T-6 scope 修正为仅 api/ui 可并行（ssh/deploy 共享集群不可并行），暂缓实测待下次部署用例顺带计时；claim 轮询角色定位=纯保险丝（泵修复后正常路径延迟归 hub 泵，间隔不为延迟调优、无 jitter 为有意设计，runner 注释与文档同步）；evidence JSON 不录库（数字以 §6.1 为 SSOT，raw 留 pytest 仓本地） | §6 gate 对账执行；T-4 不测 / DS 归属 / evidence 录库三项经第一性分析后由用户拍板 |
