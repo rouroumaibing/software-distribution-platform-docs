@@ -1,6 +1,6 @@
 # 证书生命周期（O-27 / O-29）
 
-> **状态**：自签续期 + 正规 CA 替换脚本落地（env 仓 `cert-build/cert-renew.sh`、`cert-replace-ca.sh`），正规 CA 换入待生产化窗口执行。
+> **状态**：自签续期 + 正规 CA 替换脚本落地（脚本真源=hub 仓 `scripts/cert-build/`，随版本包发布；env 仓 `cert-build/` 为本地执行现场副本，CA key 所在地），正规 CA 换入待生产化窗口执行。
 > 状态权威见 [plans/PLANS.md](../plans/PLANS.md) §2 O-25/O-27/O-29。
 
 ## 1. 现状事实（决定方案形态）
@@ -46,3 +46,4 @@ CA key 保管约定：ca.key 必须进入备份（`backup.sh` 的 secrets 类备
 | 日期 | 变更 | 依据 |
 | --- | --- | --- |
 | 2026-12-06 | 初版：续期机制收口（check/renew 双模式 + CA key 保管告警）、正规 CA 替换权威步骤与边界裁定（公网入口替换、后端 svc 链保持自签）、两脚本落 env 仓 | O-27/O-29 裁定（自签+自动续期；正规 CA 替换步骤落设计文档并配替换脚本） |
+| 2026-12-09 | 脚本真源迁 hub 仓 `scripts/cert-build/`（随版本包发布；pytest 仓 `scripts/cert-build/` 测试副本；env 仓 cert-build/ 定位为本地执行现场 + cert 脚本同步为 CERT_OUTPUT_DIR/CERTPATH 可覆盖演进版） | 运维配套资产归属裁定：随版本包发布，执行位置不变（CA key 不进集群） |

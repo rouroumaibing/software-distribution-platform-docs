@@ -14,13 +14,13 @@
 
 ## 2. 生成器
 
-- 源（单一真源）：`software-distribution-platform-env/cert-build/cert-create.sh`
+- 源（单一真源）：`software-distribution-platform-hub/scripts/cert-build/cert-create.sh`（随版本包发布；pytest 仓 `scripts/cert-build/` 为测试副本，env 仓 `cert-build/` 为本地执行现场副本——CA key 所在地，三者同版）
 - 行为：对 console / hub / hub-keycloak-http / harbor 四个组件各生成——自签 CA（**10000d**，`self-signed-ca-cert.sh`，CA 文件已存在则复用）+
   由 CA 签发的 server 证书（**10000d**，SAN 覆盖 `<component>.<ns>.svc` 链 + `*.sdpworkflow.com` +
   `sdpworkflow.com` + `127.0.0.1`；**不含** `localhost`）+ client 证书 / pfx（10000d）。
-- 部署期由 pytest 仓 `TestCase/ssh/test_deploy_sdp.py` 的 `create_certs()` 直接运行源脚本 `cert-create.sh`（脚本按自身位置定位**同目录** `self-signed-ca-cert.sh` 与产物目录）；
-  也可随 env 归档分发到目标环境后运行。
-- 产物目录：脚本同级 `certs/`（即 `cert-build/certs/`，文件 `ca.crt` / `<component>.crt|.key` / `<component>-client.*`）。
+- 部署期由 pytest 仓 `TestCase/ssh/test_deploy_sdp.py` 的 `create_certs()` 运行 `scripts/cert-build/cert-create.sh` 副本（产物目录经 `CERT_OUTPUT_DIR` 环境变量指向用例受控目录）；
+  也可随版本包分发到目标环境后运行。
+- 产物目录：默认脚本同级 `certs/`，可由 `CERT_OUTPUT_DIR`/`CERTPATH` 环境变量覆盖（`self-signed-ca-cert.sh` 的 CA 复用判定以 `CERTPATH` 下 ca.key/ca.crt 为准）。
   脚本自身**不写集群**：仅在有 kubectl 时用 `create secret --dry-run=client -o yaml` 生成 `<component>-*-secret.yaml` 文件（不 apply）。
 - 幂等：CA 文件已存在则复用；重复运行只重签证书文件，无集群副作用。
 
@@ -56,7 +56,7 @@
 
 **方式 B — 目标环境无 env 仓时手工执行**：
 
-1. 把 `software-distribution-platform-env/cert-build/` **整个目录**拷到目标环境（如 `/opt/sdp/cert/`）——
+1. 把版本包内 `scripts/cert-build/` **整个目录**（或从 hub 仓拷 `scripts/cert-build/`）拷到目标环境（如 `/opt/sdp/cert/`）——
    `cert-create.sh` 按自身所在目录**同目录**调用 `self-signed-ca-cert.sh`，只拷单文件必失败。
 2. 生成证书：
    ```bash
@@ -149,3 +149,4 @@
 |---|---|---|
 | 2026-10-22 | 设计裁定：网关后端全面 TLS 化——`cert-create.sh` 组件清单扩为 console / hub / hub-keycloak-http / harbor 四个；新增 `hub-tls`（generic 三 key，hub Go 后端 TLS listener + hub BackendTLSPolicy CA）与 `hub-keycloak-tls`（generic 三 key，keycloak HTTPS + keycloak BackendTLSPolicy CA）两个 secret 契约；hub 独立路由说明由"ClusterIP 明文后端"修正为"后端真 TLS + BackendTLSPolicy"；§4 方式 A/B 同步补齐四 secret 创建 | 用户裁定 hub 与 keycloak 后端一并改真 TLS 并各配 BackendTLSPolicy（envoy 后端证书校验）；网关级资源维持留在 env 不进三仓 chart |
 | 2026-12-04 | 清理本地 kind 脚手架：TLS secret 创建真源统一为 pytest 部署用例 `create_certs()`；网关级资源真源统一为用例内嵌 Gateway 模板；本地部署路径叙述移除。 | 用户指令移除 local-kind-dev，引用真源收敛 |
+| 2026-12-09 | 生成器真源迁 hub 仓 `scripts/cert-build/`（随版本包发布）：pytest 用例改跑仓内 `scripts/cert-build/` 副本（产物目录经 `CERT_OUTPUT_DIR` 指向用例受控目录）；env 仓 `cert-build/` 定位为本地执行现场副本并同步演进版 | 运维配套资产归属裁定：随版本包发布，执行位置不变 |

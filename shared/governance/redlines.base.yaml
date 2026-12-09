@@ -1,0 +1,35 @@
+# 产品级治理权威：三仓（console / hub / runner）harness redlines 的同构基线。
+#
+# 定位：本文件只定义跨仓同构的键（schema_version / forbidden_words /
+# ai_writable_paths / thresholds / protected_paths）。仓特化键（risk_patterns /
+# review_required_paths / static_risk_allowlist）留在各仓 governance/redlines.yaml。
+#
+# 单一事实源纪律：这些键的权威只在本文；各仓 redlines.yaml 的
+# `@sdp-governance BEGIN/END` 生成块由 sync.py 写入，**不得手改**——手改会被
+# `python3 sync.py --check` 判 FAIL，并在各仓 CI 拦截。
+#
+# 变更流程：改本文 → 跑 `python3 shared/governance/sync.py` 生成到三仓 →
+# 连同各仓 redlines.yaml 的生成块一起提交。治理配置属 protected_paths，改动须人审。
+
+schema_version: 1
+
+forbidden_words: [适当, 尽量, 等等, 大概, 合理, 关键, 重要, 必要时]
+
+ai_writable_paths:
+  - "docs/"
+  - "ai-reports/"
+
+thresholds:
+  ai_writable_max_bytes: 65536
+  # R-VER-008 验证戳覆盖率（先 observe：覆盖率从 0 起，转 enforce 前须补齐）。
+  verification_stamp:
+    lookback: 50
+    min_ratio: 0.8
+  # E-05：同一门禁连续失败达此次数即停止重试转人。
+  max_consecutive_gate_failures: 3
+
+# 服务端强制项（分支保护 / required check / CODEOWNERS）由工程在平台侧配置；
+# 本地 hook 只做快速反馈，不单独作为"已实装"依据。
+protected_paths:
+  - "governance/**"
+  - ".github/workflows/**"

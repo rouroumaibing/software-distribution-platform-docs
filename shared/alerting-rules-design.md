@@ -40,7 +40,7 @@ sdp_hub_gateway_connected_targets{target=...} gauge   # 当前 WS 在线 runner 
 ## 3. 核心数据结构 / 接口定义
 
 - **hub 侧**：`metrics.SetGatewayConnectedTargets(target string, online bool)`（per-target gauge，文本导出器同款；`internal/metrics/metrics.go:112`）；通知流注入函数复用 `internal/notification` 既有写入路径，签名不变。
-- **env 仓**：`alerting/sdp-alerts.yaml`（rules）+ `alerting/sdp-alert-test.yaml`（promtool 用例）；kube-prometheus-stack 的 values 覆盖文件（可选部署形态）。
+- **hub 仓（真源）**：`scripts/alerting/sdp-alerts.yaml`（rules）+ `sdp-alert-test.yaml`（promtool 用例）；hub chart 经 `files/alerting/` 副本渲染 PrometheusRule（`alerting.rules.enabled` 开关默认 false，CRD 前提见 values 注释），副本与真源一致性由 `make alerts-check` 校验；pytest 仓 `scripts/alerting/` 为测试用例消费副本。
 - **Alertmanager webhook → hub**：`POST /api/v1/alerts/webhook`（设计端点，挂鉴权组 + webhook token），body 为 Alertmanager v2 JSON，映射为通知流条目——**端点未实现**（hub 全仓无 `alerts` 路由；属运维部署项、单独立项，见 `plans/PLANS.md` §2 O-5）；当前闭环止于 Rule → Alertmanager → 人工响应，告警暂不经 webhook 入通知流。
 
 ## 4. 一致性校验
@@ -62,3 +62,4 @@ sdp_hub_gateway_connected_targets{target=...} gauge   # 当前 WS 在线 runner 
 |---|---|---|
 | 2026-10-08 | v1 初稿 | PLANS.md O-5 由「运维环境项」转「落实」：补 gateway gauge 指标缺口 + 规则文件 + promtool 验证路径 |
 | 2026-10-23 | v2：§3 hub 侧 gauge 签名同步为 per-target 形态（`SetGatewayConnectedTargets(target string, online bool)`，`internal/metrics/metrics.go:112`）；`POST /api/v1/alerts/webhook` 改登记为未实现的设计端点（属运维部署项、单独立项，见 `plans/PLANS.md` §2 O-5），当前闭环止于 Rule → Alertmanager → 人工响应 | 文档 vs 代码全量审计：对齐 metrics.go 实际签名与 hub 无 alerts 路由的事实 |
+| 2026-12-09 | 规则文件真源迁 hub 仓 `scripts/alerting/`（随版本包发布）+ hub chart PrometheusRule 开关（`alerting.rules.enabled` 默认 false，prometheus-operator CRD 为前提）+ `make alerts-check` 副本对账；pytest 仓 `scripts/alerting/` 为测试副本 | 运维配套资产归属裁定：随版本包发布；告警能力=规则文件 + Prometheus 部署（集群级基础设施，不进 chart）+ webhook 闭环三段，本轮只落第一段 |

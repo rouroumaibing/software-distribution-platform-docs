@@ -1,6 +1,6 @@
 # 备份与恢复（O-26）
 
-> **状态**：设计 + 脚本落地（`env` 仓 `backup/backup.sh`），云节点真集群首跑待演练。
+> **状态**：设计 + 脚本落地（脚本真源=hub 仓 `scripts/backup/backup.sh`，随版本包发布；env 仓 `backup/` 为部署节点执行现场副本），云节点真集群首跑待演练。
 > 状态权威见 [plans/PLANS.md](../plans/PLANS.md) §2 O-26；操作面速查见 env 仓 `backup/README.md`。
 
 ## 目标
@@ -47,3 +47,4 @@ PG 元数据、制品库、证书此前均无定期备份，环境重建 = 重�
 | 日期 | 变更 | 依据 |
 | --- | --- | --- |
 | 2026-12-06 | 初版：产物为主 + PG 元数据 + 证书 secrets，三形态远端目标，`backup.sh` 落 env 仓 | O-26 裁定（备份目标=远端存储可选；内容以产物为主） |
+| 2026-12-09 | 脚本真源迁 hub 仓 `scripts/backup/backup.sh`（随版本包发布；pytest 仓 `scripts/backup/` 测试副本；env 仓 backup/ 定位为部署节点执行现场副本） | 运维配套资产归属裁定：随版本包发布，执行位置不变 |

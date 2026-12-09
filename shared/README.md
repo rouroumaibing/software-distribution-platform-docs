@@ -38,8 +38,8 @@
 | [FUNCTION-NAMING.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/FUNCTION-NAMING.md) | 函数命名规则：动词开头/准确具体/揭示意图/业务语言/副作用/布尔判断句 + 一个概念一个词 + 三仓语言格式映射（Go/TypeScript/Python），跨三仓编码约定 |
 | [features/object-storage-switch.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/object-storage-switch.md) | 制品存储抽象：文件系统默认（PVC/RWX）+ 客户自备 S3 兼容存储可插拔 + 管理员 UI/API 切换；不捆绑任何对象存储产品；凭据加密、热切换与跨副本收敛（跨 hub/console/chart/runner） |
 | [ADR-0003-image-supply-chain.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/ADR-0003-image-supply-chain.md) | 第三方镜像供应路线：bitnami 归档善后——public-images 离线真源（短期已落地）+ goharbor 官方镜像源定向（中期）；env 仓 stock-images.sh 备货链为落码入口 |
-| [backup-restore.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/backup-restore.md) | 备份与恢复（O-26）：制品（主）+ PG 元数据 + 证书 secrets，远端目标三形态（none/ssh/s3）；env 仓 backup/backup.sh 为落码入口 |
-| [certificate-lifecycle.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/certificate-lifecycle.md) | 证书生命周期（O-27/O-29）：自签续期（check/renew + CA key 保管）与正规 CA 替换权威步骤（公网入口替换、后端 svc 链保持自签）；env 仓 cert-build/cert-renew.sh / cert-replace-ca.sh 为落码入口 |
+| [backup-restore.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/backup-restore.md) | 备份与恢复（O-26）：制品（主）+ PG 元数据 + 证书 secrets，远端目标三形态（none/ssh/s3）；脚本真源 hub 仓 scripts/backup/backup.sh（随版本包发布），env 仓 backup/ 为执行现场副本 |
+| [certificate-lifecycle.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/certificate-lifecycle.md) | 证书生命周期（O-27/O-29）：自签续期（check/renew + CA key 保管）与正规 CA 替换权威步骤（公网入口替换、后端 svc 链保持自签）；脚本真源 hub 仓 scripts/cert-build/（随版本包发布），env 仓 cert-build/ 为本地执行现场副本（CA key 所在地） |
 
 ## 维护纪律
 
