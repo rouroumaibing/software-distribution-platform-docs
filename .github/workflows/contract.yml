@@ -1,7 +1,9 @@
 name: contract
 
-# 三方一致关卡：docs 仓只改原型 / 设计文档也会触发。
-# 事实源 = console 仓 src/；本 workflow 检出两仓后运行 console 侧契约检查。
+# 产品级治理关卡：docs 仓改动会触发；三仓 governance 改动由各自 CI 的同名检查覆盖。
+# ① 三方一致：事实源 = console src/，运行 console 侧契约检查。
+# ② harness redlines 同构基线：权威 = docs/shared/governance/redlines.base.yaml，
+#    检出三仓后运行 sync.py --check，任一仓生成块漂移即 FAIL。
 on:
   push:
     branches: [main]
@@ -23,9 +25,29 @@ jobs:
           repository: rouroumaibing/software-distribution-platform-console
           path: software-distribution-platform-console
 
+      - uses: actions/checkout@v4
+        with:
+          repository: rouroumaibing/software-distribution-platform-hub
+          path: software-distribution-platform-hub
+
+      - uses: actions/checkout@v4
+        with:
+          repository: rouroumaibing/software-distribution-platform-runner
+          path: software-distribution-platform-runner
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install governance checker deps
+        run: python -m pip install pyyaml
+
       - name: Contract check (源码 → JSON → 原型 / 文档)
         run: node software-distribution-platform-console/scripts/contract-sync.mjs --check
+
+      - name: Governance baseline check (三仓 redlines 生成块)
+        run: python software-distribution-platform-docs/shared/governance/sync.py --check
