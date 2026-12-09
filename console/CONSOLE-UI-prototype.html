@@ -1257,6 +1257,20 @@ const VERSION_MATRIX = {
         'comp-api|staging':'2.0.0-rc2','comp-api|alpha':'—','comp-api|production':'1.9.4',
         'comp-worker|staging':'0.7.1','comp-worker|alpha':'—','comp-worker|production':'0.6.9'},
 };
+/* Runner 升级的期望态 = GET /package-versions.runner（人工维护的镜像 tag，不是扫 registry latest）；
+   观测态 = 每行 Target.agentVersion（runner 身份帧自报）。逐段数值比较，严格更新才开放升级按钮。 */
+const PLATFORM_RUNNER_VERSION = '26.12.0.20261209100000';
+function protoRunnerVersion(v){
+  const m = /^[vV]?(\d+)\.(\d+)\.(\d+)(?:\.(\d+))?(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.exec((v||'').trim());
+  return m ? [Number(m[1]),Number(m[2]),Number(m[3]),m[4]?Number(m[4]):null] : null;
+}
+function protoHasNewerVersion(current, available){
+  const a=protoRunnerVersion(current), b=protoRunnerVersion(available);
+  if(!a||!b) return false;
+  for(let i=0;i<3;i++){ if(b[i]!==a[i]) return b[i]>a[i]; }
+  if(a[3]!==null && b[3]!==null && a[3]!==b[3]) return b[3]>a[3];
+  return false;
+}
 /* 审计追加（审批 / 取消 / 触发等动作复用） */
 function audit(who, act, target, detail){ AUDIT_LOGS.unshift({at:'刚刚', who, act, target, detail}); }
 
@@ -1800,9 +1814,9 @@ function pageAdminTarget(){
         <td>${r.queued} 待执行 / ${r.running} 执行中</td>
         <td>${r.status==='online'?'<span class="badge b-succ">在线</span>':r.status==='offline'?'<span class="badge b-fail">离线</span>':'<span class="badge b-pend">未知</span>'}</td>
         <td class="mono">${esc(r.hb)}</td>
-        <td style="text-align:right"><button class="link" data-act="runner-detail" data-rid="${esc(r.name)}">详情</button> · <button class="link" data-nav="agent-ops">操作台账</button></td></tr>`).join('');
+        <td style="text-align:right"><button class="link" data-act="runner-detail" data-rid="${esc(r.name)}">详情</button> · <button class="link" data-nav="agent-ops">操作记录</button> · ${protoHasNewerVersion(r.version, PLATFORM_RUNNER_VERSION)?`<button class="link" data-act="runner-upgrade" data-tid="${esc(r.target)}">升级</button>`:`<span class="hint" title="当前已是最新版本">升级</span>`}</td></tr>`).join('');
     info = `<div class="infobar"><div class="infobar-h">Runner = 接入侧代理（身份与部署形态无关）</div>
-      <div class="infobar-b">Runner 在目标集群内回连 hub，承接构建 / 发布 / 执行任务；队列与心跳来自 Runner 自身上报。升级 = <span class="mono">POST /targets/:id/upgrade</span>（hub 已落地，执行器待补 §9.9）；安装 = <span class="mono">POST /targets/:id/install</span>。canary 的 CurrentWeight / agent_version / TaskRun 产物三项回流为 runner→hub 已知协议缺口（联调勿依赖）。</div></div>`;
+      <div class="infobar-b">Runner 在目标集群内回连 hub，承接构建 / 发布 / 执行任务；队列与心跳来自 Runner 自身上报。升级 = <span class="mono">POST /targets/:id/upgrade</span>，仅当版本矩阵 <span class="mono">GET /package-versions.runner</span> 严格新于本行版本时可发起；提交后待平台管理员审批，批准后 Runner 建 Job 自替换、重连身份帧对账终态。安装命令 = <span class="mono">POST /targets/:id/join-bundle</span>。canary 的 CurrentWeight / agent_version / TaskRun 产物三项回流为 runner→hub 已知协议缺口（联调勿依赖）。</div></div>`;
   } else if(tab==='clusterperm'){
     const [title,desc] = ADMIN_PLACEHOLDERS['admin-clusterperm'];
     head = '<tr><th>主体</th><th>目标集群</th><th>角色</th><th>命名空间</th><th>来源</th><th></th></tr>';
@@ -1827,13 +1841,14 @@ function pageAdminTarget(){
         <td class="mono">${esc(c.hb)}</td>
         <td class="mono">${c.refs} 个环境</td>
         <td>${c.mode==='agent'?'<span class="hint">Runner 心跳</span>':'<span class="hint">连接测试</span>'}</td>
-        <td style="text-align:right"><button class="link" data-act="target-note">详情</button>${c.mode==='agent'?` · <button class="link" data-act="runner-inst" data-tid="${c.id}">Runner</button> · <button class="link" data-nav="agent-ops" data-tid="${c.id}">操作台账</button>`:''}</td></tr>`).join('');
+        <td style="text-align:right"><button class="link" data-act="target-note">详情</button>${c.mode==='agent'?` · <button class="link" data-act="runner-inst" data-tid="${c.id}">安装命令</button> · <button class="link" data-nav="agent-ops" data-tid="${c.id}">操作记录</button> · ${protoHasNewerVersion(c.agent, PLATFORM_RUNNER_VERSION)?`<button class="link" data-act="runner-upgrade" data-tid="${c.id}">升级</button>`:`<span class="hint" title="当前 ${esc(c.agent||'未知')} 已是最新版本（期望态 ${esc(PLATFORM_RUNNER_VERSION)}）">升级</span>`}`:''}</td></tr>`).join('');
     info = `<div class="infobar"><div class="infobar-h">单机版：平台底座所在集群也在本表</div>
       <div class="infobar-b">平台底座所在集群也在这张表里——它既是<b>平台底座</b>（hub / console 跑在里面），
       也是<b>被发布目标</b>（本地 Runner 回连、流水线在本地集群执行）。这只是<b>部署位置</b>的巧合；Gen0 安装是<b>一体化</b>的（console / hub / runner 同批装齐），故本行<b>天然已装 runner</b>（表内 <span class="mono">agent=v0.4.2</span> 即此义），动作为<b>升级</b>；
       <b>runner 是独立接入代理，其身份与部署形态无关</b>（docs/hub/DATA-MODEL.md §9.3）。另：<span class="mono">ali-test-sh</span> 与 <span class="mono">主机</span>都<b>不在</b>
       「平台管理 → 接入管理」的 Runner 心跳口径内——它们的健康靠连接测试，走的是直连通道（凭据由 hub 持有）。
-      「OS / 架构」列是 runner 身份帧上报的<b>运行事实</b>，只读展示、<b>无表单可配置</b>（手填事实必漂移；K8s nodeInfo / Actions runner labels 同款模式）；容器引擎类型不采集——构建/部署走 K8s Job API，CRI 已抽象引擎差异。</div></div>`;
+      「OS / 架构」列是 runner 身份帧上报的<b>运行事实</b>，只读展示、<b>无表单可配置</b>（手填事实必漂移；K8s nodeInfo / Actions runner labels 同款模式）；容器引擎类型不采集——构建/部署走 K8s Job API，CRI 已抽象引擎差异。
+      「升级」仅在版本矩阵期望态 <span class="mono">GET /package-versions.runner</span> <b>严格新于</b>本行 agent 版本时可点；提交后进入 <span class="mono">pending_approval</span>，由平台管理员审批后派发。</div></div>`;
   }
   const addBtn = tab==='creds' ? '＋ 新建凭据' : (tab==='hosts' ? '＋ 登记主机' : (tab==='runner' ? '' : (tab==='clusterperm' ? '' : '＋ 注册目标')));
   return `<div class="wrap">
@@ -1860,9 +1875,9 @@ function openTargetNote(){
       '<span class="hint">凭据 CRUD</span><span class="mono">/credentials（已落地，AES-GCM 加密落库）</span>' +
       '<span class="hint">连通性测试</span><span class="mono">POST /environments/:id/test（已落地，逐项 checklist）</span>' +
       '<span class="hint">手动执行</span><span class="mono">POST /environments/:id/exec（已落地·hub 侧；console 消费 UI 待补）</span>' +
-      '<span class="hint">版本矩阵</span><span class="mono">GET /package-versions（已落地·hub 侧；console 消费 UI 待补）</span>' +
-      '<span class="hint">安装 runner</span><span class="mono">POST /targets/:id/install（已落地·hub 侧；执行器待补 §9.9）</span>' +
-      '<span class="hint">升级 runner</span><span class="mono">POST /targets/:id/upgrade（已落地·hub 侧；执行器待补 §9.9）</span>' +
+      '<span class="hint">版本矩阵</span><span class="mono">GET /package-versions（hub 已落地；接入管理 / 操作台账消费）</span>' +
+      '<span class="hint">安装命令</span><span class="mono">POST /targets/:id/join-bundle（hub 已落地；console 展示并复制）</span>' +
+      '<span class="hint">升级 runner</span><span class="mono">POST /targets/:id/upgrade（hub 已落地；pending_approval → 审批 → Runner 自替换）</span>' +
     '</div>' +
     '<div class="modal-foot"><button class="btn btn-primary" data-close>知道了</button></div>');
 }
@@ -2380,6 +2395,7 @@ document.getElementById('content').addEventListener('click', (e)=>{
   /* —— 接入管理补充（注册目标 / Runner 安装升级 / 凭据轮转）—— */
   else if(a==='reg-target') openRegisterTarget(act.dataset.kind);
   else if(a==='runner-inst') openRunnerInst(act.dataset.tid);
+  else if(a==='runner-upgrade') openRunnerUpgrade(act.dataset.tid);
   else if(a==='cred-rotate') openCredRotate(act.dataset.ref);
   else if(a==='ver-matrix') openVersionMatrix();
   /* —— 用户与权限页（§7.14 M1–M6：用户 / 组 / 角色与绑定 / 权限审批 / 审计）—— */
@@ -3525,14 +3541,28 @@ function openRegisterTarget(kind){
 function openRunnerInst(tid){
   const t = TARGETS.find(x=>x.id===tid); if(!t) return;
   const installed = t.agent && t.agent!=='—';
-  openModal(`<h3>Runner 管理 · ${esc(t.name)}</h3>
-    <div class="mb">当前版本 <b class="mono">${esc(t.agent)}</b> · 接入通道 <span class="chip">${esc((CHANNEL_INFO[t.mode]||{}).label||t.mode)}</span> · 心跳 ${esc(t.hb)}<br>
-      ${installed?'升级 = 滚动替换目标集群内 Runner Deployment（Pending 任务重放保护）。':'该目标尚无 Runner：安装后经一次性 enroll-token 引导回连 hub（现网关为全局共享 token + runner 自报目标名，属已知缺口 ⚠️）。'}</div>
+  const canUpgrade = protoHasNewerVersion(t.agent, PLATFORM_RUNNER_VERSION);
+  openModal(`<h3>Runner 安装命令 · ${esc(t.name)}</h3>
+    <div class="mb">当前版本 <b class="mono">${esc(t.agent)}</b> · 期望版本 <b class="mono">${esc(PLATFORM_RUNNER_VERSION)}</b> · 接入通道 <span class="chip">${esc((CHANNEL_INFO[t.mode]||{}).label||t.mode)}</span> · 心跳 ${esc(t.hb)}<br>
+      ${installed?'升级 = 滚动替换目标集群内 Runner Deployment；只有当版本矩阵严格新于当前版本时才可发起。':'该目标尚无 Runner：安装后经一次性 enroll-token 引导回连 hub（现网关为全局共享 token + runner 自报目标名，属已知缺口 ⚠️）。'}</div>
     <div class="modal-foot"><button class="btn btn-ghost" data-close>关闭</button>
-      <button class="btn btn-primary" id="ri-go">${installed?'升级 Runner':'安装 Runner'}</button></div>`, null);
+      ${installed?`<button class="btn btn-primary" id="ri-go" ${canUpgrade?'':'disabled title="当前已是最新版本"'}>升级 Runner</button>`:'<button class="btn btn-primary" id="ri-go">安装 Runner</button>'}</div>`, null);
   document.getElementById('ri-go').onclick = ()=>{
+    if(installed && !canUpgrade) return;
     audit('张三', installed?'runner.upgrade':'runner.install', t.name, 'POST /targets/:id/'+(installed?'upgrade':'install'));
-    closeModal(); toast((installed?'升级':'安装')+'指令已下发（执行器 §9.9 待补，示意）');
+    closeModal(); toast(installed?'升级申请已提交（待 ops:manage 审批）':'安装指令已提交（示意）');
+  };
+}
+function openRunnerUpgrade(tid){
+  const t = TARGETS.find(x=>x.id===tid || x.name===tid); if(!t) return;
+  if(!protoHasNewerVersion(t.agent, PLATFORM_RUNNER_VERSION)) return;
+  openModal(`<h3>升级 Runner · ${esc(t.name)}</h3>
+    <div class="mb">当前 <b class="mono">${esc(t.agent)}</b> → 目标 <b class="mono">${esc(PLATFORM_RUNNER_VERSION)}</b>（来源 <span class="mono">GET /package-versions.runner</span>）<br>
+      提交写入 <span class="mono">agent_ops(pending_approval)</span>；平台管理员批准后经网关派发，Runner 建 Job 自替换，重连身份帧对账终态。</div>
+    <div class="modal-foot"><button class="btn btn-ghost" data-close>取消</button><button class="btn btn-primary" id="ru-go">提交升级申请</button></div>`, null);
+  document.getElementById('ru-go').onclick = ()=>{
+    audit('张三','runner.upgrade',t.name,'POST /targets/:id/upgrade → '+PLATFORM_RUNNER_VERSION);
+    closeModal(); toast('升级申请已提交，待平台管理员审批（示意）');
   };
 }
 

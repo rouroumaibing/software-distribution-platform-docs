@@ -95,6 +95,8 @@
 | 30 | 设计+实现 | 2026-11-26 | **管理域分类与单一导航源**：用户反馈"详情页小页签与左菜单重复、平台管理与流水线前置混在一起"。跨域判据（GitHub / GitLab / Rancher / AWS）——一个层级一个导航源、按治理对象分组。左栏管理域 4→9 项分「平台治理 6」（权限审批/用户与权限/认证设置/审计日志/平台设置/升级审批）+「交付前置 3」（接入管理/凭据管理/集群权限）；集群权限从孤儿页归位。删除 AdminPageHeader 的 8 项切换条（页内仅保留表单分段控件）；S5 从"恒 7"表述为"恒 12"。原型新增 5 个显式占位页（不造假数据）。文档同步 ui-03 §5.1.3、ui-05 §7.17 | ui-03 §5.1.3、ui-05 §7.17、`CONSOLE-UI-prototype.html` |
 | 31 | 设计+实现 | 2026-12-02 | **接入目标 OS/架构只读事实列**：targets 表加「OS / 架构」列，数据源 = runner 身份帧（agent_info）上报的 `agent_os` / `agent_arch` / `agent_go_version`（hub `targets` 表新三列，此前帧内字段被丢弃）；**事实上报不可配置**——跨域裁定（K8s nodeInfo / Actions runner labels / Ansible facts 同款模式）：事实由 agent 探测上报 + 前端只读，用户配置的是约束/偏好；容器引擎类型不采集（CRI 抽象）。console `api/target.ts` + `AdminTargetsView.vue`；hub `RecordAgentInfo` 扩参落库；原型同步（mock `osarch` + 只读列 + infobar 边界说明）。权威：`shared/runner-reflux-spec.md` v6；落地记录 ui-11 N.1 | ui-11 N.1、ui-12 §6.3、`CONSOLE-UI-prototype.html` |
 
+| 32 | 设计+实现 | 2026-12-09 | **接入管理 Runner 升级入口**：目标表动作补「升级」，仅在版本矩阵 `GET /package-versions.runner` 严格新于该行 `agentVersion` 时可点（主.次.修.构建戳逐段数值比较、fail-closed）；提交走 `POST /targets/:id/upgrade` 落 `pending_approval`，重复在途升级由台账查询拦截。纯判定抽 `src/utils/runnerVersion.ts`，console `target-smoke` 与三方 `prototype-contract-smoke` 增契约断言；原型目标表 / Runner Tab / 安装命令弹窗同步 | §接入管理 Runner 升级按钮基线、`CONSOLE-UI-prototype.html`、ui-12 |
+
 ### 变更历史 · 0.3 修订史原文（v1 → v4.5，逐条保留）
 
 > **重设计范围（本次用户拍板）**：① 信息架构与导航 ② 总览 Dashboard ③ 组件详情 Tab 收敛 ④ 流水线创建/编辑/删除/更新（CRUD）全面设计 ⑤ 双主题视觉系统。
@@ -130,3 +132,7 @@
 > 受影响章节：§1(S1/S2/S5)、§2(E)、§4(R-1/R-2)、§5.1、§5.1.1、§5.5、§7.1、§7.2、§8.4、§10.2、附 A(N-3/N-10/N-11)。
 
 > **左栏导航基线（方案 A）**：左栏固定为 **3 组 7 项** —— 工作台（总览 · 服务树 · 运行中心）· 权限与审计（用户与权限 · 权限审批 · 审计日志）· 接入与环境（接入管理：K8s 集群 / 主机 / Runner / 凭据 / 集群权限 的统一视图）。S5 不变量的核心是「条目数与资源规模解耦」，此处的 7 是固定功能入口数，不是随资源增长的上限。认证设置并入「用户与权限」页签；平台设置 / 升级审批 / 凭据管理 / 集群权限保留独立路由，经 ⌘K 与平台管理台入口页到达，不占左栏。事实源 = `src/layout/MainLayout.vue:visibleGroups`；原型 `NAV_GROUPS` 与 `scripts/prototype-contract-smoke.mjs` 已逐字对齐。正文各章出现的「恒 5 / 恒 7 / 恒 12」均为历史版本表述，以本条为准。
+
+> **服务树页形态基线**：服务树页（`/service-tree`）固定为 **一棵树 + 页内搜索框**——不设「树 / 制品库」视图切换、不设组织下拉（按树过滤）。树本身列出全部组织，点选组织节点即切换「当前组织」；搜索框走服务端搜索，输入即查且不需要展开树。制品检索不占服务树页第二视图：组件级制品在组件详情「制品」Tab，跨组件检索以组件制品 Tab 的「查看全局制品库 →」独立页为入口（真实代码独立页未落地，属既有缺口；见 ui-12 附 A N-29）。事实源 = `src/views/ServiceTreeView.vue`；`scripts/service-tree-smoke.mjs` 有防回归断言。ui-12 §6.2 正文「入口：服务树页第二视图」及任何「树 / 制品库切换」「组织下拉」表述均为历史版本，以本条为准。
+
+> **接入管理 Runner 升级按钮基线**：接入管理目标表每行动作为 **安装命令 / 操作记录 / 升级**，升级按钮常驻、按版本可用性置灰并在悬停说明原因；Agent 版本列在可升级时带「可升级」标记。期望态 = `GET /package-versions.runner`（hub 版本矩阵人工维护的 channel head，不扫 registry latest），观测态 = 该行 `Target.agentVersion`（runner 身份帧自报）。比对按 `主.次.修.构建戳` 逐段数值比较，只有期望态**严格大于**观测态才开放；相等 / 回滚 / `dev` / 空值 / 无法解析一律禁用（fail-closed），裸 SemVer 与带构建戳 imageTag 主次修相同视为同版本。提交走 `POST /targets/:id/upgrade` 落 `pending_approval`，已有在途升级时不再重复申请。发布纪律：矩阵 `runner` 必须填镜像仓库中可直接拉取的完整 imageTag（`AgentOp.Detail` 原样用于拼升级镜像）。事实源 = `src/utils/runnerVersion.ts` + `src/views/admin/AdminTargetsView.vue`，契约 gate = `scripts/target-smoke.mjs` + `scripts/prototype-contract-smoke.mjs`。

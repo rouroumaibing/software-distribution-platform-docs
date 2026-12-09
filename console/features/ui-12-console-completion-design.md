@@ -360,5 +360,30 @@ console：`vue-tsc --noEmit` / `pnpm build` 全绿；7 个 `scripts/*-smoke.mjs`
 - 架构反转跟进：预设改为客户自备 S3 兼容存储模板（MinIO/OBS/OSS/COS 预填），移除"内置"选项，页面明示存储由客户提供；制品下载交互改为直接跟随响应（302 或流式附件），不再取 URL 字段跳转。
 
 ### IA 基线更新（方案 A）
-
 本文开头「不改动现有信息架构（左栏恒 5 项）」与「IA 落点纪律（左栏恒 5 项）」为写作时的历史基线。当前左栏为方案 A 的 3 组 7 项（工作台 3 · 权限与审计 3 · 接入与环境 1）；本轮所有新增能力仍严格落在既有页面 Tab / 子视图 / 弹窗，不新增左栏项——该纪律不变，变的只是基线数字。以 `CONSOLE-UI-DESIGN.md` §0「左栏导航基线」为准。
+
+
+---
+
+## 服务树页形态基线（当前态）
+
+服务树页（`/service-tree`）的形态为 **一棵树 + 页内搜索框**：不设「树 / 制品库」视图切换，不设组织下拉（按树过滤）；树本身列出全部组织，点选组织节点即切换「当前组织」，「＋ 添加服务」作用于该组织。搜索框保留服务端搜索（输入即查 `GET /search`，不需要展开树）。
+
+制品检索不作为服务树页的第二视图：组件级制品经组件详情「制品」Tab 查看，跨组件制品检索的入口为组件制品 Tab 的「查看全局制品库 →」独立页（原 §6.2 正文「入口：服务树页第二视图」为历史表述，以本条与附 A 的入口对照为准）。本条的事实源是 `software-distribution-platform-console/src/views/ServiceTreeView.vue`；`scripts/service-tree-smoke.mjs` 有防回归断言，原型 `pageCatalog` 本就是该形态。
+
+## 变更历史 · 修订 R6：服务树页收拢为树 + 搜索
+
+- 2026-12-09 用户拍板：服务树页去掉「树 / 制品库」切换与组织下拉（按树过滤），只保留树与搜索框。
+- 落码：`ServiceTreeView.vue` 删除 `stView` / 制品库第二视图 / `onOrgChange` / 组织 `<select>` / 视图切换 CSS；选中组织节点时同步 `orgId`，保证「＋ 添加服务」不打到其他组织。
+- 边界：跨组件制品检索独立页在真实代码尚未落地（既有缺口，见附 A N-29），本轮未新建页面，只移除错误入口。
+- gate：`scripts/service-tree-smoke.mjs` 增 3 条形态断言（无切换/无下拉/保留搜索），反向测试确认改回旧代码即 FAIL。
+
+## 接入管理 Runner 升级入口（当前态）
+
+接入管理目标表每行动作 = 安装命令 / 操作记录 / 升级；升级按钮常驻但仅在有更新版本时可点，悬停给出原因。期望态取 `GET /package-versions.runner`，观测态取该行 `agentVersion`（runner 身份帧自报）；按 `主.次.修.构建戳` 逐段数值比较，严格大于才放行，缺失 / `dev` / 非法 / 回滚一律禁用。提交走 `POST /targets/:id/upgrade` → `pending_approval`，在途升级重复申请由台账查询拦截。发布纪律：矩阵 `runner` 必须为可直接拉取的完整 imageTag。本条以 `CONSOLE-UI-DESIGN.md`「接入管理 Runner 升级按钮基线」为准。
+
+## 变更历史 · 修订 R7：Runner 升级入口
+
+- 用户要求接入管理补充「升级」动作，且仅在新版本存在时可点。
+- 跨域裁定（Helm/OLM/apt/TUF 的期望态 vs 观测态模型）：目标版本取人工维护的版本矩阵 channel head，不从 registry 猜 latest；比对单调、fail-closed；制品身份与版本身份必须同源。
+- 落码：`src/utils/runnerVersion.ts` 纯判定 + `AdminTargetsView.vue` 消费与在途锁；原型目标表 / Runner Tab / 安装命令弹窗同步；`target-smoke` 与 `prototype-contract-smoke` 增契约断言。
