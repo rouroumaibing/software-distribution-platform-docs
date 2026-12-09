@@ -9,6 +9,14 @@
 > - 章节号沿用自旧文档：仍具权威性的章节（执行模型、异常分支、权限与审批 UX、四态、验收、流水线 4 类模式、API 桩状态）按**原章节号**收录于本文，以保证 `hub/`、`runner/`、`README.md` 中的既有引用继续有效（见文末「章节号稳定性约定」）。此前的 `CONSOLE-UI重设计文档.md`（IA v3 重设计）与 `CONSOLE-UI设计文档.md`（IA v2 合并版）已由本文取代，仓内不存在。
 > - 标注约定：`【假设】`= 据上下文推导，需确认；`【待确认】`= 存在歧义 / 待拍板；`【后端依赖】`= 需 hub 补端点或核对；`【原型未展开】`= 原型中为占位页，只有结构没有内容。
 
+<!-- @sdp-contract BEGIN:contract_table（源码生成，勿手改） -->
+| 契约对象 | 事实源（唯一） | 当前值 |
+| --- | --- | --- |
+| 运行中心视图 key | `src/constants/runCenter.ts:RUN_VIEWS` | `runs` / `releases` / `approvals` |
+| 组件详情 Tab key | `src/views/ComponentDetailView.vue:allTabs` | `overview` / `config` / `pipelines` / `runs` / `releases` / `artifacts` / `environments` / `permissions` / `audit` / `logs` / `vars` |
+| 左栏导航分组 | `src/layout/MainLayout.vue:visibleGroups` | 工作台（`dashboard` / `service-tree` / `runs`） · 权限与审计（`admin/permissions` / `admin/permission-approvals` / `admin/audit`） · 接入与环境（`admin/targets`） |
+<!-- @sdp-contract END:contract_table -->
+
 ---
 
 ## 0. 文档边界与章节约定
@@ -136,3 +144,5 @@
 > **服务树页形态基线**：服务树页（`/service-tree`）固定为 **一棵树 + 页内搜索框**——不设「树 / 制品库」视图切换、不设组织下拉（按树过滤）。树本身列出全部组织，点选组织节点即切换「当前组织」；搜索框走服务端搜索，输入即查且不需要展开树。制品检索不占服务树页第二视图：组件级制品在组件详情「制品」Tab，跨组件检索以组件制品 Tab 的「查看全局制品库 →」独立页为入口（真实代码独立页未落地，属既有缺口；见 ui-12 附 A N-29）。事实源 = `src/views/ServiceTreeView.vue`；`scripts/service-tree-smoke.mjs` 有防回归断言。ui-12 §6.2 正文「入口：服务树页第二视图」及任何「树 / 制品库切换」「组织下拉」表述均为历史版本，以本条为准。
 
 > **接入管理 Runner 升级按钮基线**：接入管理目标表每行动作为 **安装命令 / 操作记录 / 升级**，升级按钮常驻、按版本可用性置灰并在悬停说明原因；Agent 版本列在可升级时带「可升级」标记。期望态 = `GET /package-versions.runner`（hub 版本矩阵人工维护的 channel head，不扫 registry latest），观测态 = 该行 `Target.agentVersion`（runner 身份帧自报）。比对按 `主.次.修.构建戳` 逐段数值比较，只有期望态**严格大于**观测态才开放；相等 / 回滚 / `dev` / 空值 / 无法解析一律禁用（fail-closed），裸 SemVer 与带构建戳 imageTag 主次修相同视为同版本。提交走 `POST /targets/:id/upgrade` 落 `pending_approval`，已有在途升级时不再重复申请。发布纪律：矩阵 `runner` 必须填镜像仓库中可直接拉取的完整 imageTag（`AgentOp.Detail` 原样用于拼升级镜像）。事实源 = `src/utils/runnerVersion.ts` + `src/views/admin/AdminTargetsView.vue`，契约 gate = `scripts/target-smoke.mjs` + `scripts/prototype-contract-smoke.mjs`。
+
+> **三方一致性生成基线**：机械枚举（运行中心视图 key、组件详情 Tab key、左栏导航分组）不再靠人工同步，改为从 console 源码单向生成。生成链 = `scripts/contract-lib.mjs` 提取 → `contract/console-contract.json` 快照 → 原型与设计文档的 `@sdp-contract` 生成块；`pnpm contract:sync` 写入，`pnpm contract:check` 逐层核对。生成块内手改即 FAIL；原型领先于实现的探索项写在生成块外并标 `PLANNED`。`prototype-contract-smoke.mjs` 把生成链纳入三方契约，console CI 与 docs CI 各自执行，console 侧 pre-commit 亦执行。事实源仍为 `src/`，本文 §0 的层级声明不变。

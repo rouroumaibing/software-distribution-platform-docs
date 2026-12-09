@@ -1,0 +1,31 @@
+name: contract
+
+# 三方一致关卡：docs 仓只改原型 / 设计文档也会触发。
+# 事实源 = console 仓 src/；本 workflow 检出两仓后运行 console 侧契约检查。
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: software-distribution-platform-docs
+
+      - uses: actions/checkout@v4
+        with:
+          repository: rouroumaibing/software-distribution-platform-console
+          path: software-distribution-platform-console
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Contract check (源码 → JSON → 原型 / 文档)
+        run: node software-distribution-platform-console/scripts/contract-sync.mjs --check

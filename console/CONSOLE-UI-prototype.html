@@ -647,6 +647,7 @@ function openRequestModal(){
 /* IA 重整（方案 A）：按"谁能进/能做什么"与"连到哪/怎么投"收拢为 3 组；
    认证设置并入「用户与权限」页签、集群权限并入「接入管理」页签，
    平台设置 / 升级审批 / 凭据管理收进平台管理台入口页，不占左栏。 */
+// @sdp-contract BEGIN:nav_groups（源码生成，勿手改；领先实现的探索项放块外并标 PLANNED）
 const NAV_GROUPS = [
   {label:'工作台', items:[
     ['dashboard','总览','grid'],
@@ -662,6 +663,7 @@ const NAV_GROUPS = [
     ['admin-target','接入管理','cloud'],
   ]},
 ];
+// @sdp-contract END:nav_groups
 /* 组织工作台（L2）：按 org_admin 身份条件渲染，每个组织一个固定入口；
    与资源数量无关（S5 不变量仍成立：固定项 + 身份条件，非随组件/组织数膨胀的列表）。 */
 const ORG_NAV = [['org-dashboard','acme-corp','layers']];
@@ -778,7 +780,9 @@ const todoCard = (ic,bg,fg,count,title,desc,to,toTab,toFilter)=>`<div class="car
   <div style="margin-left:auto;color:var(--text-sub)">→</div></div>`;
 
 /* 运行中心 = 跨组件巡视的唯一入口，内含三个视图；左栏不再为「流水线 / 发布」各占一项 */
+// @sdp-contract BEGIN:run_views（源码生成，勿手改；领先实现的探索项放块外并标 PLANNED）
 const RUN_VIEWS = [['runs','运行'],['releases','发布'],['approvals','审批']];
+// @sdp-contract END:run_views
 const RUN_FILTERS = {runs:[['all','全部'],['running','运行中'],['failed','失败'],['waiting','待我审批']],
   releases:[['all','全部'],['running','进行中'],['paused','已暂停'],['succeeded','成功']]};
 
@@ -1052,7 +1056,9 @@ const ComponentAPI = {
 function pageComponent(){
   const uuid = curUuid();                       // 当前组件 uuid：详情页所有查询的作用域主键
   // 组件详情 Tab：对齐真实实现 ComponentDetailView.vue:31-43 —— 11 个扁平 Tab（交付三子 Tab 已提升为顶级，新增审计）
+  // @sdp-contract BEGIN:component_tabs（源码生成，勿手改；领先实现的探索项放块外并标 PLANNED）
   const allTabs = [['overview','概览'],['config','配置'],['pipelines','流水线'],['runs','运行'],['releases','发布'],['artifacts','制品'],['environments','环境'],['permissions','权限','component:manage'],['audit','审计'],['logs','日志'],['vars','变量与密钥']];
+// @sdp-contract END:component_tabs
   /* PLANS #30 降级（console d488c5c）：caps=null → 全量；数组 → 按有效动作收敛。
      无 action 的 Tab 人人可见；直链到不可见 Tab 时回概览（服务端 403 才是最终门禁）。 */
   const can = (action)=> S.caps===null || !action || S.caps.includes(action);
