@@ -1,0 +1,5 @@
+# docs CI governance 校验所用的 hub 检出点（完整 SHA）。
+# hub redlines.yaml 生成块是 docs 权威 baseline 的派生物；权威仓校验派生物必须钉住
+# 派生仓 SHA，不跟随其 main（否则 CI 判定取决于推送时序）。
+# 配套变更（改 baseline + 三仓重新生成）须先推三仓，再在本仓同一 commit 内更新本目录三个 pin。
+2f74e3b636e211cbf9f9ff6f759d2d1d958db72a

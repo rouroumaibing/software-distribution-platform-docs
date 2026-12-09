@@ -1,19 +1,92 @@
 name: contract
 
-# 产品级治理关卡：docs 仓改动会触发；三仓 governance 改动由各自 CI 的同名检查覆盖。
+# 产品级治理关卡。
+# 两条 CI 检出语义（第一性原理，详见 AGENTS.md「跨仓检出语义与 pin 纪律」）：
+#   派生仓验自身 vs 权威 → 读权威 live head（各仓 CI 自检，本文件不管）；
+#   权威仓验派生块 → 必须钉住派生仓 SHA（shared/pins/*.pin），跟随 live main 会让判定取决于推送时序。
+# 两个 job：
+#   contract    —— push/PR 触发的门禁。三仓按 pin 检出，确定性校验；console 双检出：
+#                  @pin 供 governance（console 生成块=派生物）、@main 供 contract check（console src=权威）。
+#   convergence —— schedule/workflow_dispatch 触发的稳态巡检。四仓全 live heads，抓 stale pin、
+#                  baseline 变更后三仓未跟齐的收敛窗口；不 gate 任何 push，FAIL 即真信号。
 # ① 三方一致：事实源 = console src/，运行 console 侧契约检查。
 # ② harness redlines 同构基线：权威 = docs/shared/governance/redlines.base.yaml，
-#    检出三仓后运行 sync.py --check，任一仓生成块漂移即 FAIL。
+#    运行 sync.py --check，任一仓生成块漂移即 FAIL。
 on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: '37 20 * * *'  # 每日 UTC 20:37 = 北京 04:37
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   contract:
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: software-distribution-platform-docs
+
+      - name: Read sibling pins
+        id: pins
+        working-directory: software-distribution-platform-docs
+        run: |
+          for r in console hub runner; do
+            sha=$(grep -v '^#' shared/pins/$r.pin | grep -v '^$' | head -1)
+            test -n "$sha" || { echo "empty $r.pin"; exit 1; }
+            echo "$r=$sha" >> "$GITHUB_OUTPUT"
+          done
+
+      # console @pin：redlines 生成块是 docs baseline 的派生物，权威校验派生按 pin 检出。
+      - uses: actions/checkout@v4
+        with:
+          repository: rouroumaibing/software-distribution-platform-console
+          ref: ${{ steps.pins.outputs.console }}
+          path: software-distribution-platform-console
+
+      - uses: actions/checkout@v4
+        with:
+          repository: rouroumaibing/software-distribution-platform-hub
+          ref: ${{ steps.pins.outputs.hub }}
+          path: software-distribution-platform-hub
+
+      - uses: actions/checkout@v4
+        with:
+          repository: rouroumaibing/software-distribution-platform-runner
+          ref: ${{ steps.pins.outputs.runner }}
+          path: software-distribution-platform-runner
+
+      # console @main：契约检查里 console src 是事实源（派生读权威），跟随 live head。
+      - uses: actions/checkout@v4
+        with:
+          repository: rouroumaibing/software-distribution-platform-console
+          ref: main
+          path: console-live
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install governance checker deps
+        run: python -m pip install pyyaml
+
+      - name: Contract check (源码 → JSON → 原型 / 文档)
+        run: node console-live/scripts/contract-sync.mjs --check
+
+      - name: Governance baseline check (三仓 redlines 生成块 @pin)
+        run: python software-distribution-platform-docs/shared/governance/sync.py --check
+
+  convergence:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -49,5 +122,5 @@ jobs:
       - name: Contract check (源码 → JSON → 原型 / 文档)
         run: node software-distribution-platform-console/scripts/contract-sync.mjs --check
 
-      - name: Governance baseline check (三仓 redlines 生成块)
+      - name: Governance baseline check (三仓 redlines 生成块 @main)
         run: python software-distribution-platform-docs/shared/governance/sync.py --check
