@@ -28,7 +28,7 @@ jobs:
     if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: software-distribution-platform-docs
 
@@ -43,36 +43,36 @@ jobs:
           done
 
       # console @pin：redlines 生成块是 docs baseline 的派生物，权威校验派生按 pin 检出。
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: rouroumaibing/software-distribution-platform-console
           ref: ${{ steps.pins.outputs.console }}
           path: software-distribution-platform-console
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: rouroumaibing/software-distribution-platform-hub
           ref: ${{ steps.pins.outputs.hub }}
           path: software-distribution-platform-hub
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: rouroumaibing/software-distribution-platform-runner
           ref: ${{ steps.pins.outputs.runner }}
           path: software-distribution-platform-runner
 
       # console @main：契约检查里 console src 是事实源（派生读权威），跟随 live head。
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: rouroumaibing/software-distribution-platform-console
           ref: main
           path: console-live
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
 
@@ -89,30 +89,30 @@ jobs:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: software-distribution-platform-docs
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: rouroumaibing/software-distribution-platform-console
           path: software-distribution-platform-console
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: rouroumaibing/software-distribution-platform-hub
           path: software-distribution-platform-hub
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: rouroumaibing/software-distribution-platform-runner
           path: software-distribution-platform-runner
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
 
