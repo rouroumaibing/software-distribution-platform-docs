@@ -8,8 +8,8 @@
 
 | # | 项 | 类型 | 说明 |
 | --- | --- | --- | --- |
-| N-1 | 全局运行聚合端点 | **已落地** | `GET /runs` 已存在（hub `cmd/hub/main.go` 的 `scoped.GET("/runs", pipelineRunHandler.ListAll)`，service/repo 按 `created_at desc` 排序，支持 `page/pageSize/phase` 精确匹配）。**【更新】时间窗过滤已落地**：`?createdAfter=`（RFC3339，hub `run/handler/pipeline_run.go:139-147`）；仍未支持 `assignee`（N-2） |
-| N-2 | 待我审批端点 | 【后端依赖】 | 建议 `GET /runs?filter=awaiting_me` 或在 N-1 内加 `assignee=me&phase=WaitingApproval`。当前只能筛到 `phase=WaitingApproval`（"待我"这层身份过滤未实现）——**因此运行视图的「待我审批」筛选项目前名不符实** |
+| N-1 | 全局运行聚合端点 | **已落地** | `GET /runs` 已存在（hub `cmd/hub/main.go` 的 `scoped.GET("/runs", pipelineRunHandler.ListAll)`，service/repo 按 `created_at desc` 排序，支持 `page/pageSize/phase` 精确匹配）。**【更新】时间窗过滤已落地**：`?createdAfter=`（RFC3339）；**【更新】`?assignee=me` 已落地**（N-2，身份谓词与审批中心共用） |
+| N-2 | 待我审批端点 | **已落地** | `GET /runs?phase=WaitingApproval&assignee=me`（设计见 `plans/ASSIGNEE-ME-PENDING-APPROVAL-2026-12-09.md`）：身份谓词与审批中心 `ListCenter("pending")` 共用 `assigneePendingClause`（空指派 = 任意审批人；非空按 JSON 成员精确引号匹配），`EXISTS` 防重复行；`assignee` 只接受字面量 `me`（其他值 400），主体只从登录态解析。「待我审批」筛选不再名不符实 |
 | N-3 | 跨组件发布列表 + 全局流水线端点 | **部分落地 / 部分消解** | hub 现已暴露全局 `GET /pipelines`（列表）与完整 `/releases` CRUD（`POST`/`GET`/`GET/:id`/`PUT`/`DELETE`）。**v4.4 后"全局流水线列表"无消费面**（流水线列表归组件「交付」）；发布视图在**设计层面**可直接走后端全局端点，无需前端聚合兜底（**实现版仍走扫描 + kind 聚合** —— console 侧尚无 `releaseApi` 封装，见 附 B B.10「刻意不做」①）。另：**「已暂停」筛选已落地【核对】**：`GET /releases?scope=global&state=paused` 已支持（hub `run/service/release.go:32-55` 将 `state` 语义键 `all/running/paused/succeeded` 映射为 RolloutPhase、非法键 400；handler 校验 `scope` 仅接受 `global`；`Paused` 属 Rollout 任务级状态，见 §7.6），无需逐 run 拉 tasks（N+1） |
 | N-4 | `/pipelines` CRUD 端点存在性 | **已核对后端有** | `internal/pipeline/handler/pipeline.go` 显式注册了 `POST /pipelines`、`GET/PUT/DELETE /pipelines/:id`、`GET /components/:id/pipelines`（注释里写明"exposes the pipeline CRUD surface consumed by the console's createCrud('/pipelines')"）。**旧文 附 A.1「后端无 GET/POST/PUT/DELETE `/pipelines/:id`」的说法作废** |
 | N-5 | 流水线删除语义 + 级联校验契约 | 【待确认 + 后端依赖】 | 行为契约（残留判定 + `409 + {reasons}` 规格 + 实现态）见 [`shared/DELETE-CONTRACT.md`](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/DELETE-CONTRACT.md) §2，与服务树删除同模式（附 C / N-15）；前端零判断、只渲染 verdict。原型 `delPipeline` 走后端 verdict 模式（见 §6.1 D1 / §7.4） |
@@ -21,7 +21,7 @@
 | N-11 | 两个搜索入口是否合并 | 【待确认】 | 服务树页内搜索（就地定位，含未展开的深层节点）与顶栏 ⌘K（跨页跳转）是否重叠。选项：① 保留分工（当前）② 页内搜索降级为"仅过滤已加载节点"，统一由 ⌘K 承担跨层搜索 ③ 去掉页内搜索 |
 | N-12 | 目标 KPI 与接入管理页的关系 | 【待确认】 | Dashboard「在线目标 3/4」是否直接复用 `/admin/targets` 的聚合（避免两处口径不一致） |
 | N-13 | 运行中心视图的路由形态 | **已裁决（A）** | 取 `?view=runs\|releases`（query），**不**用嵌套子路由。双向钢人论证 + 5 条硬约束见 **附 B**。**真实 console 已于 同步为两视图**（`src/constants/runCenter.ts` + `router` redirect + `pnpm test:runcenter` 断言 + §10.2 用例一次原子改，落地记录见 附 B B.10） |
-| N-14 | 全局视图的状态筛选是否需要后端参数 | **部分落地** | 运行视图的 `phase` 已下推服务端（`GET /runs?phase=`）；发布视图因走前端聚合，筛选只能在已拉取的窗口内生效——数据被截断时表格上方会显式提示"按最近 N 条运行聚合，全局聚合端点待补"，不静默给错数字 |
+| N-14 | 全局视图的状态筛选是否需要后端参数 | **已落地** | 运行视图 `phase` 下推 `GET /runs?phase=`；发布视图 `state` 下推 `GET /releases?scope=global&state=`（服务端过滤 + 分页，`paused` 已支持）。前端聚合过渡方案已废弃 |
 | N-15 | 服务树节点删除的级联校验端点 | **已落地** | hub 端点已实现：**活跃 run → `409 + {reasons}`，其余一律级联软删**（hub `catalog/service/service.go:145-168`：fast-path 即时 409 + 级联事务内 guard 复检、同一事务；`common/errors.go:153-158` 提供 `409 + {reasons}` 结构）。console 侧 `ServiceTreeView.vue:565-640` 真调用 `DELETE` 并渲染 409 reasons（非 mock）。行为契约详见 [`shared/DELETE-CONTRACT.md`](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/DELETE-CONTRACT.md) §1，论证与前端分工见 **附 C**。清理顺序提示：组件 → 流水线/环境 → 服务 → 组件 … → Org |
 
 ---

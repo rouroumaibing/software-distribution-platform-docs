@@ -305,7 +305,7 @@ pnpm test（7 个 smoke 脚本）                   ✅ 全过
 
 1. **平台审计日志**（N-16）：hub 已有 `audit_log` 表 + `AuditLogRepository.Recent()`（`middleware/audit.go` 只写不读），**无查询 HTTP 端点** —— 前端无端点可接，不落假 UI；下一步小改（hub 加 `GET /audit-logs`）即可解锁整个 console 消费端。
 2. **灰度步宽调节**：依赖 runner CurrentWeight 回传 TaskRun（已知唯一协议级回流缺口），现状步进为写死 10%→50%→100% 近似。
-3. **通知已读语义 / assignee=me**（N-2/N-17 后端侧）。
+3. **通知已读语义 / per-user 权限解析**（N-17 后端侧；N-2 的 `assignee=me` 已落地，通知侧留守见 `plans/ASSIGNEE-ME-PENDING-APPROVAL-2026-12-09.md` §7）。
 4. 403/404 错误页（K.4 第 1 条延续）。
 
 ### L.5 追加轮：L.4 四项中三项收口（状态以 PLANS.md 为准）

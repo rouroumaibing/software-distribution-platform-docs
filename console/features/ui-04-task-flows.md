@@ -76,9 +76,9 @@
 
 Dashboard「待办」区三段，每段一个 CTA（深链形态与 §7.6 的视图 URL 契约一致）：
 
-1. **待我审批** `n` → `/runs?view=runs&phase=WaitingApproval`（"待我"这层身份过滤需附 A N-2 的 `assignee=me`，未落地前退化为全部待审批）；
-2. **失败运行** `n`（近 24h）→ `/runs?view=runs&phase=Failed`（近 24h 这个时间窗需 N-1 端点加参数）；
-3. **暂停的灰度** `n` → `/runs?view=releases&phase=paused`（原型 `todoCard` 的 `data-nav="runs" data-run-tab="releases"`；**注意**：`paused` 这个发布筛选的后端支持见 §7.6 与附 A N-3，且实现版不渲染该筛选项，深链值会被丢弃）。
+1. **待我审批** `n` → `/runs?view=runs&phase=WaitingApproval`（N-2 已落地：运行视图对该 phase 自动下推 `assignee=me`，按审批中心同一身份谓词筛"待我决策"的运行；身份由登录态解析，不进 URL）；
+2. **失败运行** `n`（近 24h）→ `/runs?view=runs&phase=Failed&time=24h`（N-1 的 `createdAfter` 已落地；数量卡按 `createdAfter=<now-24h>` 取真实 total）；
+3. **暂停的灰度** `n` → `/runs?view=releases&phase=paused`（数量卡按 `GET /releases?scope=global&state=paused` 取真实 total；发布筛选 `paused` 已随发布视图切 `/releases` 数据源落地）。
 
 > 原型实测：三张待办卡、KPI 四张（今日运行 / 成功率 / 运行中 / 在线目标，其中"在线目标"可点直达接入管理页）、「最近运行」表 3 行（列：流水线 / 流水线ID / 组件 / 触发人 / 状态 / 耗时 / 开始时间）+「查看全部 42 条 →」。
 

@@ -115,18 +115,17 @@
 - **URL 形态（N-13 已裁决，见附 B）**：`/runs?view=runs|releases`（+ `&phase=` / `&page=`）。视图是**同一页的状态**，不是子页面 —— 因此不进路径层级；切换视图用 `replace`（返回键一次退出运行中心）。
 - **视图内筛选真实生效**，且取值只能落在真正存在的枚举里（原型 `RUN_FILTERS`，已逐项核对）：
 
-  | 视图 | 筛选项（原型实测） | 过滤位置 |
+  | 视图 | 筛选项 | 过滤位置 |
   | --- | --- | --- |
-  | 运行 | 全部 / 运行中 `running` / 失败 `failed` / **待我审批** `waiting` | 下推 `GET /runs?phase=`，**服务端过滤** |
-  | 发布 | 全部 / 进行中 `running` / **已暂停** `paused` / 成功 `succeeded` | 前端聚合数据上过滤（发布无 phase 枚举） |
+  | 运行 | 全部 / 运行中 `Running` / 失败 `Failed` / **待我审批** `WaitingApproval` | 下推 `GET /runs?phase=`；`WaitingApproval` 时自动下推 `assignee=me`（N-2 已落地），**服务端过滤** |
+  | 发布 | 全部 / 进行中 `running` / **已暂停** `paused` / 成功 `succeeded` | 下推 `GET /releases?scope=global&state=`，**服务端过滤 + 分页** |
 
-  > **「已暂停」是已落地的一等状态（按原型回写）**：原型 `PH` 状态集含 `paused ⏸ 已暂停`，发布数据 `r1` 即 `phase:'paused'`，筛选存在且能出结果。**后端支持仍是缺口**：`Paused` 是 Rollout（runner `Rollout` CRD，**任务级**）的状态，不在 `PipelineRunPhase` 六个枚举（Pending/Running/WaitingApproval/Succeeded/Failed/Cancelled）里。因此在 hub 提供 `GET /releases?scope=global&state=paused` 之前，该筛选项在**真实实现版**需要"逐 run 拉 `GET /runs/:id/tasks`"（N+1）才能判定 —— 登记为附 A N-3。
-  > `NOTE['runs-releases']` 现行文案：“「已暂停」已是本原型的一等状态（`PH` 徽章 + `RUN_FILTERS` 筛选 + 数据行可筛出结果），后端端点待补”；全局 `/releases` CRUD 状态见 附 A N-3。
-  > ⚠️ **真实实现版的筛选项是「可实现子集」**（记录）：`src/constants/runCenter.ts` 的 `RUN_VIEWS` 现为 运行「全部 / 运行中 / 失败 / **待我审批**」+ 发布「全部 / 进行中 / 成功」。**「已暂停」在实现版不渲染**（N-3 端点未落地）—— `isValidRunFilter('releases','paused')` 显式返回 `false`：宁可没有该筛选，也不要“点了没反应”（原型铁律：不渲染无 handler 的装饰控件）。
-  > 📐 **两层命名（勿混）**：原型 `RUN_FILTERS` 用语义键（`running` / `failed` / `waiting` / `paused` / `succeeded`），实现版用 `PipelineRunPhase` **真实枚举值**（`Running` / `Failed` / `WaitingApproval` / `Succeeded`）直传 `GET /runs?phase=` —— 上表「筛选项」即“语义键 → 真实枚举值”的映射结果。
-  > ⚠️ **两处不对称（待拍板，非缺陷）**：运行视图无「成功」、发布视图无「失败」/「待审批」，系原型现行形态（`全部` 已覆盖）。若要放开成状态全集，改 `RUN_VIEWS` 一处即可（纯前端、可逆）；非法值由 `pnpm test:runcenter`「筛选值只落在真实枚举内」断言兜住。
+  > **发布视图已接真实数据源**：`GET /releases?scope=global&state=` 返回 `RolloutRun` 灰度实体（`workloadRef` / `RolloutPhase` / `currentWeight` / `currentStepIndex`），hub `mapReleaseState` 把 `all/running/paused/succeeded` 映射为 RolloutPhase；`paused` 已在实现版渲染为一等筛选。原「扫描 `GET /runs` + 按 `kind=release` 前端聚合」的过渡方案已废弃（附 A N-3）。
+  > 📐 **两套枚举不可混**：运行视图筛选用 `PipelineRunPhase` 真实枚举值（`Running` / `Failed` / `WaitingApproval`），发布视图用 release state 语义键（`running` / `paused` / `succeeded`）。两套枚举共用 URL 的 `phase` 槽、靠 `view` 区分，切视图时重置；`isValidRunFilter` 按 view 校验。
+  > ⚠️ **发布视图不渲染 createdAfter / componentId / triggeredBy**：`/releases` 端点不支持这三个参数，深链携带时在 `canonicalRunQuery` 里丢弃，避免"点了没反应"的死控件。
+  > ⚠️ **两处不对称（待拍板，非缺陷）**：运行视图无「成功」、发布视图无「失败」/「待审批」，系原型现行形态（`全部` 已覆盖）。若要放开成状态全集，改 `RUN_VIEWS` 一处即可（纯前端、可逆）；非法值由 `pnpm test:runcenter`「筛选值只落在各视图真实枚举内」断言兜住。
 
-  > **「待我审批」的命名**：筛选标签用「待我审批」（原型），状态徽章用「待审批」（原型 `PH.waiting`）。二者指同一 `WaitingApproval` 状态；**筛选标签表达了意图但在 N-2 落地前名不符实**（当前只能下推 `phase=WaitingApproval`，会列出所有人的待审批）——见附 A N-2。
+  > **「待我审批」的命名与身份语义**：筛选标签用「待我审批」（原型），状态徽章用「待审批」（原型 `PH.waiting`）。二者指同一 `WaitingApproval` 状态；**N-2 已落地**——`phase=WaitingApproval` 时运行视图自动下推 `assignee=me`（身份谓词与审批中心 `ListCenter("pending")` 共用，空指派 = 任意审批人），"待我"已名符其实；URL 契约不变（身份由登录态解析，不进 URL）——见附 A N-2 与 `plans/ASSIGNEE-ME-PENDING-APPROVAL-2026-12-09.md`。
 - 面包屑体现到视图级：`SDP / 运行中心 / 发布`（第二段与 `RUN_VIEWS` 常量同源，附 B 硬约束 ②）；左栏点「运行中心」= 回到**默认"运行"视图、筛选重置**（菜单点击语义 = 回默认态）。
 - **运行视图以「流水线名称」为主标识 + 附「流水线ID(uuid)」**（v4.4）：名称是链接（`data-act="open-pl-runs"`），点开看该流水线的运行历史；ID 以 mono 字体并排展示，供精确定位。
 
@@ -553,6 +552,7 @@
 #### 变更历史
 
 - 2026-11-25：§7.14 M6 五分区 Tab 拆为 3 Tab + 2 个独立一级页（权限审批带角标、审计日志全局化）；路由、待办角标与五态约束落定。
+- 2026-12-09：权限页 Tab 化在 console 落地（用户 / 用户组 / 角色与绑定）；原型同步移除原第 4 个「认证设置」页签——认证设置本就是左栏独立一级页，原型 / 设计文档 / 代码三处口径对齐。
 
 ---
 
