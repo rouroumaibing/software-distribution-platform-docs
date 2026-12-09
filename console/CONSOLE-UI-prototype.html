@@ -1057,7 +1057,7 @@ function pageComponent(){
   const uuid = curUuid();                       // 当前组件 uuid：详情页所有查询的作用域主键
   // 组件详情 Tab：对齐真实实现 ComponentDetailView.vue:31-43 —— 11 个扁平 Tab（交付三子 Tab 已提升为顶级，新增审计）
   // @sdp-contract BEGIN:component_tabs（源码生成，勿手改；领先实现的探索项放块外并标 PLANNED）
-  const allTabs = [['overview','概览'],['config','配置'],['pipelines','流水线'],['runs','运行'],['releases','发布'],['artifacts','制品'],['environments','环境'],['permissions','权限','component:manage'],['audit','审计'],['logs','日志'],['vars','变量与密钥']];
+  const allTabs = [['overview','概览'],['config','配置'],['pipelines','流水线'],['runs','运行'],['releases','发布'],['artifacts','制品'],['environments','环境'],['approval-policies','审批策略','component:manage'],['permissions','权限','component:manage'],['audit','审计'],['logs','日志'],['vars','变量与密钥']];
 // @sdp-contract END:component_tabs
   /* PLANS #30 降级（console d488c5c）：caps=null → 全量；数组 → 按有效动作收敛。
      无 action 的 Tab 人人可见；直链到不可见 Tab 时回概览（服务端 403 才是最终门禁）。 */

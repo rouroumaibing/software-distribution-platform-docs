@@ -13,7 +13,7 @@
 | 契约对象 | 事实源（唯一） | 当前值 |
 | --- | --- | --- |
 | 运行中心视图 key | `src/constants/runCenter.ts:RUN_VIEWS` | `runs` / `releases` / `approvals` |
-| 组件详情 Tab key | `src/views/ComponentDetailView.vue:allTabs` | `overview` / `config` / `pipelines` / `runs` / `releases` / `artifacts` / `environments` / `permissions` / `audit` / `logs` / `vars` |
+| 组件详情 Tab key | `src/views/ComponentDetailView.vue:allTabs` | `overview` / `config` / `pipelines` / `runs` / `releases` / `artifacts` / `environments` / `approval-policies` / `permissions` / `audit` / `logs` / `vars` |
 | 左栏导航分组 | `src/layout/MainLayout.vue:visibleGroups` | 工作台（`dashboard` / `service-tree` / `runs`） · 权限与审计（`admin/permissions` / `admin/permission-approvals` / `admin/audit`） · 接入与环境（`admin/targets`） |
 <!-- @sdp-contract END:contract_table -->
 
