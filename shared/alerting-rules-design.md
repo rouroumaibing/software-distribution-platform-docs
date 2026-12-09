@@ -32,6 +32,14 @@ sdp_hub_gateway_connected_targets{target=...} gauge   # 当前 WS 在线 runner 
 
 **降级开关分级验证（钢人裁定）**：规则文件按 `groups:` 分 critical/warning 两组，env 仓部署时可用 `--only-groups` 语义分级启用；预发环境先启用 warning 组验证通知流，灰度再放开 critical 组——避免新规则误报直接打扰生产值班。
 
+### 2.4 投递目标配置链路（测试环境 config.yaml / 生产环境 console→hub 数据库）
+
+告警投递目标（webhook/邮件/IM 地址）走 AlertmanagerConfig CR 通道，真源=hub 仓 `scripts/alerting/alertmanager-config.example.yaml`：CR 不进 chart——投递目标是环境级配置，属集群监控栈边界，不随版本包分发（与 Gateway 级资源同边界）。地址配置按环境分两通道：
+
+- **测试环境（已实现）**：sdp-pytest `config.yaml` 的 `alerting_delivery_webhook_url`（common 段，空=不接线，保持收发层用例门控现状）。非空时部署用例 `wire_sdp_alert_delivery` 在监控栈在位后 apply AlertmanagerConfig CR（severity 单通道全路由 webhook，manifest 驱动侧生成、幂等 apply）；自装 kube-prometheus-stack 的安装 sets 开 alertmanagerConfigSelector/namespaceSelector 全捡，CCE 插件形态按其 `alertmanager-instance: alertmanager` selector 约定。
+- **生产环境（设计，未实现）**：console 前端（环境设置·告警投递）录入投递目标 → hub API 持久化（PG 环境级实体，随 AutoMigrate 只加不删；SMTP 口令等敏感字段以 secret 引用存储，不落明文）→ hub 按 CR 模板渲染 AlertmanagerConfig（severity 分流 critical/warning 双 receiver 的完整路由树在生产形态启用）经既有集群访问通道 apply 到目标集群，配置删除/修改对应 CR 的回收与重渲染。落库使投递目标具备环境级生命周期（随环境创建/销毁），不进版本包。
+- **webhook 闭环终点**：`POST /api/v1/alerts/webhook`（§3 已登记的设计端点）可充当生产 webhook 目标，把告警注入 hub 通知流（O-5 第三段，另行立项）。
+
 ### 2.3 验证方式（不臆想、真验证）
 
 1. **promtool 静态校验**：`promtool check rules <rules.yaml>` + `promtool test rules`（自带测试用例文件，喂入序列样本断言告警触发/恢复）；
@@ -63,3 +71,4 @@ sdp_hub_gateway_connected_targets{target=...} gauge   # 当前 WS 在线 runner 
 | 2026-10-08 | v1 初稿 | PLANS.md O-5 由「运维环境项」转「落实」：补 gateway gauge 指标缺口 + 规则文件 + promtool 验证路径 |
 | 2026-10-23 | v2：§3 hub 侧 gauge 签名同步为 per-target 形态（`SetGatewayConnectedTargets(target string, online bool)`，`internal/metrics/metrics.go:112`）；`POST /api/v1/alerts/webhook` 改登记为未实现的设计端点（属运维部署项、单独立项，见 `plans/PLANS.md` §2 O-5），当前闭环止于 Rule → Alertmanager → 人工响应 | 文档 vs 代码全量审计：对齐 metrics.go 实际签名与 hub 无 alerts 路由的事实 |
 | 2026-12-09 | 规则文件真源迁 hub 仓 `scripts/alerting/`（随版本包发布）+ hub chart PrometheusRule 开关（`alerting.rules.enabled` 默认 false，prometheus-operator CRD 为前提）+ `make alerts-check` 副本对账；pytest 仓 `scripts/alerting/` 为测试副本 | 运维配套资产归属裁定：随版本包发布；告警能力=规则文件 + Prometheus 部署（集群级基础设施，不进 chart）+ webhook 闭环三段，本轮只落第一段 |
+| 2026-12-09 | §2.4 投递目标配置链路定稿：测试环境地址落 sdp-pytest `config.yaml` `alerting_delivery_webhook_url`（部署用例 `wire_sdp_alert_delivery` apply AlertmanagerConfig CR，已实现）；生产环境从 console 前端录入落 hub PG（环境级实体 + secret 引用存敏感字段），hub 渲染 CR 下发目标集群（设计未实现）；AlertmanagerConfig CR 不进 chart 的边界维持不变 | 用户裁定：测试侧 config.yaml、生产侧 console→数据库，配置链路落本设计文档；三组件同车发版（labels/SM 通道随 helm 接管）延后统一发布 |
