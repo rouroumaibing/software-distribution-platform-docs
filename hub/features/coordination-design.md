@@ -196,7 +196,7 @@ flowchart LR
 
 1. console 保存流水线定义 = 纯数据落库，无执行语义；
 2. console 点击运行 = `POST /runs` 经网关落在**任意** hub 实例（API 服务面不在选主范围，运行任务落库与两级选主解耦）——该实例创建 run，并按 1 run × N target 扇出 N 条 `dispatch_job`（各自携带完整 spec payload）落库；
-3. 交付为**双轨**（已落地）：**推送轨**沿用现状（hub 对连接中的 target 直接 WS 推完整 payload，失败进退避重投）；**拉取轨**为 runner 对任意实例 `POST {gateway path}/claims` 原子领取到期行（占坑与推送轨共用 `MarkDispatching`，一个 job 只被一轨交付），runner 以低频轮询兜底（`SDP_CLAIM_INTERVAL`，默认 30s，0 关闭）；
+3. 交付为**通知 + 拉取**（已落地目标态）：job 落库后，持有该 target 连接的 hub 实例经 WS 下行发轻量 `notify_jobs` 帧（无载荷，收到即触发一轮即时 claim）；runner 对任意实例 `POST {gateway path}/claims` 原子领取到期行（`MarkDispatching` 占坑，一个 job 只被交付一次），并以低频轮询兜底（`SDP_CLAIM_INTERVAL`，默认 30s，0 关闭）——通知丢失只损失一个轮询周期的延迟，不影响正确性；
 4. 领取到的 payload 经 runner 既有 apply 通道物化执行；
 5. 执行结果经既有 runner→hub 通道回写。
 
@@ -204,15 +204,15 @@ flowchart LR
 
 候选首挂对象是 dispatch_jobs 下发重投 sweep（现 15s 全表 `ListDueRetry`）。其每条记录是一个**独立投递工作单元**（把一个 run 的 spec 交付给一个 target 的 runner；1 run 扇出 N target = N 条独立行，redispatch 生成新行，`MarkDispatching` 占坑把并发收敛到单投递），行间无共享资源互斥，语义上适配分片消费。
 
-**投递传输方向裁定**：目标态（多实例 / 主备集群）投递采用「WS 通知 + HTTP 拉取」混合——
+**投递传输方向裁定（已落地）**：dispatch_jobs 投递采用「WS 通知 + HTTP 拉取」混合——
 
-- runner 经网关向**任意** hub 实例 `POST claim` 领取 dispatch_jobs 到期行：PG 单源 + `MarkDispatching` 占坑幂等，批量领取按 runner 容量背压；
-- WS 下行只发轻量「有活」通知，**丢失无害**：低频轮询兜底，只影响延迟不影响正确性；
+- runner 经网关向**任意** hub 实例 `POST claim` 领取 dispatch_jobs 到期行：PG 单源 + `MarkDispatching` 占坑幂等，批量领取按 runner 容量背压；claim 响应携带 `Kind`，runner 按 Kind 把 payload 路由到对应 handler（apply spec 与五类控制指令各自成路，控制指令不会误入 apply 通道）；
+- WS 下行只发轻量 `notify_jobs`「有活」通知，**丢失无害**：低频轮询兜底，只影响延迟不影响正确性；
 - WS 连接亲和不再是投递正确性依赖（连接表不参与 claim 路径），分片映射只承担负载分布、不绑定连接归属。
 
-**过渡态（已落地）**：WS 推送轨保留 + runner claim 拉取轨上线，两轨经 `MarkDispatching` 占坑互斥并存；轻量通知 + 推送退出为后续切换 story——切换完成后 dispatch_jobs 由 runner claim 直取，**退出 hub 侧 ShardSource 消费候选**。hub 侧 `ShardSource` 首挂候选为 agent_op 派发、升级/审批超时扫描，首挂对象与分片维度**待后续 story 裁定**，本设计不预设。
+**切换 story（已完成）**：WS 载荷推送轨已整体退出（gateway 五个推 payload 方法退役，`DispatchAgentOp` 除外——agent_op 不进 dispatch_jobs，仍推送，留待自身 ShardSource story）；dispatch_jobs 由 runner claim 直取，**已退出 hub 侧 ShardSource 消费候选**。hub 侧 `ShardSource` 首挂候选为 agent_op 派发、升级/审批超时扫描，首挂对象与分片维度**待后续 story 裁定**，本设计不预设。
 
-**控制指令同队列（已落地）**：审批决策、rollout pause/promote/rollback、rerun、cancel、审批超时自动拒绝五类控制指令同样落 dispatch_jobs（`Kind` 列区分 payload 类型，与 apply 共用表、状态机与投递路径）：接收控制请求的任意 hub 实例建 job 并在本地持连接时即时投递，否则由持有连接的副本经 pending-delivery pump 在一个 tick（1s）内投递；runner 离线时 job 等 reconnect drain 补投。**WS 连接亲和不再是控制指令的正确性依赖**——控制面与数据面在投递路径上统一收口。Runner 侧 dispatch handler（WS 帧→CR intent 盖章）保持不变，与 hub 直写路径天然幂等兼容。`Redispatch` 的 `LatestByRun` 只回 apply 类 job，控制指令不会被误重放为 run spec。
+**控制指令同队列（已落地）**：审批决策、rollout pause/promote/rollback、rerun、cancel、审批超时自动拒绝五类控制指令同样落 dispatch_jobs（`Kind` 列区分 payload 类型，与 apply 共用表、状态机与投递路径）：接收控制请求的任意 hub 实例建 job 并在本地持连接时即时发 notify 信号，否则由持有连接的副本经 pending-delivery pump 在一个 tick（1s）内发信号；runner 离线时通知丢失无害，job 由 claim 轮询兜底领取。**WS 连接亲和不再是控制指令的正确性依赖**——控制面与数据面在投递路径上统一收口。Runner 侧按 claim 响应的 `Kind` 分发到对应 handler（WS 帧 handler 与 claim 路径共用同一注册表），与 hub 直写路径天然幂等兼容。`Redispatch` 的 `LatestByRun` 只回 apply 类 job，控制指令不会被误重放为 run spec。
 
 ### 2.7 优雅停止（drain）
 
@@ -452,3 +452,4 @@ drain 例程（HTTP 与 SIGTERM 共用，固定层级序）：
 | 2026-11-25 | §2.6 双轨过渡态落地：① runner claim 拉取轨上线——hub 新增 `POST {gateway path}/claims`（身份沿用 WS 三态鉴权、enroll token 不在 HTTP 上消费，未知 target 404 不自动注册），claim 与推送轨共用 `MarkDispatching` 占坑（领取即标 dispatched，与推送轨「写成功后标记」语义对齐），runner 新增 claim 轮询（`SDP_CLAIM_INTERVAL` 默认 30s、0 关闭；apply handler 未就绪不触 hub，避免领取后无人消费）；② A 类扫描门控接线——五处 sweep 前置 `Role() == master`（report-only 对账与幂等 GC 不门控；cron 触发器经 SKIP LOCKED 行级领取确认天然多实例安全，无需门控）；hub/runner 双仓 build/vet/test/gofmt 全绿，claim 占坑互斥与门控语义有单测 | 实现「WS 通知 + HTTP 拉取」裁定的过渡形态：推送轨保住零延迟，拉取轨兜底推送失败与通知丢失；跨域调研结论（正确性=原子占坑、效率=选主门控）在本轮兑现为代码 |
 | 2026-12-04 | 文档优化：§1 补核心方案一句话结论；§2.6 两段超长段落重排为结构化列表（内容不变） | 文档优化轮：结论先行 + 流程核心可读性 |
 | 2026-12-10 | §2.6 补控制指令同队列现状：approve/rollout/rerun/cancel/审批超时五类控制指令收编 dispatch_jobs（Kind 列 + tryDeliver 按 Kind 分发 + enqueueControlJob 即时投递/pump 兜底），ErrRunnerOffline 从控制指令契约中退役；Redispatch 防误重放过滤 apply；runner 侧零改动 | 多副本 E2E 暴露控制动作 ERR.09503003（请求落在未持 runner WS 的副本）——问题定义修正：WS 亲和是症状，根因是控制指令被建模为点对点 RPC 且与数据面混用通道。跨领域调研评估过五族方案（粘滞哈希/注册表反代/指令中继 outbox/广播/外置网关）并双向钢人推翻两次初判（指令中继建新表被否→注册表反代被否→定稿收编既有 dispatch_jobs：零新基础设施、滞留/重试/重连 drain 白拿、runner 端 handler 幂等兼容）；hub 63804e9 落地 |
+| 2026-12-10 | §2.6 切换 story 完成：投递定稿为「notify_jobs 轻量通知 + HTTP claim 直取」——gateway 五个推 payload 方法退役（DispatchAgentOp 除外），tryDeliver 退化为 notify shim（零状态写入），ClaimForTarget 成为权威投递轨并携带 Kind 供 runner 按 Kind 分发 handler（修复 claim 轨未适配控制指令、会把 approve/cancel 等误喂 apply handler 的缺口）；dispatch_jobs 正式退出 hub 侧 ShardSource 消费候选 | WS 亲和待定项收口：第一性原理=载荷（数据）不应走 WS（信号通道），per-pod 连接表因此进入正确性路径（跨域同型：Kafka consumer pull / PG LISTEN-NOTIFY——信号与数据分层）；设计真源 §2.6 早已裁定目标态，本轮执行切换而非新设计。通知丢失只损失一个 claim 轮询周期的延迟，连接表从正确性依赖降级为延迟优化；hub 787c6d7 / runner f7cf097 |
