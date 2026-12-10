@@ -2,4 +2,4 @@
 # console redlines.yaml 生成块是 docs 权威 baseline 的派生物；权威仓校验派生物必须钉住
 # 派生仓 SHA，不跟随其 main（否则 CI 判定取决于推送时序）。
 # 配套变更（改 baseline + 三仓重新生成）须先推三仓，再在本仓同一 commit 内更新本目录三个 pin。
-bb37035d45c42d518cb4c6d53923dd1bbe7a211e
+90b9ba7b939b94824826ed6e8b1a1211c5bc0cf1
