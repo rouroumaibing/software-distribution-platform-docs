@@ -11,6 +11,7 @@
 | [kubebuilder-install.txt](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/runner/kubebuilder-install.txt) | Kubebuilder / controller-gen 命令记录（CRD / RBAC / deepcopy 生成） |
 | [features/target-bootstrap.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/runner/features/target-bootstrap.md) | Runner 目标机自举（join-bundle 安装引导）特性规格：两条安装路径、模板占位符契约、信任锚两态、验收（补充 ADR-0002 决策记录） |
 | [features/connector-backpressure.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/runner/features/connector-backpressure.md) | Connector 背压策略：出站发送非阻塞 + 满则丢弃、写泵写超时，防连接停滞下 goroutine 无界堆积 |
+| [features/graceful-shutdown.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/runner/features/graceful-shutdown.md) | Runner 优雅退出：SIGTERM → 停止接收新 op → 在跑 op 收尾窗 → WS 干净关闭，terminationGracePeriod 30s 内退出 |
 
 ## features/ 与 plans/（按需建立）
 
