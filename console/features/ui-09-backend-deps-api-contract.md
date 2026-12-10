@@ -58,6 +58,9 @@
 | Permission | `GET /component-roles`（§7.9 角色选择器数据源）`POST/GET /components/:componentId/role-bindings` `/DELETE /role-bindings/:id` `GET /roles` | permission.ts ✅（**无 `GET /users`**【核对】：hub 不存用户表（D3），主体取「绑定表派生 + 手输 `sub`」，见 ACCOUNT-PERMISSION-DECISIONS §3.5 (b′)） |
 | Release | `GET /releases`、`POST/GET/PUT/DELETE /releases/:id` | **后端已有**（N-3，全局端点、非组件作用域）；发布视图数据源。**【核对】`?scope=global&state=` 细粒度筛选已落地**（hub `run/service/release.go:32-55`：`state` 语义键 `all/running/paused/succeeded` → RolloutPhase，非法键 400；handler 校验 `scope` 仅 `global`）。「前端聚合 + 数据截断显式提示」为筛选落地前的历史过渡态描述 |
 | Search | `GET /search?q=&type=&limit=` | **后端已有**（N-8）；result = `[{type,id,name,path,keyword}]`，`type` ∈ `service,component,pipeline`（逗号分隔、缺省三类全搜） |
+| Platform | `GET/PUT /platform/settings/change-window` | platform.ts ✅（§5.1 变更窗口；PUT 窗外触发由 hub Trigger 入口 409 强校验） |
+| Platform | `GET/PUT /platform/settings/agent-op-approval-timeout` | platform.ts ✅（agent-op 升级审批超时窗口；`{timeoutSeconds}` 界 [60, 2592000]，越界 400；保存后下个 sweep tick ≤1min 生效，无需重启；读失败 fail-open 沿用默认 86400） |
+| Platform | `GET/PUT /platform/settings/object-storage` `POST .../object-storage/test` | platform.ts ✅（对象存储对接；凭据只写不回显） |
 
 > **作废声明**：本表旧版曾写"后端无 `GET/POST/PUT/DELETE /pipelines/:id`（仅按组件列出）→ 流水线自身 CRUD 曾受 G1 影响"、"无 `PUT /stages/:id`（G6 已修）"、"无独立 Rollout 控制/日志读取端点（G4/G2 已修）"。**这些结论均已过期**：`/pipelines` 的 CRUD 已于 N-4 核对存在；G1–G6 全部关闭。
 

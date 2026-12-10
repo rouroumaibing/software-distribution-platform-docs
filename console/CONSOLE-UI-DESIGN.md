@@ -14,7 +14,7 @@
 | --- | --- | --- |
 | 运行中心视图 key | `src/constants/runCenter.ts:RUN_VIEWS` | `runs` / `releases` / `approvals` |
 | 组件详情 Tab key | `src/views/ComponentDetailView.vue:allTabs` | `overview` / `config` / `pipelines` / `runs` / `releases` / `artifacts` / `environments` / `approval-policies` / `permissions` / `audit` / `logs` / `vars` |
-| 左栏导航分组 | `src/layout/MainLayout.vue:visibleGroups` | 工作台（`dashboard` / `service-tree` / `runs`） · 权限与审计（`admin/permissions` / `admin/permission-approvals` / `admin/audit`） · 接入与环境（`admin/targets`） |
+| 左栏导航分组 | `src/layout/MainLayout.vue:visibleGroups` | 工作台（`dashboard` / `service-tree` / `runs`） · 权限与审计（`admin/permissions` / `admin/permission-approvals` / `admin/upgrade-approvals` / `admin/auth` / `admin/audit`） · 接入与环境（`admin/targets` / `admin/cluster-permissions` / `admin/credentials`） · 平台运维（`admin/dashboard` / `admin/settings`） |
 <!-- @sdp-contract END:contract_table -->
 
 ---
@@ -141,7 +141,7 @@
 > ② **删「流水线」「发布」两个顶层菜单**：它们是**资源的两个视图**，不是导航目的地；跨组件浏览**并入「运行中心」**（v3 时为 运行 / 流水线 / 发布 三视图；**v4.4 起为 运行 / 发布 两视图**，流水线列表归属「组件详情 · 交付 · 流水线」），左栏只保留一个"跨组件巡视"入口。
 > 受影响章节：§1(S1/S2/S5)、§2(E)、§4(R-1/R-2)、§5.1、§5.1.1、§5.5、§7.1、§7.2、§8.4、§10.2、附 A(N-3/N-10/N-11)。
 
-> **左栏导航基线（方案 A）**：左栏固定为 **3 组 7 项** —— 工作台（总览 · 服务树 · 运行中心）· 权限与审计（用户与权限 · 权限审批 · 审计日志）· 接入与环境（接入管理：K8s 集群 / 主机 / Runner / 凭据 / 集群权限 的统一视图）。S5 不变量的核心是「条目数与资源规模解耦」，此处的 7 是固定功能入口数，不是随资源增长的上限。认证设置并入「用户与权限」页签；平台设置 / 升级审批 / 凭据管理 / 集群权限保留独立路由，经 ⌘K 与平台管理台入口页到达，不占左栏。事实源 = `src/layout/MainLayout.vue:visibleGroups`；原型 `NAV_GROUPS` 与 `scripts/prototype-contract-smoke.mjs` 已逐字对齐。正文各章出现的「恒 5 / 恒 7 / 恒 12」均为历史版本表述，以本条为准。
+> **左栏导航基线（2026-12-10 显性化）**：左栏固定为 **4 组 13 项** —— 工作台（总览 · 服务树 · 运行中心）· 权限与审计（用户与权限 · 权限审批 · 升级审批 · 认证设置 · 审计日志）· 接入与环境（接入管理 · 集群权限 · 凭据管理）· 平台运维（平台管理台 · 平台设置）。S5 不变量的核心是「条目数与资源规模解耦」，此处的 13 是固定功能入口数，不是随资源增长的上限。平台管理台入口页保留为全景聚合，各域同时是左栏实项。事实源 = `src/layout/MainLayout.vue:visibleGroups`；原型 `NAV_GROUPS` 与 `scripts/prototype-contract-smoke.mjs` 已逐字对齐。正文各章出现的「恒 5 / 恒 7 / 恒 12 / 恒 7（方案 A）」均为历史版本表述，以本条为准。
 
 > **服务树页形态基线**：服务树页（`/service-tree`）固定为 **一棵树 + 页内搜索框**——不设「树 / 制品库」视图切换、不设组织下拉（按树过滤）。树本身列出全部组织，点选组织节点即切换「当前组织」；搜索框走服务端搜索，输入即查且不需要展开树。制品检索不占服务树页第二视图：组件级制品在组件详情「制品」Tab，跨组件检索以组件制品 Tab 的「查看全局制品库 →」独立页为入口（真实代码独立页未落地，属既有缺口；见 ui-12 附 A N-29）。事实源 = `src/views/ServiceTreeView.vue`；`scripts/service-tree-smoke.mjs` 有防回归断言。ui-12 §6.2 正文「入口：服务树页第二视图」及任何「树 / 制品库切换」「组织下拉」表述均为历史版本，以本条为准。
 

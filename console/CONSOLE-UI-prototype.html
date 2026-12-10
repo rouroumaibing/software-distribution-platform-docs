@@ -643,10 +643,9 @@ function openRequestModal(){
   });
 }
 
-/* ============ rail（精简且有界：3 组 7 项，与资源数量无关） ============ */
-/* IA 重整：按"谁能进/能做什么"与"连到哪/怎么投"收拢为 3 组；
-   认证设置为左栏独立一级页、集群权限并入「接入管理」页签，
-   平台设置 / 升级审批 / 凭据管理收进平台管理台入口页，不占左栏。 */
+/* ============ rail（精简且有界：4 组 13 项，与资源数量无关） ============ */
+/* 2026-12-10 显性化：全部管理域提升为左栏实项（取代方案 A 的 3 组 7 项收拢）；
+   分组 = 工作台 / 权限与审计 / 接入与环境 / 平台运维。 */
 // @sdp-contract BEGIN:nav_groups（源码生成，勿手改；领先实现的探索项放块外并标 PLANNED）
 const NAV_GROUPS = [
   {label:'工作台', items:[
@@ -657,10 +656,18 @@ const NAV_GROUPS = [
   {label:'权限与审计', items:[
     ['admin-perm','用户与权限','shield'],
     ['admin-approval','权限审批','check'],
+    ['admin-upgrade','升级审批','arrowup'],
+    ['admin-auth','认证设置','key'],
     ['admin-audit','审计日志','list'],
   ]},
   {label:'接入与环境', items:[
     ['admin-target','接入管理','cloud'],
+    ['admin-clusterperm','集群权限','server'],
+    ['admin-credentials','凭据管理','lock'],
+  ]},
+  {label:'平台运维', items:[
+    ['admin-dashboard','平台管理台','grid'],
+    ['admin-settings','平台设置','gear'],
   ]},
 ];
 // @sdp-contract END:nav_groups
@@ -724,7 +731,7 @@ const NOTE = {
   'admin-perm':['§7.16：用户 / 用户组 / 角色与绑定 3 Tab；认证设置、权限审批、审计日志均为左栏独立一级页。用户/组目录经 hub 代理 Keycloak Admin（N-34，前端不持 Admin 凭据）；主体 = token sub；/org: 组织组只读且不作 RBAC 主体；绑定有效期不允许默认永久挂账。仅平台管理员可见（user:manage）。'],
   'admin-approval':['权限申请 <span class="mono">permission_requests</span> 的审批收件箱；批准后 hub 自动写绑定并带有效期。与运行审批 <span class="mono">pipeline_approvals</span> 严格分区（后者在运行详情页）。<b>提升为一级导航的理由</b>：待办类工作必须有独立可见入口 + 角标，藏在 Tab 后管理员看不到。'],
   'admin-audit':['平台级审计全局视图；审计覆盖运行 / 凭据 / 目标 / 权限多域，<b>不属于「用户与权限」的子分区</b>（原 Tab 归位）。全部操作由 hub 统一中间件落 <span class="mono">audit_log</span>，前端零手写。'],
-  'admin-dashboard':['平台管理台（/admin/dashboard，L1 platform-admin）：入口聚合页，链接到既有治理子页（方案 A 后兼收平台设置 / 升级审批 / 凭据管理等低频入口），不重复其交互。'],
+  'admin-dashboard':['平台管理台（/admin/dashboard，L1 platform-admin）：入口聚合页，链接到全部治理子页（各域同时也是左栏实项），不重复其交互。'],
   'org-dashboard':['组织工作台（/org/dashboard?org=<slug>，L2 org_admin）：真实实现的守卫在 router.beforeEach，不满足 → /forbidden；原型以用户菜单「原型演示」模拟身份条件入口。'],
   'agent-ops':['操作台账（/admin/targets/:targetId/agent-ops）：左侧 install / upgrade / exec 历史，右侧 SSE（/agent-ops/:id/stream）实时输出，离线重连重放全量日志；版本来源 GET /package-versions。'],
 };
@@ -1688,7 +1695,7 @@ function pageAdminAudit(){
    不造假数据，明确标注落点，避免把原型占位误读为已设计完的页面。 */
 const ADMIN_PLACEHOLDERS = {
   'admin-auth':['认证设置','协议层登录模式与身份提供商目录（realmsettings），需平台级 user:manage。'],
-  'admin-settings':['平台设置','平台级变更窗口（管控新运行的允许触发时段，手动 / 定时 / Webhook / 事件统一约束；hub 在 Trigger 入口强校验）与对象存储对接（默认文件系统后端，可切换客户自备 S3 兼容存储；见 shared/features/object-storage-switch.md）。'],
+  'admin-settings':['平台设置','平台级变更窗口（管控新运行的允许触发时段，手动 / 定时 / Webhook / 事件统一约束；hub 在 Trigger 入口强校验）、agent-op 升级审批超时窗口（保存后下个 sweep tick 生效，界 1h–30d）与对象存储对接（默认文件系统后端，可切换客户自备 S3 兼容存储；见 shared/features/object-storage-switch.md）。'],
   'admin-upgrade':['升级审批','Runner 升级操作需平台级 ops:manage 审批后方可派发。'],
   'admin-credentials':['凭据管理','凭据注册与 AES-GCM 信封加密存储，明文不回流前端。'],
   'admin-clusterperm':['集群权限','kubeconfig 驱动的角色绑定：创建 / 列出 / 吊销 / 删除。'],
@@ -1702,8 +1709,8 @@ function pageAdminPlaceholder(key){
       <div class="infobar-b">本页承载于左栏导航结构验证；完整交互与真实端点见 console 源码对应视图。原型不伪造该域的列表与数据。</div></div>
   </div>`;
 }
-/* 平台管理台（/admin/dashboard）：L1 入口聚合。方案 A 后，平台设置 / 升级审批 / 凭据管理等低频入口
-   从左栏收进本页，不重复子页交互。 */
+/* 平台管理台（/admin/dashboard）：L1 入口聚合。各管理域同时是左栏实项（2026-12-10
+   显性化），本页保留为全景入口，不重复子页交互。 */
 function pageAdminDashboard(){
   const items = [
     ['admin-perm','用户与平台权限','用户 / 用户组 / 组织与平台角色绑定'],
@@ -1900,9 +1907,9 @@ function renderCrumb(){
   else if(S.page==='admin-approval') segs = [['权限与审计'],['权限审批']];
   else if(S.page==='admin-audit')    segs = [['权限与审计'],['审计日志']];
   else if(S.page==='admin-auth')     segs = [['权限与审计'],['认证设置']];
-  else if(S.page==='admin-settings') segs = [['平台管理台','admin-dashboard'],['平台设置']];
-  else if(S.page==='admin-upgrade')  segs = [['平台管理台','admin-dashboard'],['升级审批']];
-  else if(S.page==='admin-dashboard')    segs = [['平台管理台']];
+  else if(S.page==='admin-settings') segs = [['平台运维'],['平台设置']];
+  else if(S.page==='admin-upgrade')  segs = [['权限与审计'],['升级审批']];
+  else if(S.page==='admin-dashboard')    segs = [['平台运维'],['平台管理台']];
   else if(S.page==='org-dashboard')      segs = [['组织'],[S.org||'acme-corp']];
   else if(S.page==='agent-ops')          segs = [['接入与环境'],['接入管理','admin-target'],['操作台账']];
   else if(S.page==='admin-target')       segs = [['接入与环境'],['接入管理']];
