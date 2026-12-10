@@ -29,7 +29,7 @@
 
 | 维度 | 本地 kind | 云上 CCE |
 | --- | --- | --- |
-| EG 安装 | env 仓 helm chart（v1.6.1 自装） | CCE 官方 Envoy Gateway 插件 |
+| EG 安装 | 自装 EG v1.6.1（原 env 仓 chart 已随 env 仓退役） | CCE 官方 Envoy Gateway 插件 |
 | GatewayClass | `sdp-eg` | `envoy-gateway` |
 | 数据面 service | — | 按 Gateway listener 自动建独享 ELB，https=443 |
 | https 端口 | 8443（刻意非 443：issuer/浏览器/hub 三方 URL 端口一致，listener 8443 ⇒ `X-Forwarded-Port=8443`） | 443（标准端口，issuer 推导不带端口） |

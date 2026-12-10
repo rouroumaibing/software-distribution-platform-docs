@@ -1,6 +1,6 @@
 # BUILD-TOOLCHAIN — 三组件镜像构建工具链要求（containerd 路线）
 
-> 横跨范围：hub / runner / console 三组件镜像构建（`build/<comp>/build.sh`）+ env 仓环境就绪脚本。本文是工具链**版本要求**的统一权威；各仓 README 与 env 脚本为落地实现。
+> 横跨范围：hub / runner / console 三组件镜像构建（`build/<comp>/build.sh`）。本文是工具链**版本要求**的统一权威；各仓 README 为落地实现。
 
 ## 1. 版本要求（硬性）
 

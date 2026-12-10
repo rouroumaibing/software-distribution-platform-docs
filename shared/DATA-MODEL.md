@@ -696,7 +696,7 @@ exec 的两条执行路径（runner `internal/agentops`）：`agent` access 用 
 
 ### 9.10 版本矩阵（`package-versions` ConfigMap，**二次裁定**）
 
-**机制**：部署平台时把**指定版本**的 console / hub / runner 镜像**一并推入镜像仓库**；三者的版本对应关系由一份 **ConfigMap** 维护，**集成在 hub 的 chart 内**随 hub 一起分发。接入管理的安装 / 升级**按该 CM 取值**。镜像仓库 = **平台默认 harbor**（`harbor.sdpworkflow.com`，sdp project，443 无显式端口；起为平台默认镜像事实源，harbor 为默认 registry 而非强制依赖；`localhost:5000` 仅作 harbor 未起时的 bootstrap 中转——详见 env 仓 `harbor/` 与 PLANS.md O-22）。**registry 为可配置后端**：镜像地址经 `imageAddr` / `HARBOR_REGISTRY` / `HARBOR_PROJECT` 注入，可指向私有 harbor、云厂商镜像仓库、公网 harbor 或纯 docker registry 等任意兼容 OCI Distribution 的仓库，平台不钉死 harbor 产品或 harbor 专属 API。
+**机制**：部署平台时把**指定版本**的 console / hub / runner 镜像**一并推入镜像仓库**；三者的版本对应关系由一份 **ConfigMap** 维护，**集成在 hub 的 chart 内**随 hub 一起分发。接入管理的安装 / 升级**按该 CM 取值**。镜像仓库 = **平台默认 harbor**（`harbor.sdpworkflow.com`，sdp project，443 无显式端口；起为平台默认镜像事实源，harbor 为默认 registry 而非强制依赖；`localhost:5000` 仅作 harbor 未起时的 bootstrap 中转——详见 PLANS.md O-22 与 pytest 部署用例 `render_harbor_values`）。**registry 为可配置后端**：镜像地址经 `imageAddr` / `HARBOR_REGISTRY` / `HARBOR_PROJECT` 注入，可指向私有 harbor、云厂商镜像仓库、公网 harbor 或纯 docker registry 等任意兼容 OCI Distribution 的仓库，平台不钉死 harbor 产品或 harbor 专属 API。
 
 | 要点 | 约定 |
 | --- | --- |

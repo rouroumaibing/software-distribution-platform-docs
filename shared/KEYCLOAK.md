@@ -365,7 +365,7 @@ E2E 证据（全部经网关 https 或 hub API 实测）：discovery 通告 issu
 平台对默认口令不再「一刀切强制改强口令」，按依赖强度分层处置（详见 PLANS.md O-25）：
 
 - **Keycloak（强依赖）—— 保留初始口令 `sdp@12345`**：realm `sdp` 的 **bootstrap** `admin` 预置账号已设 `credentials[].temporary: true`（见 §5），Keycloak 在**首次登录时硬性拦截要求改密**（`UPDATE_PASSWORD` requiredAction 等价落地），HTTP API 侧表现为 password grant 返回 `400 invalid_grant "Account is not fully set up"`（见 §6.5）。即「保留初始密码 + 首登强制改密」**已落地，无需改码**；master realm 的 `KEYCLOAK_ADMIN_PASSWORD` 仅用于首次引导（已存在 admin 则失效），保留为 dev 默认。
-- **Harbor（周边依赖）—— 解耦**：见 env 仓 `harbor/values.yaml` —— 删除写死的 `adminPassword`，由 bitnami 随机生成 22 位存 Secret（lookup 持久化，upgrade 不重置），部署后从 Secret 取回（见 `harbor/harbor-command-guide.txt`）。
+- **Harbor（周边依赖）—— 解耦**：harbor values（现真源=pytest 部署用例 `render_harbor_values` 内嵌模板）—— 删除写死的 `adminPassword`，由 bitnami 随机生成 22 位存 Secret（lookup 持久化，upgrade 不重置），部署后从 Secret 取回。
 - **console 前端职责**：登录说明页（`/login-hint`）须把预置账号明示为「**临时初始密码，仅供首次登录，登录后请立即重置**」，并提供 Keycloak 账户控制台（`{issuer}/account`）入口；生产可置空隐藏凭证块（见 §7 末段）。
 - **生产 hardening 留待 O-29（harbor 正规 CA + sdp 项目转 private）收口**：含 master 口令强随机 + 经 `valueFrom.secretKeyRef` 注入、凭据轮换流程。当前不做。
 

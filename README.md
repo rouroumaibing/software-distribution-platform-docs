@@ -68,7 +68,7 @@ software-distribution-platform-docs/
     └── ...                        # 其余 GAP / 审计 / 测试清单文档（完整清单见下方索引表）
 ```
 
-> **E2E 验收脚本**（e2e-smoke.sh / e2e-cancel-rerun.sh / e2e-canary.sh）：真源在 env 仓 `test/`（云上节点直跑，认证/取数脚本内动态完成），本仓不留副本。
+> **E2E 验收脚本**（e2e-smoke.sh / e2e-cancel-rerun.sh / e2e-canary.sh / e2e-coordination.sh）：已全部转译 pytest 仓用例（api/ssh 层，见 `TestCase/api/` 与 `TestCase/ssh/`）；env 仓已退役，真源 env 仓 `test/` 的历史表述见各域文档变更历史。
 
 > **已删档的历史计划文档**（设计信息已迁入各域文档，git 历史可查）：`UNIMPLEMENTED-MODULES-PLAN.md`（批次记录 → 钢人裁定迁 APM §12.1 / DATA-MODEL §6.6·§9.11 / DELETE-CONTRACT §6.6-5）、`PENDING-TASKS-AUDIT-2026-09-23.md`（净结论 → STATUS）、`E2E-VERIFY-PLAN.md`（P6 → DATA-MODEL §9.11）、`ACCOUNT-PERMISSION-DECISIONS.md`（D1–D6 结论 → APM §12）。旧引用中的 §x.y 编号均指删档文档章节；编号映射见 ID-INDEX.md。
 

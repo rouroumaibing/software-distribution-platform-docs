@@ -5,7 +5,7 @@
 
 ## 1. 定位
 
-- `env/cert-build/cert-create.sh` 生成的证书是**商用 CA 证书申请之前的替代证书**（dev / staging / 本地联调占位）。
+- `cert-create.sh` 生成的证书是**商用 CA 证书申请之前的替代证书**（dev / staging / 本地联调占位）。
   真实 PKI 证书到位后，运维**手工创建同名 secret 替换**即可（secret 名与 key 名不变，组件无感）。
 - **严格范围**：只管**平台自身 TLS**，绝不签发 / 触碰租户 `kubeconfig` 内嵌的 CA / client-cert
   （那些由用户自带，平台只做结构校验 + AES-GCM 信封加密存储，见 hub `internal/credentials`）。
@@ -14,7 +14,7 @@
 
 ## 2. 生成器
 
-- 源（单一真源）：`software-distribution-platform-hub/scripts/cert-build/cert-create.sh`（随版本包发布；pytest 仓 `scripts/cert-build/` 为测试副本，env 仓 `cert-build/` 为本地执行现场副本——CA key 所在地，三者同版）
+- 源（单一真源）：`software-distribution-platform-hub/scripts/cert-build/cert-create.sh`（随版本包发布；pytest 仓 `scripts/cert-build/` 为测试副本，两者同版；CA key 在部署节点本地保管）
 - 行为：对 console / hub / hub-keycloak-http / harbor 四个组件各生成——自签 CA（**10000d**，`self-signed-ca-cert.sh`，CA 文件已存在则复用）+
   由 CA 签发的 server 证书（**10000d**，SAN 覆盖 `<component>.<ns>.svc` 链 + `*.sdpworkflow.com` +
   `sdpworkflow.com` + `127.0.0.1`；**不含** `localhost`）+ client 证书 / pfx（10000d）。
@@ -54,7 +54,7 @@
 
 > 云上无 harbor 路径（部署用例 registry-remote 组合）执行**同一套 TLS 前置**（cert-create.sh 生成 + 显式建 4 secret + sdp-ca），并额外应用平台网关与 Envoy proxy 资源收敛（`ensure_platform_gateway`）；其 secret 接线与方式 A 一致，不依赖 cert-create.sh 的输出命名（`*-server-secret` 不匹配平台期望）。
 
-**方式 B — 目标环境无 env 仓时手工执行**：
+**方式 B — 目标环境手工执行**（不依赖本机仓库布局）：
 
 1. 把版本包内 `scripts/cert-build/` **整个目录**（或从 hub 仓拷 `scripts/cert-build/`）拷到目标环境（如 `/opt/sdp/cert/`）——
    `cert-create.sh` 按自身所在目录**同目录**调用 `self-signed-ca-cert.sh`，只拷单文件必失败。

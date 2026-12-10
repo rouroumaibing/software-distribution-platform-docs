@@ -157,7 +157,7 @@ kind 测试床 gate（原四条改写为测试床可验证形态）：
 3. **版本自证**：runner 升级后 `targets.agent_version` 展示新版本；
 4. **向后兼容**：旧 runner 连新 hub 冒烟不回归（E2E 三流水线全绿）。
 
-测试床构成：kind 集群 + ingress-nginx（canary 权重注解的执行体）+ demo 应用 v1/v2 双 Deployment + 循环 curl 合成流量。测试床本身是部署脚手架（env 仓），不是产品代码。
+测试床构成：kind 集群 + ingress-nginx（canary 权重注解的执行体）+ demo 应用 v1/v2 双 Deployment + 循环 curl 合成流量。测试床本身是部署脚手架（pytest 部署用例搭建），不是产品代码。
 
 ## 9. 已裁定项（原「未决项」，拍板）
 

@@ -13,7 +13,7 @@
 
 ## 0. 执行摘要
 
-云上验收的**唯一自动化入口**是 `env/test/gate-cloud.sh`——它只编排、不部署、不清理，
+云上验收入口：pytest 仓用例（四步 E2E 已全部转译为 pytest：api 契约冒烟 / 取消重跑 / canary / example-release；env 仓 `test/` 随 env 仓退役，`gate-cloud.sh` 编排由 pytest 全量收集取代——它只编排、不部署、不清理，
 串行执行四步 E2E（`e2e-smoke.sh` → `e2e-cancel-rerun.sh` → `e2e-canary.sh` → `e2e-example-release.sh`），
 只认结尾 `RESULT: PASS=n FAIL=m` 行判定（FAIL>0 / 无 RESULT 行 / 非零退出即停），证据落
 `gate-evidence/<UTC>/`。脚本已固化（语法 + 参数解析 + RESULT 判定已验），**但从未在云上实跑**。
@@ -28,7 +28,7 @@
 3. **本地已闭环 ≠ 云上已闭环**。网关后端 TLS（A–F）、OIDC 冷启动重试等已在本地 kind 验证，
    云上是另一次独立验收，需按本文逐项重跑确认。
 
-一次通过的标准动作序：`§1 重建环境 → §2 跑 gate-cloud.sh → §3 逐项确认 → §4 收证据 → 回填本文勾选栏`。
+一次通过的标准动作序：`§1 重建环境 → §2 跑 pytest 验收集（四步 E2E 转译用例 + 协调/运维用例，全量 collect 为门） → §3 逐项确认 → §4 收证据 → 回填本文勾选栏`。
 
 ---
 
@@ -38,11 +38,11 @@
 | --- | --- | --- | --- |
 | P0-1 | 云上环境是否已重建 | `sdp-workflow` / `harbor` / `sdp-run` 三命名空间存在，工作负载 Running，PVC Bound | `kubectl get ns,pods,pvc -A`；归零则按 `FIDELITY` §6 注记重跑 `hce-2.0-64bit-deploy.sh` → `run.sh` → `example/nginx-canary` |
 | P0-2 | 网关与 DNS/证书链 | Gateway Programmed，8443→443 listener，harbor/www 内网 DNS 解析正确，自签 CA 已分发全节点 | `FIDELITY` §6 行 60-67；`shared/NETWORKING-GATEWAY.md` |
-| P0-3 | gate-cloud.sh 可运行 | 四步脚本齐备；`--only=smoke` 能跑出 `RESULT` 行 | `env/test/gate-cloud.sh`；`ls e2e-*.sh` 见 4 个脚本 |
-| P0-4 | 令牌与访问参数 | TOKEN 留空时动态换取可用；BASE/KC_ISSUER/KC_* 与云上实际一致（云上 issuer 无 8443 端口） | `gate-cloud.sh` 变量入口；`KC_ISSUER=https://www.sdpworkflow.com/keycloak/realms/sdp` |
+| P0-3 | pytest 验收集可运行 | 四步 E2E 转译用例 + 协调/运维用例 collect 全过；契约冒烟用例能跑出 `RESULT` 行 | pytest 仓 `pytest TestCase/ --collect-only`；env 仓 `gate-cloud.sh` 已随 env 退役，编排职责由 pytest 全量收集取代 |
+| P0-4 | 令牌与访问参数 | TOKEN 留空时动态换取可用；BASE/KC_ISSUER/KC_* 与云上实际一致（云上 issuer 无 8443 端口） | pytest `config.yaml`/`.env` 变量入口；`KC_ISSUER=https://www.sdpworkflow.com/keycloak/realms/sdp` |
 | P0-5 | 新 hub 镜像是否上云 | 若本次验收要覆盖 P0-1（OIDC 冷启动重试）修复，需确认云上 hub 镜像为含修复版本 | 本地已升 `v0.0.2`，证据见 `LOCAL-RUNTIME-ISSUES.md` §10；云上镜像另行决策（见 §3 P2-8） |
 
-> 执行策略：先 `./gate-cloud.sh --only=smoke` 打通前置，再跑全量四步。前者是后者的前置，不可换序。
+> 执行策略：先跑 pytest 契约冒烟打通前置，再跑全量验收集。前者是后者的前置，不可换序。
 
 ---
 
@@ -173,7 +173,7 @@
 - 网关：CCE 官方 Envoy Gateway 插件（EG configmap proxy requests 收敛至 500m/512Mi），ELB 内网地址经 `/etc/hosts` 指向 `www.sdpworkflow.com`。
 - 部署脚本：`deploy-without-harbor.sh`（PG 阶段、EG 资源预检、sdp-run 拉取凭据固化）+ `run.sh`（`--rollout-target-port` / `--rollout-image-pull-secret`）。
 
-### 8.3 本轮源码级修复（详见 env 仓库 `log/2026-11-24-cloud-gate-deploy.md`）
+### 8.3 本轮源码级修复（明细原记录于 env 仓 `log/2026-11-24-cloud-gate-deploy.md`；env 仓已下线，内容以本节与各仓变更历史为准）
 
 1. hub/keycloak chart 渲染 `imagePullSecrets`（SWR 私有仓库拉取凭据）。
 2. keycloak realm：admin credential `temporary:false`、`requiredActions:[]`（password grant 直通）。
@@ -209,3 +209,4 @@
 | 2026-11-23 | 首次成文。汇总 docs 仓库 60+ 文档 + 三份交付报告的待确认项；确立 P0/P1/P2 分级；归档两份失效论证文档到 `docs/old/`；就地修正若干失效表述与数字。 |
 | 2026-11-24 | 云上 gate 实跑完成并全绿（§7 勾选、§8 回填）：四步 PASS + 协调框架多副本验证通过；记录部署形态、七项源码级修复与遗留 open 项。 |
 | 2026-11-24 | 勾选栏勘误：§7 P1 十项中实跑仅覆盖 #8/10、#25/29 部分，其余验收未执行，勾选改回未勾并注明；新增 §8.6 负发现（CCE EG CRD 不识别 streamIdleTimeout → G1 配置层失效；O-25 首登强制改密被 gate 临时旁路）。 |
+| 2026-12-10 | env 仓退役收口：云上验收入口与编排职责由 env 仓 `gate-cloud.sh` 改为 pytest 仓全量收集（§开场、标准动作序、P0-3/P0-4、执行策略现状同步；§7/§8 为 2026-11-24 实跑历史记录保留） | 用户裁定 env 仓完全移除不影响；四步 E2E 已全部转译 pytest |
