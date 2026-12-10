@@ -110,8 +110,21 @@ func BuildUpgradeJobSpec(opID, ns, image string) (*batchv1.Job, error)
 //     → op=succeeded("installed via enrollment")
 
 // internal/target/service —— 超时对账器（复用 ticker 模式）
+//   queued：claimable op（exec/upgrade）在在线 target 上滞留 queued 超 10min
+//     → op=failed("claim timeout: target online (runner <版本>) but op queued …")
+//     （只观察事实：在线判定 = targets.status=online 且心跳 5min 内新鲜；离线
+//     target 的 op 保持重连 drain 语义；install 不参与——由 enroll 对账收口。
+//     滚动升级混合窗自愈：新 runner 一 claim，op 离开 queued，sweep 永远看不到）
+//   dispatched：claim 交付丢失兜底，超 5min 无 running 上报 → op=failed
 //   upgrade op running 超 15min 且 targets.last_seen_at 未前进 → op=failed("upgrade timeout")
-//   （幂等：仅对 running 态操作，终态不可变——IsValidAgentOpTransition 已守卫）
+//   （幂等：仅对未终态操作，终态不可变——IsValidAgentOpTransition 已守卫）
+
+// runner internal/agentops —— 拉取失败快速显影
+//   exec Job 等待循环每 tick 检查 pod Waiting 原因（ErrImagePull /
+//   ImagePullBackOff / CreateContainerConfigError）→ 带镜像名精确 failed，
+//   不再等 backoffLimit=0 下永远到不了的 JobFailed 或整体超时兜底
+//   自升级 Job 加 patch 前有界观察窗：kubectl 镜像拉取失败 → 精确 failed
+//   （patch 未应用 ⇒ failed 语义无歧义）；容器 running 即退出，终态仍归 hub 对账
 ```
 
 ### 4.3 console 消费
@@ -148,3 +161,4 @@ func BuildUpgradeJobSpec(opID, ns, image string) (*batchv1.Job, error)
 | 2026-10-20 | 设计裁定：§6.2 升级镜像"必须预先存在于 harbor"改为"必须预先存在于目标镜像仓库（默认 harbor）"，明确 registry 经 `HARBOR_REGISTRY` / `SDP_RUNNER_IMAGE` 可配置为其他兼容 OCI Distribution 的仓库，harbor 仅默认实现、非强制依赖 | 用户裁定镜像仓库不应强制绑定 Harbor 产品/API |
 | 2026-12-04 | 文档优化：§1 重写为「现状 + 核心方案」结论先行；upgrade 执行半程已落码的状态信息自正文移入本表——hub `cmd/hub/agentop_dispatcher.go` 放行 exec+upgrade，runner `internal/agentops/handler.go` `BuildUpgradeJobSpec` + `upgrade_job_test.go` 落码，验收数据源 = runner-reflux-spec §5 身份帧；install 按 §2.1 裁定维持 enroll 对账收口 | 文档优化轮：结论先行 + 正文状态叙述收口到变更历史 |
 | 2026-12-10 | §4.2 投递轨切换：upgrade 载荷改经 HTTP claim（Kind=agent_op）领取，ledger 占坑 queued→dispatched，组装器更名 `agentOpPayloadAssembler`；upgrade 超时对账对象含 claim 交付丢失兜底（dispatched 超 5min 判 failed） | agent_op 派发与 dispatch_jobs 统一为 notify+claim 双轨，WS 载荷推送轨整体退役（coordination-design §2.6） |
+| 2026-12-10 | §4.2 投递轨超时语义补全（残余项 v2 裁定）：queued 滞留观察式 sweep（在线 target 超 10min 未 claim → failed 报事实，无版本推断、无能力常量，滚动混合窗自愈）+ runner 侧拉取失败快速显影（exec 等待循环 / 升级 Job patch 前观察窗）；备货拉取链 SWR→公网→节点缓存，busybox/kubectl 均 fail-closed（bitnami 无 library 前缀的公网引用同步修正） | 钢人裁定：创建时版本门控会在滚动升级瞬态窗内假拒绝，事前拦截让位事中快速显影；hub→harbor 凭据型 preflight 引入误报依赖被否 |
