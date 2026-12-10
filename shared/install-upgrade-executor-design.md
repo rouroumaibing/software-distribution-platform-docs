@@ -95,12 +95,13 @@ erDiagram
 func BuildUpgradeJobSpec(opID, ns, image string) (*batchv1.Job, error)
 ```
 
-### 4.2 hub 侧（派发放行 + 双对账）
+### 4.2 hub 侧（claim 投递 + 双对账）
 
 ```go
-// cmd/hub/agentop_dispatcher.go —— Dispatch() 放行 upgrade
-//   op.OpType == AgentOpUpgrade → buildPayload（Detail=version 原样透传）→ gw.DispatchAgentOp
-//   op.OpType == AgentOpInstall → 仍 return nil（不派发，等 enroll 对账）
+// cmd/hub/agentop_payload_assembler —— claim 时组装载荷（coordination §2.6）
+//   op.OpType == AgentOpUpgrade → buildPayload（Detail=version 原样透传）
+//     → runner 经 HTTP claim（Kind=agent_op）领取，ledger 占坑 queued→dispatched
+//   op.OpType == AgentOpInstall → 不进 claim 候选（等 enroll 对账）
 
 // internal/gateway/agentinfo.go（reflux spec §5 落点）—— 两个对账钩子:
 //   onAgentInfo(payload): 若 pending upgrade op 存在且 payload.AgentVersion==op.Detail
@@ -146,3 +147,4 @@ func BuildUpgradeJobSpec(opID, ns, image string) (*batchv1.Job, error)
 | 2026-10-08 | v1 初稿 | PLANS.md O-1 由「留守」转「落实」：用户确认 kind 环境可验证；install 采用 enroll 对账方案绕开鸡生蛋，upgrade 复用 exec Job 模式 |
 | 2026-10-20 | 设计裁定：§6.2 升级镜像"必须预先存在于 harbor"改为"必须预先存在于目标镜像仓库（默认 harbor）"，明确 registry 经 `HARBOR_REGISTRY` / `SDP_RUNNER_IMAGE` 可配置为其他兼容 OCI Distribution 的仓库，harbor 仅默认实现、非强制依赖 | 用户裁定镜像仓库不应强制绑定 Harbor 产品/API |
 | 2026-12-04 | 文档优化：§1 重写为「现状 + 核心方案」结论先行；upgrade 执行半程已落码的状态信息自正文移入本表——hub `cmd/hub/agentop_dispatcher.go` 放行 exec+upgrade，runner `internal/agentops/handler.go` `BuildUpgradeJobSpec` + `upgrade_job_test.go` 落码，验收数据源 = runner-reflux-spec §5 身份帧；install 按 §2.1 裁定维持 enroll 对账收口 | 文档优化轮：结论先行 + 正文状态叙述收口到变更历史 |
+| 2026-12-10 | §4.2 投递轨切换：upgrade 载荷改经 HTTP claim（Kind=agent_op）领取，ledger 占坑 queued→dispatched，组装器更名 `agentOpPayloadAssembler`；upgrade 超时对账对象含 claim 交付丢失兜底（dispatched 超 5min 判 failed） | agent_op 派发与 dispatch_jobs 统一为 notify+claim 双轨，WS 载荷推送轨整体退役（coordination-design §2.6） |

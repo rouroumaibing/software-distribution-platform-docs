@@ -615,10 +615,10 @@ targets ──1:N──▶ environments   (environments.target_id，NOT NULL)
 
 | 表 | 语义 |
 | --- | --- |
-| `agent_ops` | hub 发给 runner 的操作台账（`exec` / `install` / `upgrade`）。状态机 **`queued → running → succeeded\|failed`**，只前进、终态不可变（runner 非法流转 hub 拒 409，`IsValidAgentOpTransition`）。`detail` 为 **text**（migration 0018 拓宽，exec 脚本可超 1KiB，派发 payload 逐字携带）。仅 **exec 创建即派发**（离线留守、重连排水补派）；install/upgrade **留守 queued**——执行器依赖 §9.9 bootstrap 流程（install 引导鸡生蛋：目标无 runner 连接则 op 无处投递；upgrade 需图表来源 + 自升级 SA 权限），属接入引导特性（§16.5 裁定） |
+| `agent_ops` | hub 发给 runner 的操作台账（`exec` / `install` / `upgrade`）。状态机 **`queued → dispatched → running → succeeded\|failed`**（`pending_approval` 为 upgrade 审批闸前置态），只前进、终态不可变（runner 非法流转 hub 拒 409，`IsValidAgentOpTransition`）。`detail` 为 **text**（migration 0018 拓宽，exec 脚本可超 1KiB，payload 逐字携带）。交付走「WS notify + HTTP claim」双轨（coordination §2.6）：**exec 创建即通知、upgrade 审批通过后通知**，runner 经 claim 领取（Kind=`agent_op`，queued→dispatched CAS 占坑，载荷 claim 时组装）；install **留守 queued**——经 enroll 对账完成（首连即安装成功），不进 claim 候选；`dispatched` 超 5min 无 running 上报由 `SweepDispatchTimeouts` 判 failed（交付丢失兜底） |
 | `agent_op_logs` | runner 流式回传的输出分片（`op_id` / `seq` / `stream` / `chunk`），seq 由 hub 按到达顺序分配。落库使晚连接 / 断线重连的 SSE 订阅者可完整重放——与 run 侧 `TaskRunLog` 同一契约（migration 0018） |
 
-exec 的两条执行路径（runner `internal/agentops`）：`agent` access 用 runner 自身 in-cluster 凭据；`kubeconfig` access 由 hub 在派发时解密 `KubeCredRef` 凭据随 payload 下发——**runner 是直连执行器、合法需要该访问**，信任边界 = 已认证 gateway WS（记录在案；hub 自身仍零 client-go）。执行形态一律为目标集群内 **Job（`sh -c`）**：K8s 原生留痕 + batchv1 超时语义；Job 完成后 TTL 1h 自动回收（持久审计在 hub 侧）。
+exec 的两条执行路径（runner `internal/agentops`）：`agent` access 用 runner 自身 in-cluster 凭据；`kubeconfig` access 由 hub 在 claim 组装时解密 `KubeCredRef` 凭据随 payload 下发——**runner 是直连执行器、合法需要该访问**，信任边界 = 已认证的 gateway 传输（claim HTTP 与 WS 同源鉴权；hub 自身仍零 client-go）。执行形态一律为目标集群内 **Job（`sh -c`）**：K8s 原生留痕 + batchv1 超时语义；Job 完成后 TTL 1h 自动回收（持久审计在 hub 侧）。
 
 > **协议裁定（为什么是专用消息）**：`agent_op` / `agent_op_status` / `agent_op_log` 三类消息**不复用** run 侧 `status_update` / `log_chunk`——hub 的两个既有 handler 分别直写 `pipeline_runs` 表、按 `PipelineRunName` 索引落日志，混入 op 语义会污染两条既有管道的状态与索引路径。三类回传与 run 侧**表形状**同构（见上表），但**管道隔离**。
 

@@ -206,11 +206,11 @@ flowchart LR
 
 **投递传输方向裁定（已落地）**：dispatch_jobs 投递采用「WS 通知 + HTTP 拉取」混合——
 
-- runner 经网关向**任意** hub 实例 `POST claim` 领取 dispatch_jobs 到期行：PG 单源 + `MarkDispatching` 占坑幂等，批量领取按 runner 容量背压；claim 响应携带 `Kind`，runner 按 Kind 把 payload 路由到对应 handler（apply spec 与五类控制指令各自成路，控制指令不会误入 apply 通道）；
+- runner 经网关向**任意** hub 实例 `POST claim` 领取到期行（dispatch_jobs 与 agent op 同一端点）：PG 单源 + 占坑幂等（dispatch_jobs `MarkDispatching`、agent op `queued→dispatched` CAS），批量领取按 runner 容量背压；claim 响应携带 `Kind`，runner 按 Kind 把 payload 路由到对应 handler（apply spec、五类控制指令与 agent op 各自成路，控制指令不会误入 apply 通道）；
 - WS 下行只发轻量 `notify_jobs`「有活」通知，**丢失无害**：低频轮询兜底，只影响延迟不影响正确性；
 - WS 连接亲和不再是投递正确性依赖（连接表不参与 claim 路径），分片映射只承担负载分布、不绑定连接归属。
 
-**切换 story（已完成）**：WS 载荷推送轨已整体退出（gateway 五个推 payload 方法退役，`DispatchAgentOp` 除外——agent_op 不进 dispatch_jobs，仍推送，留待自身 ShardSource story）；dispatch_jobs 由 runner claim 直取，**已退出 hub 侧 ShardSource 消费候选**。hub 侧 `ShardSource` 首挂候选为 agent_op 派发、升级/审批超时扫描，首挂对象与分片维度**待后续 story 裁定**，本设计不预设。
+**首挂裁定（已落地，2026-12-10）**：WS 载荷推送轨已整体退役（gateway 全部推 payload 方法删除）——agent_op（exec/upgrade）与 dispatch_jobs 同型改走「WS 通知 + HTTP claim」：agent op 载荷在 claim 时组装（`agentOpPayloadAssembler`），ledger 以 `queued→dispatched` CAS 占坑，claim 响应携带 `Kind="agent_op"` 由 runner 路由到 agentops handler；派发交付丢失兜底（`SweepDispatchTimeouts`，dispatched 超 5min 判 failed）与升级/审批超时扫描共用 master 门控。hub 侧 `ShardSource` **首挂对象为零**：agent_op 派发的正确性维度是连接无关的 claim 轨（分片维度在此语义不成立——分片映射不绑定连接归属），超时扫描幂等且 master 门控已兜底；分片队列框架保留为通用能力（未挂接主路径），待未来出现「无连接亲和、行级独立、量大」的工作单元再裁定挂接。
 
 **控制指令同队列（已落地）**：审批决策、rollout pause/promote/rollback、rerun、cancel、审批超时自动拒绝五类控制指令同样落 dispatch_jobs（`Kind` 列区分 payload 类型，与 apply 共用表、状态机与投递路径）：接收控制请求的任意 hub 实例建 job 并在本地持连接时即时发 notify 信号，否则由持有连接的副本经 pending-delivery pump 在一个 tick（1s）内发信号；runner 离线时通知丢失无害，job 由 claim 轮询兜底领取。**WS 连接亲和不再是控制指令的正确性依赖**——控制面与数据面在投递路径上统一收口。Runner 侧按 claim 响应的 `Kind` 分发到对应 handler（WS 帧 handler 与 claim 路径共用同一注册表），与 hub 直写路径天然幂等兼容。`Redispatch` 的 `LatestByRun` 只回 apply 类 job，控制指令不会被误重放为 run spec。
 
@@ -438,7 +438,7 @@ drain 例程（HTTP 与 SIGTERM 共用，固定层级序）：
 | 可测试性 | `Acquire` 四分支（行缺/自持/空持/超时）+ 并发行锁串行化可 PG 单测；角色循环可用 fake LeaseStore 单测；双集群接管可两实例 + 断网模拟 e2e |
 | 可调试性 | 角色跃迁（升/降 master、进/出 leader）打 INFO 带原因；续约轮 debug 日志；`coord_leases`/`coord_workers` 可直接 SQL 巡检——可观测入口天然存在 |
 
-**软门禁结论**：设计闭环，可进入实现排期。显式待定项两项：① hub 侧 `ShardSource` 首挂业务与分片维度（§2.6；dispatch_jobs 经传输方向裁定改由 runner claim 直取，首挂候选为 agent_op 派发 / 超时扫描，后续 story 裁定）；② 上报端点 pod 网络边界假设不成立时的鉴权补强。
+**软门禁结论**：设计闭环，可进入实现排期。显式待定项两项：① hub 侧 `ShardSource` 首挂业务与分片维度（§2.6；**2026-12-10 已裁定**——dispatch_jobs 与 agent op 均经 claim 轨直取、超时扫描 master 门控兜底，首挂对象为零，框架保留为通用能力）；② 上报端点 pod 网络边界假设不成立时的鉴权补强。
 
 ## 6. 变更历史
 
@@ -453,3 +453,4 @@ drain 例程（HTTP 与 SIGTERM 共用，固定层级序）：
 | 2026-12-04 | 文档优化：§1 补核心方案一句话结论；§2.6 两段超长段落重排为结构化列表（内容不变） | 文档优化轮：结论先行 + 流程核心可读性 |
 | 2026-12-10 | §2.6 补控制指令同队列现状：approve/rollout/rerun/cancel/审批超时五类控制指令收编 dispatch_jobs（Kind 列 + tryDeliver 按 Kind 分发 + enqueueControlJob 即时投递/pump 兜底），ErrRunnerOffline 从控制指令契约中退役；Redispatch 防误重放过滤 apply；runner 侧零改动 | 多副本 E2E 暴露控制动作 ERR.09503003（请求落在未持 runner WS 的副本）——问题定义修正：WS 亲和是症状，根因是控制指令被建模为点对点 RPC 且与数据面混用通道。跨领域调研评估过五族方案（粘滞哈希/注册表反代/指令中继 outbox/广播/外置网关）并双向钢人推翻两次初判（指令中继建新表被否→注册表反代被否→定稿收编既有 dispatch_jobs：零新基础设施、滞留/重试/重连 drain 白拿、runner 端 handler 幂等兼容）；hub 63804e9 落地 |
 | 2026-12-10 | §2.6 切换 story 完成：投递定稿为「notify_jobs 轻量通知 + HTTP claim 直取」——gateway 五个推 payload 方法退役（DispatchAgentOp 除外），tryDeliver 退化为 notify shim（零状态写入），ClaimForTarget 成为权威投递轨并携带 Kind 供 runner 按 Kind 分发 handler（修复 claim 轨未适配控制指令、会把 approve/cancel 等误喂 apply handler 的缺口）；dispatch_jobs 正式退出 hub 侧 ShardSource 消费候选 | WS 亲和待定项收口：第一性原理=载荷（数据）不应走 WS（信号通道），per-pod 连接表因此进入正确性路径（跨域同型：Kafka consumer pull / PG LISTEN-NOTIFY——信号与数据分层）；设计真源 §2.6 早已裁定目标态，本轮执行切换而非新设计。通知丢失只损失一个 claim 轮询周期的延迟，连接表从正确性依赖降级为延迟优化；hub 787c6d7 / runner f7cf097 |
+| 2026-12-10 | §2.6 首挂裁定完成：agent_op（exec/upgrade）与 dispatch_jobs 同型改走「WS notify + HTTP claim」——载荷 claim 时组装（agentOpPayloadAssembler），ledger queued→dispatched CAS 占坑，Kind="agent_op" 进同一 claim 响应，WS DispatchAgentOp 退役；新增 dispatched 状态与 SweepDispatchTimeouts（5min 交付丢失兜底）；升级/审批超时扫描维持 master 门控。ShardSource 首挂对象裁定为零，待定项①关闭，分片队列框架保留为通用能力 | agent_op 派发的正确性维度是连接无关的 claim 轨（分片映射不绑定连接归属，分片挂接语义不成立）；超时扫描幂等且 master 门控已兜底，ShardSource 挂接属过度设计。hub/runner/console 三仓 build+test 全绿 |
