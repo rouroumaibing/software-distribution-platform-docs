@@ -59,4 +59,27 @@
 - 默认：读 `localStorage` → 无则 `prefers-color-scheme`。
 - 灰阶自检：原型内置"灰阶模式"开关（`filter: grayscale(1)`），一键验证 S4。
 
+### 9.7 玻璃质感视觉层（桌面端）
+
+**判端**：console 是桌面端应用——鼠标 / 触控板输入、宽视口多栏、左侧常驻导航；窄屏仅做响应式收缩，不作为移动端产品交付。因此采用桌面容器配方（连续侧栏 + 顶栏收口），不引入底部胶囊导航与拇指操作布局。
+
+**四层材质分家（同 Z 轴组只保留一层透光玻璃）**
+
+| 层 | 角色 | 落地位置 | 基线参数 |
+| --- | --- | --- | --- |
+| Z0 | 天光底 | `body` | 极淡冷光 / 暖光各一处（浓度 0.10–0.18）+ 1.8% 内联 SVG `feTurbulence` 纸纹；深色底近黑 + 极弱冷光 |
+| Z1 | 安静阅读卡 | `.card` / `.btn-pearl` | 浅色 `rgba(255,255,255,.82)`、深色 `rgba(255,255,255,.05)`；单层 1px 微暗边 + 双层柔影；禁宽白 `inset` 塑料倒角 |
+| Z2 | 毛玻璃托底 | 左栏 / 顶栏 / 通知与个人中心浮层 | 左栏 `blur(36px)` 一整片连续、顶栏 `blur(64px)` 视觉收口、浮层 `blur(32px)`；均带微噪点 |
+| Z3 | 表镜玻璃控件 | `.lg-rim` / `.lg-btn`（搜索、主题、通知） | 静止近透明；1px 45° 亮棱靠 `mask-composite: exclude` 切出；仅 `pointermove` 写入 `--mx/--my` 后交互态追光 |
+
+**禁玻璃叠玻璃**：顶栏本身已为 Z2，故 `.topbar .lg-btn` 关闭 `backdrop-filter`，只保留亮棱与追光；卡片内不叠第二层透光玻璃。全屏视觉主角控制在 1–3 处，其余卡片保持中性干净。
+
+**桌面容器**：左栏 268px（折叠 64px）连续毛玻璃从顶到底，图标锁死 20×20 槽、所有文字左缘钉在同一垂线；顶栏 56px；主区 24px 内边距 + 1280px 限宽。选中项为胶囊高亮，不用 3px 竖条。
+
+**排版与对齐**：四档字阶——主角数字 30px / 字重 400 / 行高 1.02 / `margin-left:-2px` 抵消字形留白、页标题 28px、正文 14px、辅助 11–12px；全局 `font-variant-numeric: tabular-nums`。4/8px 令牌 `--sp-1`…`--sp-8`（4 / 8 / 12 / 16 / 20 / 24 / 32）；组内紧（2–4px）< 行距（12px）< 卡外留白（16–24px）。控制台主角数字保持 30px 而非移动端大数字档，以维持 KPI 卡片四列并排的信息密度。
+
+**安全底座**：`100dvh`、`viewport-fit=cover`、`overscroll-behavior: contain`、`-webkit-tap-highlight-color: transparent`、`:focus-visible` 2px 描边；`prefers-reduced-motion` 关闭装饰动效；`prefers-reduced-transparency` 关闭全部 `backdrop-filter` 并把 `--glass-*` 回退实底；图标统一内联 SVG 线宽 1.8，不用 Emoji；字体只用开源 Inter / Noto Sans SC，无外链字体；用户输入不拼 `innerHTML`。窄屏（≤768px）输入框字号提到 16px，避免触摸聚焦放大整页。
+
+**事实源**：令牌与控件配方在 console 仓 `src/styles/tokens.css`，布局在 `src/layout/MainLayout.vue`；原型 `CONSOLE-UI-prototype.html` 为交互示意，与设计文档同为派生物，手改生成块（`// @sdp-contract BEGIN/END`）会被 `pnpm contract:check` 判 FAIL。
+
 ---
