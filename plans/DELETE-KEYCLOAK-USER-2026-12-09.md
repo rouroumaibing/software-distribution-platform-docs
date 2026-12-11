@@ -1,6 +1,6 @@
 # Hub 补齐用户 / 用户组删除能力设计（平台管理面生命周期）
 
-> **来源**：`console/features/ui-05-page-layouts.md` §7.14 M1「用户与组管理」（平台产品能力，用户/组全生命周期）；`shared/ACCOUNT-PERMISSION-MODEL.md` §5.3（主体键 = token `sub` / 组路径）与 §14（D3 重估：hub 经 KC Admin 代理提供目录）；`permission.ts` `directoryApi.users/groups`；pytest 仓 `docs/automation/business-scenario-plan.md` N8 是**下游受益方之一**，不是本设计动机。
+> **来源**：`console/features/ui-05-page-layouts.md` §7.14 M1「用户与组管理」（平台产品能力，用户/组全生命周期）；`shared/ACCOUNT-PERMISSION-MODEL.md` §5.3（主体键 = token `sub` / 组路径）与 §14（D3 重估：hub 经 KC Admin 代理提供目录）；`permission.ts` `directoryApi.users/groups`；pytest 仓业务场景规划缺口 N8 是**下游受益方之一**，不是本设计动机。
 > **权威关系**：行为规格以本文档为准；状态由 `plans/PLANS.md` 维护；页面规格以 ui-05 §7.14 M1 为准（`/org:` 组只读禁令同源于此）；主体语义以 `shared/ACCOUNT-PERMISSION-MODEL.md` §5.3 为准。
 > **状态**：**hub + console 代码已落地，本地 gate 全绿**；云上真删与 token 失效窗口【未运行验证】。pytest 清理仍为软禁用，升级硬删除另立一轮。
 > **范围**：hub 目录代理补用户与用户组两条 DELETE 路由（含组删除 handler）、修复级联装配；console 补 `directoryApi` 删除方法与页面删除入口；pytest 清理待上述 gate 通过后另行升级硬删除。**不做**：org-scoped 删除路径的行为变更、`/org:` 载体组删除、自审与高危自保护规则。
