@@ -114,7 +114,7 @@ OIDC 里有两个相关角色，本项目**分别落在两端**：
 
 | 角色 | 干什么 | 本项目是谁 |
 | --- | --- | --- |
-| **OIDC Client**（Relying Party） | 发起登录跳转、用 code 换 token、刷新令牌、登出 | **console**（`sdp-console`：public + PKCE，**无 secret**） |
+| **OIDC Client**（Relying Party） | 发起登录跳转、用 code 换 token、刷新令牌、登出 | **hub**（以登录 client `sdp-console`：public + PKCE、**无 secret**；PKCE verifier 与令牌均由 hub 持有，浏览器只见 session cookie——AUTH-ARCHITECTURE.md BFF 模型） |
 | **Resource Server** | **只校验**已签发的 access token，据此决定放不放行 | **hub**（本节） |
 
 因此 hub **不参与**：登录跳转、`authorization_endpoint`、`token_endpoint`、code 交换、refresh、`end_session_endpoint`。它只需要 **issuer + JWKS**。
@@ -170,7 +170,7 @@ OIDC 里有两个相关角色，本项目**分别落在两端**：
 
 | 环节 | 归属 |
 | --- | --- |
-| 登录跳转 / code 换 token / 刷新 / 静默续期 / RP-initiated logout | **console**（oidc-client-ts，用 `authorization_endpoint` / `token_endpoint` / `end_session_endpoint`） |
+| 登录跳转 / code 换 token / 刷新 / 静默续期 / RP-initiated logout | **hub**（`/api/v1/auth/*` 端点；hub 持 PKCE verifier 与令牌，用 `authorization_endpoint` / `token_endpoint` / `end_session_endpoint`） |
 | 校验 access token | **hub**（本节） |
 | 签发 token / 轮换签名密钥 | **Keycloak**（hub 只读公钥，轮换对 hub 无感） |
 | 登出后的会话清理 | **无** —— hub **无会话、无状态**，「登出」在 hub 侧不存在 |
@@ -308,14 +308,14 @@ Pending ──► Approved ──► （写入绑定，带 expires_at）
 
 | # | 规范 |
 | --- | --- |
-| 1 | **不做认证**、**应用代码不据 token 声明做任何授权判定**（含隐藏/置灰菜单、路由守卫、功能开关）；`oidc-client-ts` 库级解析（renew / expiry / Bearer 注入）不可避免、不在红线范围；`user.expired` 仅用于登录态 UX，每次 API 调用由 hub 重校验，不构成安全边界 |
-| 2 | **登录跳转交给 Keycloak**（**由 console 触发** OIDC 跳转 —— console 即 OIDC Client，§2.4.1；hub 不参与跳转、不换 code）；拿到 token 后保存（localStorage 或由后端置 Cookie），保存方式见 §12 D5 |
+| 1 | **不做认证**、**应用代码不据 token 声明做任何授权判定**（含隐藏/置灰菜单、路由守卫、功能开关）；BFF 模型下浏览器不持 KC token，红线自动成立；每次 API 调用由 hub 重校验，不构成安全边界 |
+| 2 | **登录跳转交给 Keycloak**（由 **hub** 触发 OIDC 跳转并持 PKCE verifier、换 code——hub 是 BFF 会话权威，AUTH-ARCHITECTURE.md；console 不持 token，登录态 = httpOnly session cookie，保存方式见 §12 D5） |
 | 3 | 后端提供 **`GET /api/userinfo`** 返回当前用户的**角色 / 组织** |
 | 4 | 前端**只用它**隐藏/置灰按钮与菜单 —— **仅此而已** |
 
 **红线**：前端不得出现任何形如 `if (token.roles.includes('admin'))` 的授权判断。
 
-> 现状：console 用 `oidc-client-ts` 的 `UserManager` 作 OIDC client（库级解析 token 不可避免，用于 renew / Bearer 注入 / 登录态判断）；身份展示读 `profile`，授权相关展示（角色/组织）**应**改从 `/api/userinfo` 取（§10 #13 / Task 10）。红线只禁止应用代码据 token 做授权判定。
+> 现状：console 走 BFF 会话模型（不持 KC token，登录 / 强制改密经 hub `/api/v1/auth/*`）；授权相关展示（角色/组织）从 `/api/userinfo` 取（§10 #13）。红线只禁止应用代码据 token 做授权判定。
 
 ---
 
@@ -352,7 +352,7 @@ Pending ──► Approved ──► （写入绑定，带 expires_at）
 | 10 | 审计中间件 + `audit_log` | **已落地**：`middleware/audit.go` 只记写操作 + `audit.Reporter`；业务零手写 | ✅ **已落地** | §6 |
 | 11 | 权限申请审批 + 到期 | **已落地**：`permission_requests` 状态机 + 审批写绑定（带 `expires_at`）+ 到期**回收作业**（`BindingReaper`） | ✅ **已落地** | §7 |
 | 12 | `GET /api/userinfo` | **已落地**：`handler/userinfo.go`（subject / username / groups / orgs / roles） | ✅ **已落地** | handler |
-| 13 | 前端不据 token 做授权决策 | 安全语义已达成：app 无 `if token.roles.includes` 类授权判断（403 全交后端）；`oidc-client-ts` 库级解析不可避免（renew / Bearer）；残留 = 个人中心误读 `profile.realm_access` 角色 + `/api/userinfo` 未消费 → 裁定角色/组织改从 `/api/userinfo` 取（`profile` 仅留身份展示，Task 10） | ⚠️ → ✅ 安全语义达成；残留闭合中 | console |
+| 13 | 前端不据 token 做授权决策 | 已随 BFF 收口闭合：浏览器不持 KC token，app 无 `if token.roles.includes` 类授权判断（403 全交后端）；角色/组织展示从 `/api/userinfo` 取 | ✅ **已落地** | console |
 | 14 | 强制点全覆盖 | 组件作用域路由经 `wrap()` 挂**两层**（a 资源归属 + b RBAC）；平台级路由挂 `RequirePlatformPermission`；`:id` 为 pipeline/run 时先反查 owning component | ✅ **已收口** | middleware |
 | 15 | 平台级授予可达 | `platform_role_bindings` 端点已注册（`/platform-roles`、`/platform-role-bindings`）；**内置平台角色与组绑定由 hub 启动幂等写入 DB**（`permission/service` 的 `EnsureBuiltinPlatformRBAC`，随 `AutoMigrate` 后执行；已存在则不覆盖），角色名 `platform-admin` 与前端 L1 守卫、realm 角色同名；种子 `09_rbac_multiorg.sql` 作等价兜底。播种以**自然键**判重——角色按 `name`、绑定按 `(subject_type, subject_id, platform_role_id)`，主键交数据库 `gen_random_uuid()` 生成，平台权限播种不在代码或 SQL 里预置固定 UUID；角色 `name` 以唯一约束兜底并发，绑定以生效判重 + 读写竞态复查保持一致语义（不加全表唯一约束，避免与 `expires_at` 过期重授冲突）。组绑定 `/sdp-admin` → `platform-admin`，realm JSON 已建该组并预置 `admin` 入组；console 平台权限管理页已落地（`PlatformAdminView`） | ✅ **已完成（C-10）** | handler + realm CM + 启动初始化 ✅ |
 | 16 | 对接走 **OIDC 标准流程**（discovery + JWKS 验签） | `coreos/go-oidc/v3` v3.20.0 已引入；`NewAuthenticator` = `oidc.NewProvider` + `provider.Verifier` | ✅ | — |
@@ -439,6 +439,7 @@ Pending ──► Approved ──► （写入绑定，带 expires_at）
 
 | 日期 | 决策 | 内容 |
 | --- | --- | --- |
+| 2026-12-11 | **§2.4/§8/§10 同步 BFF 现口径 + realm 预置 client 收紧** | console 已于 2026-11 迁至 BFF 会话（hub 持 PKCE verifier 与令牌，浏览器只见 session cookie），本文 §2.4.1 OIDC Client 归属、§2.4.6 令牌生命周期归属、§8 规范 #1/#2、§10 #13 此前仍为 oidc-client-ts 旧模型口径，与同仓 AUTH-ARCHITECTURE.md 冲突；本轮按现状改写（git 证据：console 移除 oidc-client-ts 完成于 921a477 2026-11-23，本文档最后同步于 6bc5593 2026-11-03，实现落地后无对账）。同轮收紧 realm 预置 `sdp-backend` client：`directAccessGrantsEnabled=false`、`redirectUris` 清空，client secret 由占位星号字面量轮换为强字面量（详见 KEYCLOAK.md 变更历史同日条目） |
 | 2026-12-11 | **dev 认证模式删除，鉴权恒装（fail-closed）** | §2.4.5 的关闭开关一侧废止：hub 不再有 `AuthDisabled()`/dev 模式，`AuthModeDev`/`DevSubject` 删除，`user_context.go` 不再为无 claims 请求 stamp 伪主体；`Validate` 必查 `KEYCLOAK_ISSUER` + `KEYCLOAK_ADMIN_CLIENT_SECRET`（缺失启动失败）。§4 两段鉴权链与 §11 平台守卫恒装，main.go 全部 `auth != nil` 条件装配解包。根因处置：存量 `owner_sub="dev"` 403 的病根是"缺省允许静默降级出假身份"，而非数据本身（存量已于 2026-12-10 清库重建） |
 | 2026-11-16 | **内置平台 RBAC 播种移除固定 UUID，改自然键幂等 + 数据库生成主键** | 双向钢人结论：固定 UUID（`f100…0001` 角色 / `f300…0001` 绑定）在当前架构下不构成可利用漏洞（授权由 `RequirePlatformPermission(user:manage)` 强制，ID 不参与认证；有权限者可 `GET /platform-roles` 枚举，无权限者请求在 handler 前即 403；能写绑定者已具备 `user:manage`，可自建全 actions 角色，"猜 ID"不在任何攻击链上），但属于应消除的纵深防御缺陷：高权对象有永不变、跨环境通用、零权限可读源码常量的稳定靶心。裁定改造：平台权限播种（代码与 `09_rbac_multiorg.sql` 的 `platform_roles`/`platform_role_bindings` 段）不再预置固定 UUID；角色按 `name`、绑定按 `(subject_type, subject_id, platform_role_id)` 自然键判重，主键交 `gen_random_uuid()`。`component_roles` 的 `f2` 固定段保留（`06_permissions.sql` 的演示绑定按 ID 引用，且属演示数据而非高权标识）。存量库按自然键命中既有行，ID 原样保留，无需迁移。配套给 `platform_roles.name` 补唯一约束（对齐 `component_roles` 的内置名全局唯一范式，兜底多副本竞态）；绑定表不加全表唯一约束——它与既有 `expires_at` 过期重授语义冲突（`ExistsActive` 只挡生效重复、过期后允许重投），改为复用 `ExistsActive` 判重 + 写失败后复查。同步更新 `09_rbac_multiorg.sql` 与单测。 |
 | 2026-11-16 | **内置平台权限初始化改由 hub 启动时写库（消除手工导 SQL 依赖）** | 实测本地 kind 重建后 `platform_roles`/`platform_role_bindings` 两表为空、`userinfo.roles:null`、所有页面跳 `/forbidden`——根因是 §10 #15 的平台角色/组绑定只由 `09_rbac_multiorg.sql` 提供，而 `deploy-local.sh` 不导入 conf SQL，种子从不生效（2026-10-27 那条「psql 导入后 403→200」是手工补的，重建即丢）。裁定：hub 启动在 `AutoMigrate` 后经 `permission/service.EnsureBuiltinPlatformRBAC` 幂等写入内置角色 `platform-admin`（全动作，对齐前端 L1 守卫与 realm 角色名）+ 组绑定 `/sdp-admin` → `platform-admin`，已存在不覆盖；`09_rbac_multiorg.sql` 保留为等价兜底。至此「默认内容由代码初始化写库」而非外部手工导 SQL，环境重建不再产生零权限死角。 |

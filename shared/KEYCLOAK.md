@@ -247,7 +247,7 @@ realm 由 [`templates/keycloak-realm-configmap.yaml`](https://github.com/rouroum
 
 ## 6. 与 console、hub 的交互逻辑
 
-> **认证架构已迁移到 BFF 模型**（hub 是会话权威，浏览器不持 KC token）：完整架构、端点契约、强制改密闭环、三坑约束见 [shared/AUTH-ARCHITECTURE.md](AUTH-ARCHITECTURE.md)。本节的 KC↔console 时序图与「当前状态」表描述的是旧「浏览器持 token + oidc-client-ts」模型，作为历史参考保留；旧模型已被 AUTH-ARCHITECTURE.md 取代，新实现以该文为准。本节「realm 角色不参与授权」「授权 = hub DB 绑定行」两条结论与鉴权强制点 id 反查（backlog B-18）**仍然有效**。
+> **认证架构已迁移到 BFF 模型**（hub 是会话权威，浏览器不持 KC token）：完整架构、端点契约、强制改密闭环、三坑约束见 [shared/AUTH-ARCHITECTURE.md](AUTH-ARCHITECTURE.md)。本节 KC↔console **时序图**描述的是旧「浏览器持 token + oidc-client-ts」模型，作为历史参考保留；本节其余部分（当前状态块、配置表、权威代码位置表）为现状口径。旧模型已被 AUTH-ARCHITECTURE.md 取代，新实现以该文为准。本节「realm 角色不参与授权」「授权 = hub DB 绑定行」两条结论与鉴权强制点 id 反查（backlog B-18）**仍然有效**。
 
 **设计原则（见 [README §5.2](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/README.md)）**：**Keycloak 只管身份 + 组**；业务授权与审批全部落 hub（app 内 RBAC + 审批表）。Keycloak 不是授权中心。
 
@@ -306,7 +306,7 @@ realm 由 [`templates/keycloak-realm-configmap.yaml`](https://github.com/rouroum
 | hub 接线 | [`cmd/hub/main.go`](https://github.com/rouroumaibing/software-distribution-platform-hub/blob/main/cmd/hub/main.go) | auth 恒开：`auth.Middleware()` 无条件挂载；组件级路由包 `RequireResourceOwnership` + `RequirePermission` |
 | hub 配置 | [`internal/config/config.go`](https://github.com/rouroumaibing/software-distribution-platform-hub/blob/main/internal/config/config.go) | `KEYCLOAK_ISSUER`（**必填**，缺失启动失败）、`KEYCLOAK_ADMIN_CLIENT_SECRET`（**必填**，缺失启动失败）、`KEYCLOAK_CLIENT_ID`（默认 `sdp-console`，登录 client）、`KEYCLOAK_RESOURCE_CLIENT_ID`（默认 `sdp-backend`，资源 client，hub 校验 `azp`/`aud`）、`LOGIN_MODE`（默认 `default`，协议层登录模式初值） |
 | 历史迁移 | [`migrations/0003_keycloak_auth.sql`](https://github.com/rouroumaibing/software-distribution-platform-hub/blob/main/migrations/0003_keycloak_auth.sql)（其中 `users` 表已不存在——建表被 `0015` 迁移 DROP） | hub **不存本地用户**（认证无库操作），身份主体只有 token `sub`（绑定按 `sub`/组解析） |
-| console 登录 | [`console/src/stores/auth.ts`](https://github.com/rouroumaibing/software-distribution-platform-console/blob/main/src/stores/auth.ts) | oidc-client-ts，Authorization Code + PKCE，`VITE_*` 运行时配置 |
+| console 登录 | [`console/src/stores/auth.ts`](https://github.com/rouroumaibing/software-distribution-platform-console/blob/main/src/stores/auth.ts) | BFF 会话模型：登录页经 hub `/api/v1/auth/*` 端点（Flow A 密码直登 / Flow B code 交换），浏览器只持 httpOnly session cookie、不持 KC token（AUTH-ARCHITECTURE.md） |
 | console 图配置 | [`build/console/.../templates/config.yaml`](https://github.com/rouroumaibing/software-distribution-platform-console/blob/main/build/console/charts/software-distribution-platform-console/templates/config.yaml) | chart `auth.*` → `config.js` 的 `window.__APP_CONFIG__` |
 
 **❗ 当前状态：认证恒开（无运行时开关），必配项缺失即失败**
@@ -350,9 +350,9 @@ E2E 证据（全部经网关 https 或 hub API 实测）：discovery 通告 issu
 | **`admin`（realm `sdp`，console 登录用，bootstrap）** | `admin` / **`sdp@12345`**（**临时密码**，预置 `temporary: true` / 存量集群以 `UPDATE_PASSWORD` requiredAction 强制首次改密） | 预置在 realm JSON（`templates/keycloak-realm-configmap.yaml`）的 `users[]`。<br>① **改密（推荐）**：控制台 → realm `sdp` → Users → `admin` → Credentials → Set password（改完不必动 chart，重启也不回滚）；<br>② **改预置值**：改 realm JSON 的 `credentials[].value` 后，**删掉 realm `sdp` 再 `helm upgrade`** —— `--import-realm` 对已存在的 realm / 用户不覆盖；<br>③ **加用户**：同样在 `users[]` 增补，或直接在控制台建。 |
 | **realm 普通用户（其他）** | 未预置 | hub 侧**无任何开户动作**（users 表已删，认证不落库、主体 = token `sub`），但用户须先在 Keycloak 里存在——手工建用户 / 改密：控制台 `https://www.sdpworkflow.com/keycloak/admin/`（或端口转发后 `http://localhost:8080/keycloak/admin/`）→ realm `sdp` → Users。 |
 | **服务账号 `service-account-sdp-backend`** | 凭 `sdp-backend` 客户端 secret | 控制台 → Clients → `sdp-backend` → Credentials 查看/重置。 |
-| **console 登录** | 无 client secret | public client + PKCE，**不需要** secret。 |
+| **console 登录** | 无 client secret | 登录经 hub BFF（`/api/v1/auth/*`）；`sdp-console` public client 无 secret，PKCE verifier 由 hub 持有（AUTH-ARCHITECTURE.md D4）。 |
 
-> ⚠️ `admin` / `sdp@12345`（master 与 realm `sdp` 两处）与 realm JSON 里 `sdp-backend` 的 `secret: "**********"` 都是**开发默认值**，生产务必替换为强凭据并经 Secret 注入（至少把 `KEYCLOAK_ADMIN_PASSWORD` 改成 `valueFrom.secretKeyRef`）。console 登录说明页（`/login-hint`）会把预置账号批注为「**临时初始密码，仅供首次登录，登录后请立即重置**」并提供 Keycloak 账户控制台（`{issuer}/account`）重置入口；展示值由 console chart values `auth.loginHintUser` / `auth.loginHintPassword`（经 config.js `VITE_LOGIN_HINT_USER/PASSWORD` 注入）提供，**与 realm JSON 同源、改动须两处同步**，生产可置空隐藏凭证块。
+> ⚠️ `admin` / `sdp@12345`（master 与 realm `sdp` 两处）与 realm JSON 里 `sdp-backend` 的 client `secret`（同一字面量 = pytest `.env` 的 `SDP_BACKEND_CLIENT_SECRET`，改动须两处同步）都是**开发默认值**，生产务必替换为强凭据并经 Secret 注入（至少把 `KEYCLOAK_ADMIN_PASSWORD` 改成 `valueFrom.secretKeyRef`）。console 登录说明页（`/login-hint`）会把预置账号批注为「**临时初始密码，仅供首次登录，登录后请立即重置**」并提供 Keycloak 账户控制台（`{issuer}/account`）重置入口；展示值由 console chart values `auth.loginHintUser` / `auth.loginHintPassword`（经 config.js `VITE_LOGIN_HINT_USER/PASSWORD` 注入）提供，**与 realm JSON 同源、改动须两处同步**，生产可置空隐藏凭证块。
 >
 > ⚠️ 两个 `admin` 是**不同 realm 的两个账号**：`master` 的那个能管 Keycloak 本身（管理台），realm `sdp` 的那个只是 console 的业务账号。dev 刻意用同一口令便于记忆，**改密时务必看清当前 realm**，改错 realm 会出现「密码明明改了却登不上」。
 >
@@ -440,6 +440,7 @@ kill %1 2>/dev/null
 
 | 日期 | 变更内容 | 原因 |
 |---|---|---|
+| 2026-12-11 | **BFF 口径收尾 + sdp-backend client 收紧 + client secret 轮换**：§6 权威代码位置表 console 登录行与 §7 console 登录行改为 BFF 会话口径，banner 明确「时序图 = 历史参考，当前状态块 / 配置表 / 权威表 = 现状」；§7 警告行不再复制 secret 字面值，改指 pytest `.env` 同源；realm 预置 `sdp-backend` client `directAccessGrantsEnabled=false`、`redirectUris` 清空（hub 仅经 client_credentials SA 与 RFC 8693 token exchange 消费，无密码 grant / 浏览器流——`auth/handler/handler.go` 的 `PasswordGrant` 只打登录 client）；client secret 由占位星号字面量轮换为强字面量（与 pytest `.env` `SDP_BACKEND_CLIENT_SECRET` 同步，realm 预置字面量模式不变） | 占位符串充当生产凭据、旧模型文档口径与代码冲突均为诊断确认的缺陷；远端环境已清空、无存量集群受影响 |
 | 2026-12-11 | **删除 dev 认证模式，auth 恒开 + fail-closed**：hub `AuthModeDev`/`DevSubject` 移除（`user_context.go` 不再为无 claims 请求 stamp 伪主体），`Validate` 必查 `KEYCLOAK_ISSUER` + `KEYCLOAK_ADMIN_CLIENT_SECRET`（缺失启动失败）；main.go 全部 `auth != nil` / `kcAdmin != nil` 裸挂分支解包为恒挂守卫；两端 chart 对认证必配键加 `required`（缺任一 helm install 失败）；`setupBFFAuth` 恒挂 BFF 会话层 | 存量 `owner_sub="dev"` 假主体 403 问题的根因处置：认证模式曾被建模成可静默降级的运行时开关（缺省即无鉴权 + 假身份写持久化字段），裁定按生产环境运行——不再存在"未配置也能跑"的降级通道 |
 | 2026-11-04 | 同步认证架构两层设计裁定：① 双 client 模型——`sdp-console`=登录 client（浏览器）、`sdp-backend`=资源 client（hub 经 token-exchange 二次签发并验签其令牌），旧的「hub 不需要单独 client / 复用 console client ID」结论作废；② hub `auth.keycloakClientId` 由 `sdp-console` 改为 `sdp-backend`（与 console 的 `sdp-console` 刻意不同）；③ 新增 §8c：token-exchange 权限走 deploy-local.sh 运行时幂等补丁（不在静态 realm JSON 预置）；④ 新增 §7.2：新建用户 `CreateUser` 改 `temporary=false`（与 bootstrap admin 的 `temporary:true` 区分）；⑤ §5 客户端表 / §6 时序 / §6.5 澄清同步双 client 模型 | 两层设计定版（AUTH-ARCHITECTURE.md 变更历史 D2 推翻 / D7-D10），KEYCLOAK.md 须与认证架构单一真源一致 |
 | 2026-11-03 | 新增 §8b：account client 补 `aud=account` audience mapper（KC 26.7.4 内置缺陷——roles scope audience-resolve 排除自身 client，account 控制台自身 token aud=null → 控制台全 API 401，症状 "Server responded with an invalid status"）；deploy-local.sh stage_components 落幂等自动补丁（实测：删 mapper → 重跑重建 → GET /account/ 200） | 用户浏览器实测报错；master 原生 realm 复现排除种子问题，定位为版本内置缺陷 |
