@@ -303,36 +303,36 @@ realm 由 [`templates/keycloak-realm-configmap.yaml`](https://github.com/rouroum
 | --- | --- | --- |
 | hub 令牌校验中间件 | [`internal/middleware/auth.go`](https://github.com/rouroumaibing/software-distribution-platform-hub/blob/main/internal/middleware/auth.go) | 走 **OIDC 标准流程**（discovery → JWKS → 验签）+ 校验 `azp`/`aud` == `KEYCLOAK_RESOURCE_CLIENT_ID`（= `sdp-backend`，资源 client）；读取 `sub`/`preferred_username`/`email`/`groups` |
 | hub 用户上下文 | [`internal/middleware/user_context.go`](https://github.com/rouroumaibing/software-distribution-platform-hub/blob/main/internal/middleware/user_context.go) | 把验签后的 claims 写进请求上下文：**主体 = token `sub`**、组 = `groups` claim；**刻意不碰数据库** |
-| hub 接线 | [`cmd/hub/main.go`](https://github.com/rouroumaibing/software-distribution-platform-hub/blob/main/cmd/hub/main.go) | `AuthDisabled()` 为假才挂 `auth.Middleware()`；组件级路由包 `RequirePermission` |
-| hub 配置 | [`internal/config/config.go`](https://github.com/rouroumaibing/software-distribution-platform-hub/blob/main/internal/config/config.go) | `KEYCLOAK_ISSUER`（空=关闭鉴权）、`KEYCLOAK_CLIENT_ID`（默认 `sdp-console`，登录 client）、`KEYCLOAK_RESOURCE_CLIENT_ID`（默认 `sdp-backend`，资源 client，hub 校验 `azp`/`aud`）、`LOGIN_MODE`（默认 `default`，协议层登录模式初值） |
+| hub 接线 | [`cmd/hub/main.go`](https://github.com/rouroumaibing/software-distribution-platform-hub/blob/main/cmd/hub/main.go) | auth 恒开：`auth.Middleware()` 无条件挂载；组件级路由包 `RequireResourceOwnership` + `RequirePermission` |
+| hub 配置 | [`internal/config/config.go`](https://github.com/rouroumaibing/software-distribution-platform-hub/blob/main/internal/config/config.go) | `KEYCLOAK_ISSUER`（**必填**，缺失启动失败）、`KEYCLOAK_ADMIN_CLIENT_SECRET`（**必填**，缺失启动失败）、`KEYCLOAK_CLIENT_ID`（默认 `sdp-console`，登录 client）、`KEYCLOAK_RESOURCE_CLIENT_ID`（默认 `sdp-backend`，资源 client，hub 校验 `azp`/`aud`）、`LOGIN_MODE`（默认 `default`，协议层登录模式初值） |
 | 历史迁移 | [`migrations/0003_keycloak_auth.sql`](https://github.com/rouroumaibing/software-distribution-platform-hub/blob/main/migrations/0003_keycloak_auth.sql)（其中 `users` 表已不存在——建表被 `0015` 迁移 DROP） | hub **不存本地用户**（认证无库操作），身份主体只有 token `sub`（绑定按 `sub`/组解析） |
 | console 登录 | [`console/src/stores/auth.ts`](https://github.com/rouroumaibing/software-distribution-platform-console/blob/main/src/stores/auth.ts) | oidc-client-ts，Authorization Code + PKCE，`VITE_*` 运行时配置 |
 | console 图配置 | [`build/console/.../templates/config.yaml`](https://github.com/rouroumaibing/software-distribution-platform-console/blob/main/build/console/charts/software-distribution-platform-console/templates/config.yaml) | chart `auth.*` → `config.js` 的 `window.__APP_CONFIG__` |
 
-**❗ 当前状态：两端代码就绪，但开关默认关着（本期有意）**
+**❗ 当前状态：认证恒开（无运行时开关），必配项缺失即失败**
 
 | 端 | 现状 | 依据 |
 | --- | --- | --- |
-| console | `auth.authDisabled: "true"` —— 跳过 Keycloak，直接进已登录态 | console chart `values.yaml` 的 `auth:` 段 |
-| hub | `auth.keycloakIssuerUrl` 默认为**空** → 渲染出 `KEYCLOAK_ISSUER=""` → `AuthDisabled()` 为真 → 不挂鉴权中间件 + dev 用户自动供给 | hub chart `values.yaml` 的 `auth:` 段 → `deployment-hub.yaml` env（已透传） |
+| console | 产物不带任何认证开关；chart `auth.*` 三键 `required`，缺任一 helm install 失败 | console chart `values.yaml` 的 `auth:` 段 + `templates/config.yaml` |
+| hub | `Validate` 启动即校验：`KEYCLOAK_ISSUER` / `KEYCLOAK_ADMIN_CLIENT_SECRET` 缺任一 fail-fast；chart 模板同样 `required` | hub `internal/config/config.go` `Validate()` + chart `templates/deployment-hub.yaml` |
 
-**要打开鉴权**（两处需同时改）：
+**部署必配项**（两端 chart 都要填）：
 
-1. **console**：`auth.authDisabled: "false"`，并填 `keycloakIssuerUrl`、`keycloakClientId: sdp-console`（**登录 client**）、`keycloakRedirectUri`（本地 = `https://www.sdpworkflow.com:8443/auth/callback`）。
-2. **hub**：设 `auth.keycloakIssuerUrl`（填 console 用的**同一个** issuer）；`auth.keycloakClientId` 须设为 **`sdp-console`**（登录 client，与 console 一致——同一份 values 两端共用）；`auth.resourceClientId` 设为 **`sdp-backend`**（资源 client，hub 校验会话令牌 `azp`/`aud` 用它，与登录 client 刻意不同，这是 BFF 二次签发的需要）。模板透传为 `KEYCLOAK_ISSUER` / `KEYCLOAK_CLIENT_ID` / `KEYCLOAK_RESOURCE_CLIENT_ID` / `LOGIN_MODE`；另透传 `KEYCLOAK_ADMIN_CLIENT_SECRET`（org 载体组预置 + IDP CRUD，取值 = realm JSON 里 `sdp-backend` 的 secret 字面量）。
+1. **console**：`keycloakIssuerUrl`、`keycloakClientId: sdp-console`（**登录 client**）、`keycloakRedirectUri`（本地 = `https://www.sdpworkflow.com:8443/auth/callback`）。
+2. **hub**：设 `auth.keycloakIssuerUrl`（填 console 用的**同一个** issuer）；`auth.keycloakClientId` 须设为 **`sdp-console`**（登录 client，与 console 一致——同一份 values 两端共用）；`auth.resourceClientId` 设为 **`sdp-backend`**（资源 client，hub 校验会话令牌 `azp`/`aud` 用它，与登录 client 刻意不同，这是 BFF 二次签发的需要）；`auth.adminClientSecret`（org 载体组预置 + BFF 登录 + 目录代理，取值 = realm JSON 里 `sdp-backend` 的 secret 字面量）。模板透传为 `KEYCLOAK_ISSUER` / `KEYCLOAK_CLIENT_ID` / `KEYCLOAK_RESOURCE_CLIENT_ID` / `KEYCLOAK_ADMIN_CLIENT_SECRET` / `LOGIN_MODE`。
 3. **双 client 一致性**：console 用 `sdp-console` 登录、hub 用 `sdp-backend` 验签，这是 BFF 二次签发的设计需要，**两者 clientId 取值不同是正确态**；唯一的硬约束是**两端 issuer 必须一字不差**（见 §3 键名对齐）。
 4. **前置（已完成）**：keycloak 的 `keycloak.ingress` 已关，路由走 Envoy Gateway 的 keycloak HTTPRoute（同域名 `www.sdpworkflow.com`、前缀 `/keycloak`、TLS 复用 `console-ingress-tls`）；`http.relativePath` 已同步为 `/keycloak`，`proxy.mode` 已修为 `xforwarded`（见 §3 坑 4/坑 5）。
 
 ### 6.5 真对接已落地（本地 kind 全链 E2E 通过）
 
-由 pytest 部署用例默认开启（`SKIP_AUTH=1` 退回 dev 姿态），**issuer 三方一字不差** = `https://www.sdpworkflow.com:8443/keycloak/realms/sdp`：
+由 pytest 部署用例的 `helm_extra_sets` 显式注入（`auth.*` 六键，见 pytest `config.yaml`），**issuer 三方一字不差** = `https://www.sdpworkflow.com/keycloak/realms/sdp`：
 
 | 侧 | 配置 | 关键点 |
 | --- | --- | --- |
 | Keycloak | `keycloak.hostname: "https://www.sdpworkflow.com:8443/keycloak"`（KC_HOSTNAME，完整 URL） | ⚠️ **路径必须带上 `/keycloak`**——实测 KC 不把 `http.relativePath` 追加到 KC_HOSTNAME 后面，不带路径时 issuer 通告成 `.../realms/sdp`，网关 `/keycloak` 前缀路由下不可达 |
 | 网关 | https listener 端口 **443** | issuer 推导不带端口，浏览器入口与 issuer 一致 |
 | hub | `auth.keycloakIssuerUrl`（同 issuer）+ 两个 dev-only 脚手架 | ① hostAliases 指 **envoy svc ClusterIP**（`auth.resolveHostIp`）——**不能指节点 IP**：pod 只能达 nodePort 30k 段，URL 的 `:8443` 对不上；② `auth.trustedCASecret: sdp-ca`（generic secret，key `ca.crt`，由 pytest 部署用例建）挂自签 CA + `SSL_CERT_FILE`（Go 系统信任池读该变量；注意不是 `console-tls`——那是 console nginx 用的三 key secret） |
-| console | `auth.authDisabled=false` + issuer/clientId(`sdp-console`)/redirectUri | ⚠️ helm `--set xxx=false` 解析成 **bool**，模板 `false \| default "true"` 会被 sprig 当零值顶掉——模板须先 `\| toString`（chart config.yaml 已修） |
+| console | `auth.*` 三键（issuer / clientId(`sdp-console`) / redirectUri），chart `required` | 认证恒开，产物不携带任何认证开关（旁路限定 vite dev server） |
 
 E2E 证据（全部经网关 https 或 hub API 实测）：discovery 通告 issuer 与配置一字不差；无 token 调 hub API 401（直连与走网关皆验）；带 token `GET /targets` 200、`POST /orgs` 201 且 KC 自动出现 `/org:e2e-auth` 组（provisioner 经公网 issuer 走 Admin API 全链）；console `config.js` 三键注入正确。
 
@@ -440,6 +440,7 @@ kill %1 2>/dev/null
 
 | 日期 | 变更内容 | 原因 |
 |---|---|---|
+| 2026-12-11 | **删除 dev 认证模式，auth 恒开 + fail-closed**：hub `AuthModeDev`/`DevSubject` 移除（`user_context.go` 不再为无 claims 请求 stamp 伪主体），`Validate` 必查 `KEYCLOAK_ISSUER` + `KEYCLOAK_ADMIN_CLIENT_SECRET`（缺失启动失败）；main.go 全部 `auth != nil` / `kcAdmin != nil` 裸挂分支解包为恒挂守卫；两端 chart 对认证必配键加 `required`（缺任一 helm install 失败）；`setupBFFAuth` 恒挂 BFF 会话层 | 存量 `owner_sub="dev"` 假主体 403 问题的根因处置：认证模式曾被建模成可静默降级的运行时开关（缺省即无鉴权 + 假身份写持久化字段），裁定按生产环境运行——不再存在"未配置也能跑"的降级通道 |
 | 2026-11-04 | 同步认证架构两层设计裁定：① 双 client 模型——`sdp-console`=登录 client（浏览器）、`sdp-backend`=资源 client（hub 经 token-exchange 二次签发并验签其令牌），旧的「hub 不需要单独 client / 复用 console client ID」结论作废；② hub `auth.keycloakClientId` 由 `sdp-console` 改为 `sdp-backend`（与 console 的 `sdp-console` 刻意不同）；③ 新增 §8c：token-exchange 权限走 deploy-local.sh 运行时幂等补丁（不在静态 realm JSON 预置）；④ 新增 §7.2：新建用户 `CreateUser` 改 `temporary=false`（与 bootstrap admin 的 `temporary:true` 区分）；⑤ §5 客户端表 / §6 时序 / §6.5 澄清同步双 client 模型 | 两层设计定版（AUTH-ARCHITECTURE.md 变更历史 D2 推翻 / D7-D10），KEYCLOAK.md 须与认证架构单一真源一致 |
 | 2026-11-03 | 新增 §8b：account client 补 `aud=account` audience mapper（KC 26.7.4 内置缺陷——roles scope audience-resolve 排除自身 client，account 控制台自身 token aud=null → 控制台全 API 401，症状 "Server responded with an invalid status"）；deploy-local.sh stage_components 落幂等自动补丁（实测：删 mapper → 重跑重建 → GET /account/ 200） | 用户浏览器实测报错；master 原生 realm 复现排除种子问题，定位为版本内置缺陷 |
 | 2026-10-22 | 设计裁定：keycloak 后端改真 HTTPS——`keycloak.extraEnv` 增 `KEYCLOAK_HTTPS_CERTIFICATE_FILE`/`KEYCLOAK_HTTPS_CERTIFICATE_KEY_FILE`（keycloakx 检测到该对 env 自动追加 `--https-*` 启动参数）、`extraVolumes/extraVolumeMounts` 挂 `hub-keycloak-tls` 到 `/etc/keycloak-tls`；`keycloak-httproute.yaml` 后端端口 80 → 8443 并新增 `BackendTLSPolicy`（target `hub-keycloak-http:8443`，CA=`hub-keycloak-tls`）；§4 验证命令与端口转发同步指向 8443 | 用户裁定 hub 与 keycloak 后端一并改真 TLS 并各配 BackendTLSPolicy；keycloak 证书由 cert-create.sh 新增 `hub-keycloak-http` 组件生成 |

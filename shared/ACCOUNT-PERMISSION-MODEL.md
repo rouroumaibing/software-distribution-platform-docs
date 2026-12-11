@@ -164,7 +164,7 @@ OIDC 里有两个相关角色，本项目**分别落在两端**：
 
 > 理由：**宁可不启动，也不接受无法验证的令牌。** 因此部署顺序上 **Keycloak 必须先 Ready**，hub 才起得来。
 
-反过来，`KEYCLOAK_ISSUER` 为**空**是**显式**的关闭开关（`AuthDisabled()` → dev 模式）。两者语义不同、勿混：**空 = 有意关闭；写了却连不上 = 启动失败**。
+反过来，`KEYCLOAK_ISSUER` 无关闭语义：auth 恒开（fail-closed），`KEYCLOAK_ISSUER` 或 `KEYCLOAK_ADMIN_CLIENT_SECRET` 缺失即 `Validate` 启动失败；**issuer 写了却连不上同样是启动失败**——两条路径都进不了任何"跳过校验"的降级通道。
 
 #### 2.4.6 令牌生命周期各环节归谁
 
@@ -411,7 +411,7 @@ Pending ──► Approved ──► （写入绑定，带 expires_at）
 6. **`isSystem` 服务端强制置 `false`**——调用方无法经 POST 伪造"不可改删"角色。
 7. **重复授予前置校验用 `ExistsActive`**（只看仍生效绑定）——否则一条今天过期的绑定会永久挡住重新授予。
 
-**资源归属空值语义**（双向钢人，唯一真正有争议点）：方案 A（严格 fail-closed）vs 方案 B（无组织即放行）——裁定 = **用「资源是否已登记归属」切开**：未登记 → 放行（上线零回归）；已登记 → 组织不相交或请求不带组织都拒（"登记归属"成为显式收紧动作，无需开关/迁移窗口）。配套：归属拒用独立错误 `errOutOfOrg`，不与 RBAC `errForbidden` 混用（两者修法不同：改归属行 vs 改角色绑定）。归属只在**组件粒度**登记，pipeline/run 经 `permLocator` 继承；dev 模式（auth==nil）两段守卫整体不装。
+**资源归属空值语义**（双向钢人，唯一真正有争议点）：方案 A（严格 fail-closed）vs 方案 B（无组织即放行）——裁定 = **用「资源是否已登记归属」切开**：未登记 → 放行（上线零回归）；已登记 → 组织不相交或请求不带组织都拒（"登记归属"成为显式收紧动作，无需开关/迁移窗口）。配套：归属拒用独立错误 `errOutOfOrg`，不与 RBAC `errForbidden` 混用（两者修法不同：改归属行 vs 改角色绑定）。归属只在**组件粒度**登记，pipeline/run 经 `permLocator` 继承；两段守卫恒装（auth 恒开，fail-closed）。
 
 **D3 删表三裁定**（第十四批）：①删表后授权闭环由**手输 `sub`** 补（管理员从 Keycloak 复制即可授权新人，不新增 hub 持有 KC 管理凭据的安全面；若出现"必须展示全量用户目录"的产品要求，按决策 §3.5 重估并独立评审）；②旧 `owner_user` 回填失败**留 NULL + `RAISE WARNING`**（owner override 只是绑定被删后的兜底，P3b 创建时的 `component-admin` 绑定不受影响）；③作者类列（approver/operator/createdBy 等 uuid 主体列）**一起切并清掉映射不到的残留**——残留旧 uuid 是"看似主体、实解析不到人"的值，比留白更危险。
 
@@ -439,6 +439,7 @@ Pending ──► Approved ──► （写入绑定，带 expires_at）
 
 | 日期 | 决策 | 内容 |
 | --- | --- | --- |
+| 2026-12-11 | **dev 认证模式删除，鉴权恒装（fail-closed）** | §2.4.5 的关闭开关一侧废止：hub 不再有 `AuthDisabled()`/dev 模式，`AuthModeDev`/`DevSubject` 删除，`user_context.go` 不再为无 claims 请求 stamp 伪主体；`Validate` 必查 `KEYCLOAK_ISSUER` + `KEYCLOAK_ADMIN_CLIENT_SECRET`（缺失启动失败）。§4 两段鉴权链与 §11 平台守卫恒装，main.go 全部 `auth != nil` 条件装配解包。根因处置：存量 `owner_sub="dev"` 403 的病根是"缺省允许静默降级出假身份"，而非数据本身（存量已于 2026-12-10 清库重建） |
 | 2026-11-16 | **内置平台 RBAC 播种移除固定 UUID，改自然键幂等 + 数据库生成主键** | 双向钢人结论：固定 UUID（`f100…0001` 角色 / `f300…0001` 绑定）在当前架构下不构成可利用漏洞（授权由 `RequirePlatformPermission(user:manage)` 强制，ID 不参与认证；有权限者可 `GET /platform-roles` 枚举，无权限者请求在 handler 前即 403；能写绑定者已具备 `user:manage`，可自建全 actions 角色，"猜 ID"不在任何攻击链上），但属于应消除的纵深防御缺陷：高权对象有永不变、跨环境通用、零权限可读源码常量的稳定靶心。裁定改造：平台权限播种（代码与 `09_rbac_multiorg.sql` 的 `platform_roles`/`platform_role_bindings` 段）不再预置固定 UUID；角色按 `name`、绑定按 `(subject_type, subject_id, platform_role_id)` 自然键判重，主键交 `gen_random_uuid()`。`component_roles` 的 `f2` 固定段保留（`06_permissions.sql` 的演示绑定按 ID 引用，且属演示数据而非高权标识）。存量库按自然键命中既有行，ID 原样保留，无需迁移。配套给 `platform_roles.name` 补唯一约束（对齐 `component_roles` 的内置名全局唯一范式，兜底多副本竞态）；绑定表不加全表唯一约束——它与既有 `expires_at` 过期重授语义冲突（`ExistsActive` 只挡生效重复、过期后允许重投），改为复用 `ExistsActive` 判重 + 写失败后复查。同步更新 `09_rbac_multiorg.sql` 与单测。 |
 | 2026-11-16 | **内置平台权限初始化改由 hub 启动时写库（消除手工导 SQL 依赖）** | 实测本地 kind 重建后 `platform_roles`/`platform_role_bindings` 两表为空、`userinfo.roles:null`、所有页面跳 `/forbidden`——根因是 §10 #15 的平台角色/组绑定只由 `09_rbac_multiorg.sql` 提供，而 `deploy-local.sh` 不导入 conf SQL，种子从不生效（2026-10-27 那条「psql 导入后 403→200」是手工补的，重建即丢）。裁定：hub 启动在 `AutoMigrate` 后经 `permission/service.EnsureBuiltinPlatformRBAC` 幂等写入内置角色 `platform-admin`（全动作，对齐前端 L1 守卫与 realm 角色名）+ 组绑定 `/sdp-admin` → `platform-admin`，已存在不覆盖；`09_rbac_multiorg.sql` 保留为等价兜底。至此「默认内容由代码初始化写库」而非外部手工导 SQL，环境重建不再产生零权限死角。 |
 | 2026-10-27 | **D3 重估闭卷（§3.5 触发条件成立）** | 用户拍板「用户/组生命周期管理进 console」（B 路线：console 统一管理）。落地：hub 经 **Keycloak Admin REST 代理**提供用户/组目录（`internal/keycloak` 扩展，SA 最小凭据集 `manage-users` / `query-groups`），console「用户与权限」页新增用户/组管理区（M1）；授权表单由「只列已绑定主体 + 手输 `sub`」升级为「**目录下拉 + 手输兜底**」。**不变项**：无本地 `users` 表；主体键 = token `sub`；鉴权路径零 Admin 调用；`/org:<slug>` 组织组由 `orgsvc` 自动管理、UI 只读。配套：UX 权威落 ui-05 §7.9（M1–M6），原型落 `CONSOLE-UI-prototype.html`「用户与权限」页与组件权限 Tab |

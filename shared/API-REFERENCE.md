@@ -9,7 +9,7 @@
 ## 0. 总览
 
 - **基路径**：`/api/v1`（由 `main.go` 的 `api := r.Group("/api/v1")` 统一承载）。除 Runner WebSocket 网关与本地制品签名路由外，**所有 REST 端点都在该组下**。本文 path 省略 `/api/v1` 前缀，与 `DATA-MODEL.md` 约定一致。
-- **鉴权**：生产模式经 Keycloak OIDC 中间件（`middleware.Authenticator` + `UserContext`）；dev 模式（`KEYCLOAK_ISSUER` 空）自动置备 dev 用户放行。组件级路由由 `RequirePermission` 包裹（dev 模式裸挂载）。
+- **鉴权**：Keycloak OIDC 中间件恒开（`middleware.Authenticator` + `UserContext`；fail-closed：`KEYCLOAK_ISSUER` / `KEYCLOAK_ADMIN_CLIENT_SECRET` 缺失即启动失败）。组件级路由由 `RequireResourceOwnership` + `RequirePermission` 双守卫包裹。
 - **Runner 网关**：`GET {GATEWAY_PATH}`（默认 `/gateway/ws`）WebSocket，Runner 拨入。**非 REST**，不计入下方清单。
 - **通用 CRUD 形状**：`services` / `targets` / `environments` 经 `common.RegisterCRUD[T]` 生成 `POST /x` · `GET /x/:id` · `PUT /x/:id` · `DELETE /x/:id`；列表端点是否额外暴露见各资源说明。`orgs` 是例外——显式注册（`org/handler/org.go`）：读写面挂 `api` 组，`DELETE /orgs/:id` 单独挂平台管理员组（删除是平台级高危动作）。
 
