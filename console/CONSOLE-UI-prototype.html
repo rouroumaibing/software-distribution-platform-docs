@@ -29,6 +29,8 @@
       新增平台管理台 / 组织工作台 / 操作台账三个入口页（左栏仅组织工作台条件可见，另两个从用户菜单 / 接入管理进入）。
   11) 2026-12-08 IA 重整（方案 A）：左栏 12 项 → 3 组 7 项（工作台 / 权限与审计 / 接入与环境）；
       认证设置并入「用户与权限」页签、集群权限并入「接入管理」页签；平台设置 / 升级审批 / 凭据管理收进平台管理台入口页。
+  12) 三类默认实体删除入口置灰：默认组织（slug=default）、默认 admin 组（path=/admin）、默认 admin 平台绑定（group + /admin）
+      在「用户与权限」各 Tab 显示置灰删除/移除链接并带 title 说明，点击不下发删除；非默认实体保留可用删除入口；hub 对三类默认实体的 DELETE 返回 403  ✔
   本契约仅用于生成后核对，核对后即弃。
 -->
 <style>
@@ -219,6 +221,7 @@ a{color:var(--accent);text-decoration:none;cursor:pointer}
 .btn-danger:hover:not(:disabled){border-color:var(--fail-fg)}
 .btn-sm{padding:5px 11px;font-size:12.5px;border-radius:8px}
 .link{color:var(--accent);font-weight:600;cursor:pointer;background:none;border:none;font-family:inherit;font-size:13px}
+.link-disabled{opacity:.35;cursor:not-allowed;pointer-events:none}
 .badge{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
 .badge .g{font-size:11px}
 .b-succ{background:var(--succ-bg);color:var(--succ-fg)}
@@ -1289,13 +1292,13 @@ const NOTIFICATIONS = [
 /* 「用户与权限」页（§7.14 M1）：hub 代理 Keycloak Admin 的用户/组目录（N-34）。
    sub 为示意缩写；/org: 前缀组由 hub orgsvc 随组织创建自动管理，UI 只读。 */
 const KC_USERS = [
-  {sub:'9f1c2b7e-…-a1', name:'张三', mail:'zhangsan@sdp.local', enabled:true,  groups:['/admins'], last:'09-14 19:02'},
-  {sub:'3d8a91f0-…-b2', name:'李四', mail:'lisi@sdp.local',      enabled:true,  groups:['/admins'], last:'09-14 18:40'},
+  {sub:'9f1c2b7e-…-a1', name:'张三', mail:'zhangsan@sdp.local', enabled:true,  groups:['/admin'], last:'09-14 19:02'},
+  {sub:'3d8a91f0-…-b2', name:'李四', mail:'lisi@sdp.local',      enabled:true,  groups:['/admin'], last:'09-14 18:40'},
   {sub:'7c5e22d4-…-c3', name:'王五', mail:'wangwu@sdp.local',    enabled:true,  groups:['/sdp-devs'],   last:'09-14 17:22'},
   {sub:'1a0f66c8-…-d4', name:'赵六', mail:'zhaoliu@sdp.local',   enabled:false, groups:['/sdp-devs'],   last:'09-13 10:05'},
 ];
 const KC_GROUPS = [
-  {path:'/admins',    members:3,  desc:'平台管理员（RBAC 组）', org:false},
+  {path:'/admin',     members:3,  desc:'平台管理员（RBAC 组）', org:false},
   {path:'/sdp-devs',      members:18, desc:'开发用户组',            org:false},
   {path:'/org:acme-corp', members:7,  desc:'组织 acme-corp · orgsvc 自动管理，UI 只读', org:true},
 ];
@@ -1642,7 +1645,7 @@ function pageAdminPerm(){
       <td><span class="chip mono">${esc(g.path)}</span>${g.org?' <span class="chip" title="由 hub orgsvc 随组织创建自动管理">组织组</span>':''}</td>
       <td class="mono">${g.members}</td>
       <td class="hint">${esc(g.desc)}</td>
-      <td style="text-align:right">${g.org?'<span class="hint">只读（/org: 保留前缀）</span>':`<button class="link" data-act="pam-group-members" data-i="${i}">成员管理</button>`}</td></tr>`).join('');
+      <td style="text-align:right">${g.org?'<span class="hint">只读（/org: 保留前缀）</span>':`<button class="link" data-act="pam-group-members" data-i="${i}">成员管理</button> · ${g.path==='/admin'?'<span class="link-disabled" title="默认 admin 组由系统管理，不可删除">删除</span>':`<button class="link" style="color:var(--fail-fg)" data-act="pam-group-del" data-i="${i}">删除</button>`}`}</td></tr>`).join('');
     body = `<div class="toolbar2"><span class="hint">组目录 · 组路径带前导斜杠（groups mapper full.path=true）；RBAC 绑定按组路径引用</span><div class="spacer"></div>
         <button class="btn btn-primary btn-sm" data-act="pam-group-new">＋ 新建组</button></div>
       <div class="card flush"><table class="table">
@@ -1655,9 +1658,10 @@ function pageAdminPerm(){
       <td><b>${esc(o.name)}</b></td>
       <td class="mono hint">${esc(o.slug)}</td>
       <td class="mono hint">${esc(o.created)}</td>
-      <td class="hint">载体组 /${esc(o.slug)}、/${esc(o.slug)}/admins 由系统自动维护</td></tr>`).join('');
+      <td class="hint">载体组 /${esc(o.slug)}、/${esc(o.slug)}/admins 由系统自动维护</td>
+      <td style="text-align:right">${o.slug==='default'?'<span class="link-disabled" title="默认组织由系统管理，不可删除">删除</span>':`<button class="link" style="color:var(--fail-fg)" data-act="pam-org-del" data-i="${i}">删除</button>`}</td></tr>`).join('');
     body = `<div class="toolbar2"><span class="hint">组织是 L2 业务实体（1:1 服务树）；组织载体组由 hub 随组织自动维护，不在用户组页管理</span></div>
-      <div class="card flush"><table class="table"><thead><tr><th>组织名</th><th>slug</th><th>创建</th><th>载体组</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+      <div class="card flush"><table class="table"><thead><tr><th>组织名</th><th>slug</th><th>创建</th><th>载体组</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
   } else if(tab==='bindings'){
     const bindRows = PLATFORM_BINDINGS.map((b,i)=>`<tr>
       <td><b>${esc(b.subject)}</b></td>
@@ -1665,7 +1669,7 @@ function pageAdminPerm(){
       <td><span class="chip mono">${esc(b.role)}</span></td>
       <td class="mono">${esc(b.expires)}</td>
       <td>${esc(b.grantedBy)}</td><td class="mono hint">${esc(b.grantedAt)}</td>
-      <td style="text-align:right"><button class="link" style="color:var(--fail-fg)" data-act="pam-bind-remove" data-i="${i}">移除</button></td></tr>`).join('');
+      <td style="text-align:right">${(b.subjectType==='group' && b.subject==='/admin')?'<span class="link-disabled" title="默认 admin 平台绑定由系统管理，不可解绑">移除</span>':`<button class="link" style="color:var(--fail-fg)" data-act="pam-bind-remove" data-i="${i}">移除</button>`}</td></tr>`).join('');
     body = `<div class="h2" style="margin-top:4px">平台绑定（platform_role_bindings）</div>
       <div class="toolbar2"><span class="hint">主体 = 用户 sub / 组路径（目录下拉，手输 sub 兜底）；有效期不允许默认永久挂账</span><div class="spacer"></div>
         <button class="btn btn-primary btn-sm" data-act="pam-bind-new">＋ 新增绑定</button></div>
@@ -2472,6 +2476,18 @@ document.getElementById('content').addEventListener('click', (e)=>{
       audit('张三','kc_user.reset_pwd',u.name,'触发改密流程（requiredActions=UPDATE_PASSWORD）');
       toast('已触发 '+u.name+' 的改密流程（明文不经过 console）'); } }
   else if(a==='pam-group-new') openPamGroupNew();
+  else if(a==='pam-group-del'){ const g=KC_GROUPS[+act.dataset.i];
+    if(g && g.path!=='/admin' && !g.org){
+      openModal(`<h3>删除用户组「${esc(g.path)}」？</h3>
+        <div class="mb">提交后端 <span class="mono">DELETE /keycloak/groups/:id</span>；默认 admin 组与组织载体组由系统管理，不可删除。</div>
+        <div class="modal-foot"><button class="btn btn-ghost" data-close>取消</button><button class="btn btn-danger" data-ok>确认删除</button></div>`,
+      ()=>{ KC_GROUPS.splice(+act.dataset.i,1); audit('张三','kc_group.delete',g.path,'删除用户组'); toast('已删除用户组 '+g.path+'（示意）'); render(); }); } }
+  else if(a==='pam-org-del'){ const o=ORGS[+act.dataset.i];
+    if(o && o.slug!=='default'){
+      openModal(`<h3>删除组织「${esc(o.name)}」？</h3>
+        <div class="mb">提交后端 <span class="mono">DELETE /orgs/:id</span>；默认组织由系统管理，不可删除。</div>
+        <div class="modal-foot"><button class="btn btn-ghost" data-close>取消</button><button class="btn btn-danger" data-ok>确认删除</button></div>`,
+      ()=>{ ORGS.splice(+act.dataset.i,1); audit('张三','org.delete',o.slug,'删除组织'); toast('已删除组织 '+o.name+'（示意）'); render(); }); } }
   else if(a==='pam-group-members') openPamGroupMembers(+act.dataset.i);
   else if(a==='pam-member-del'){ const g=KC_GROUPS[+act.dataset.g], u=KC_USERS[+act.dataset.u];
     if(g&&u){ u.groups=u.groups.filter(x=>x!==g.path);
@@ -2486,7 +2502,8 @@ document.getElementById('content').addEventListener('click', (e)=>{
         audit('张三','platform_role.delete',r.key,'删除自定义角色');
         toast('已删除角色 '+r.key); render(); }); } }
   else if(a==='pam-bind-new') openPamBindNew();
-  else if(a==='pam-bind-remove'){ const b=PLATFORM_BINDINGS[+act.dataset.i]; if(b){
+  else if(a==='pam-bind-remove'){ const b=PLATFORM_BINDINGS[+act.dataset.i];
+    if(b && !(b.subjectType==='group' && b.subject==='/admin')){
       openModal(`<h3>移除绑定「${esc(b.subject)}」？</h3>
         <div class="mb">取消其 <span class="mono">${esc(b.role)}</span> 平台角色。需 <span class="mono">user:manage</span>。</div>
         <div class="modal-foot"><button class="btn btn-ghost" data-close>取消</button><button class="btn btn-danger" data-ok>确认移除</button></div>`,
@@ -3156,7 +3173,7 @@ const PLATFORM_ROLES = [
 ];
 const PLATFORM_BINDINGS = [
   {id:'pb-1', subject:'张三',        subjectType:'user',  role:'admin',     expires:'永久',       grantedBy:'系统', grantedAt:'09-01'},
-  {id:'pb-2', subject:'/admins', subjectType:'group', role:'admin',     expires:'永久',       grantedBy:'张三', grantedAt:'09-02'},
+  {id:'pb-2', subject:'/admin',  subjectType:'group', role:'admin',     expires:'永久',       grantedBy:'张三', grantedAt:'09-02'},
   {id:'pb-3', subject:'/sdp-devs',   subjectType:'group', role:'platform-user', expires:'2026-12-31', grantedBy:'张三', grantedAt:'09-10'},
 ];
 const ORGS = [
