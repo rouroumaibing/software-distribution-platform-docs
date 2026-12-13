@@ -449,7 +449,8 @@
 - 密码语义：密码只存 Keycloak，console 不落库；创建与重置由 hub 生成 16 位临时口令（去易混字符），**响应返回一次**供管理员线下转交，`requiredActions=[UPDATE_PASSWORD]` 首登强制改密——「不存不显」指不持久、不二次查看。
 - 创建用户：弹窗（用户名 / email / 临时密码 / 所属组多选）→ hub 代理建 KC 用户 + `requiredActions=UPDATE_PASSWORD`（首登强制改密）。
 - 组管理：组列表（名称 / 成员数 / 描述）+ 建组弹窗 + 成员管理（加人 / 移人）。
-- **`/org:` 保留前缀组只读**：组织组由 hub `orgsvc` 随组织创建自动生成（`/org:<slug>`），UI 禁建 / 禁改 / 禁删 / 禁手工挂 RBAC 绑定，仅展示并提示来源——守住「组织不作 RBAC 主体」（ACCOUNT-PERMISSION-MODEL §5.3）。
+- **组织归属（org_members）**：创建用户 / 组**不携带组织**——归属由列表行「组织」弹窗显式绑定（选组织 + 角色 member/admin），落 hub `POST /org-memberships`；列表按 `GET /org-memberships` 全量关系渲染「所属组织」列；移除走 `DELETE /org-memberships/:id`。组织本体是独立 CRUD（`/orgs`）。运行时 `userinfo.orgs` / `userinfo.orgAdmins` 由 hub 从 `org_members` 解析（token groups 仅作 resolver 故障时的回落）。
+- **`/org:` 保留前缀组只读（存量 legacy）**：hub 不再随组织创建 Keycloak 载体组；存量 `/org:<slug>` 组仍禁建 / 禁改 / 禁删 / 禁手工挂 RBAC 绑定，仅展示并提示来源——守住「组织不作 RBAC 主体」（ACCOUNT-PERMISSION-MODEL §5.3）。
 
 **M2 平台级授权（对齐 `platform_role_bindings`）**
 

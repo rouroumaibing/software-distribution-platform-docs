@@ -43,12 +43,12 @@
 - **判定边界（不动式①）**：L1 只喂前端可见性。hub 鉴权路径**不消费** realm role（`conformance_test.go` 的 `TestConformance_NoRealmRoleConsumption` 门禁维持不变）。
 - **对账义务**：五角色须同步种入 hub `platform_roles`（`actions` 对齐各角色语义）。token 里的 L1 与 hub 绑定表的角色是**两份事实**，由对账暴露错位（菜单可见但 API 403，或反之）——错位是配置错误，不是设计行为。
 
-### 1.2 L2 组织角色 = attributes（决定组织内页面可见）
+### 1.2 L2 组织角色 = org_members（决定组织内页面可见）
 
-- **载体**：user / group 的 KC attributes，键 `org_admin`，值为组织名数组（多组织天然支持）：`"org_admin": ["<orgName>"]`。**不是 realm role**（坑 1）。
-- **进 token**：`sdp-console` 挂 user-attribute mapper（`org_admin` → 顶层 claim，multivalued）。
-- **判定**：前端路由守卫查「当前用户的 `org_admin` 含当前组织名」→ 放行 `/org/dashboard` 及组织作用域菜单。
-- **事实源**：组织创建时的 `annotations.org_manager`（§3）是唯一登记点——建组织时把 org_manager 同步写入该用户的 `org_admin` 属性；后续变更走组织注解更新（双向同步由 hub 编排，console 不直改 attributes）。
+- **载体**：hub `org_members` 表的 `role=admin` 行（多组织天然支持）。**不是 realm role**，也**不再是** KC user attribute（`org_admin` attribute 载体已废弃，不再写入）。
+- **进前端**：hub `GET /api/userinfo` 的 `orgAdmins` 字段——由 `UserContext` 从 `org_members` 解析（按 token `sub` + 组路径查询 role=admin 行的组织 slug）。
+- **判定**：前端路由守卫查「当前用户的 `orgAdmins` 含当前组织」→ 放行 `/org/dashboard` 及组织作用域菜单。
+- **事实源**：`org_memberships` 显式绑定 API（§3.2）——组织管理员把主体（user `sub` / 组路径）绑到组织并给 `admin` 角色；bootstrap admin 经 `/admin` 组路径由启动编排写入。
 
 ### 1.3 前端数据源
 
@@ -61,9 +61,8 @@
 1. **realm 预置**：五 realm role（§1.1）+ `sdp-console` client（已有，public + PKCE + directAccessGrants）。
 2. **hub 启动编排**（幂等，启动时执行）：
    - 建默认组织（DB `orgs` + 1:1 service tree）；
-   - 建默认组织的管理员子组 `/{org}/admins`（KC CreateSubGroup）；
-   - 把 bootstrap admin 用户加入 `/{org}/admins`。
-3. **bootstrap admin 语义不变**：`admin/sdp@12345` 首登强制改密（UPDATE_PASSWORD），改密后即为默认组织管理员（L2 `org_admin` 含默认组织名）+ `admin`（L1）。
+   - 把 bootstrap admin 的主组路径 `/admin` 以 `subject_type=group`、`role=admin` 写入 `org_members`——L2 管理员维度由此表解析，不经 Keycloak。
+3. **bootstrap admin 语义不变**：`admin/sdp@12345` 首登强制改密（UPDATE_PASSWORD），改密后即为默认组织管理员（L2：`org_members` role=admin，经 `/admin` 组绑定生效）+ `admin`（L1）。
 
 ---
 
@@ -73,18 +72,20 @@
 
 | 字段 | 载体 | 说明 |
 | --- | --- | --- |
-| `metadata.name` | DB `orgs.name`（slug 唯一索引） | 组织名 = KC 组路径段 |
-| `annotations.org_manager` | DB（jsonb） | 组织管理员的 username，单点事实源（§1.2） |
+| `metadata.name` | DB `orgs.name`（slug 唯一索引） | 组织名 |
+| `annotations.org_manager` | DB（jsonb） | 组织管理员的 username（登记用途） |
 | `quotas` | DB（jsonb） | 组织配额（组件数/环境数/pipeline 数等，落地时定字段） |
+| **归属关系** | DB `org_members`：`subject_type`(user/group) + `subject_id`(KC `sub` / 组路径) + `org_id` + `role`(member/admin)，唯一键 `(subject_type,subject_id,org_id)` | **组织维度唯一真源**；Keycloak 只做身份，不再有组织载体组、不再写 `org_admin` attribute |
 
 ### 3.2 CRUD 契约
 
-- `POST /api/v1/organizations`，body：`{ "metadata": { "name": "..." }, "annotations": { "org_manager": "..." }, "quotas": { ... } }`
-- **事务性**：一个组织 = 三件套，全部成功才提交，任一失败**整体回滚**：
-  1. KC 顶层组 `/{org}`（CreateGroup）；
-  2. KC 管理员子组 `/{org}/admins`（CreateSubGroup）+ org_manager 用户入组 + 写 `org_admin` 属性；
-  3. DB 行（orgs + service tree + quotas）。
-- `DELETE /api/v1/organizations/{org}`：级联清 KC 组树（含子组）+ DB 行 + **hub RoleBinding（platform/component 两类）** + **活跃 session**（坑 2）。
+- **组织本体是独立 CRUD**（`/orgs` 组，读/写挂裸 api、DELETE 收平台守卫组）：`POST/GET /orgs`、`GET/PUT /orgs/:id`、`DELETE /orgs/:id`。创建 = org 行 + 1:1 default service tree，第二写失败回收第一写；**不触碰 Keycloak**。
+- **归属关系是显式 API**（平台 `user:manage` 组；资源创建端点一律不携带组织，前端选定组织后落关系）：
+  - `POST /api/v1/org-memberships`：`{orgId, subjectType, subjectId, role?}`（role 缺省 member；org 必须存在）；
+  - `GET /api/v1/org-memberships`：全量（org join，含 slug/name）；`?orgId=` 按组织、`?subjectType=&subjectId=` 按主体过滤；
+  - `DELETE /api/v1/org-memberships/:id`：移除一行。
+- **运行时解析**：`UserContext` 携带 org_members resolver——按请求主体（token `sub` + 组路径）一次查询得 `orgs` / `orgAdmins`（role=admin 行）；resolver 故障回落 token groups 解析（记日志，不致命）。`userinfo.orgs` / `userinfo.orgAdmins` 与 ownership 链共用同一 context 维度。
+- `DELETE /api/v1/orgs/{id}`：软删 + 级联清 hub RoleBinding（platform/component 两类）+ 活跃 session（坑 2）；删除用户/组时级联清 `org_members`（`DeleteBySubjectID`）。
 
 ---
 
@@ -170,7 +171,7 @@
 
 | # | 坑 | 根因 |
 | --- | --- | --- |
-| 1 | **组织角色用 attributes，非 realm role** | KC realm role 是全局扁平命名空间，承载不了「同一人分别是 A/B 两组织管理员」的组织维度；attributes 多值数组天然表达。 |
+| 1 | **组织角色不用 realm role、不用 token 属性** | KC realm role 是全局扁平命名空间，承载不了「同一人分别是 A/B 两组织管理员」的组织维度；token attribute 又把组织语义外泄到身份层。归属关系落 hub `org_members`（多值行 + role 列），hub 是组织维度唯一权威，Keycloak 保持纯身份层。 |
 | 2 | **删用户/组/组织必须级联清 RoleBinding**（hub 两类绑定表 + 活跃 session） | hub 主体键 = KC `sub`/组路径，KC 侧删除后 hub 绑定成孤儿行——孤儿绑定继续授权即越权。`BindingReaper` 只回收过期，不回收孤儿，级联必须在删除路径上同步做。 |
 | 3 | **吊销证书只换 subject 不删 CRB** | 删 CRB 丢 roleRef 关联；换 subject 即达成「旧证书无处匹配」，结构零破坏。 |
 
@@ -191,18 +192,18 @@
 | # | 规范要求 | 现状 | 结论 |
 | --- | --- | --- | --- |
 | 1 | realm 预置五 L1 角色 | realm roles = `default-roles-sdp/view/edit/admin`，无五角色 | ❌ 待落 |
-| 2 | 启动建默认组织 + `/{org}/admins` 子组 + admin 入组 | `DefaultOrg` 读时自举（DB）；组侧 = 平级 `/admin`（realm JSON）+ 组绑定已种 | ⚠️ 形态有、模型不同（D1 修订后须转换） |
-| 3 | `POST /api/v1/users?org=&group=`（Groups 路径一次写入） | `/keycloak/users`（无 org/group 语义） | ❌ 待落（底层 `CreateUser` 已有） |
-| 4 | 组 CRUD + 成员管理 + 管理员组保护 | `CreateGroup`/`Add/RemoveGroupMember`/`ListGroupMembers` 原子能力全有；无子组概念、无保护规则 | ⚠️ 原子有、编排缺 |
-| 5 | 组织事务性三件套 + quotas + org_manager | `Org` = Name+Slug；创建 best-effort（组失败不回滚） | ❌ 待落 |
-| 6 | 双路由 + 守卫 | `/admin/*` 五页有（无角色守卫）；`/org/dashboard` 无 | ❌ 待落 |
-| 7 | L1 → 菜单可见 | 无（前端无角色驱动渲染） | ❌ 待落 |
-| 8 | L2 attributes 通路 | 无（无 mapper、无 org_admin 概念） | ❌ 待落 |
-| 9 | K8s RBAC 下发 | 无 | ❌ 全新 |
-| 10 | 五集群角色 + verbs 映射 | 无 | ❌ 全新 |
-| 11 | kubeconfig 签发（CSR 通道） | 无（credentials 只有 parse-kubeconfig 解析导入） | ❌ 全新 |
-| 12 | 证书吊销（换 subject） | 无 | ❌ 全新 |
-| 13 | 删除级联清绑定 + session | `BindingReaper` 只回收过期；删除路径无级联 | ❌ 待落（既有模型同欠） |
+| 2 | 启动建默认组织 + bootstrap admin 写入 `org_members`（group `/admin`，role=admin） | `EnsureDefaultOrgWithAdmin` 幂等落 org 行 + membership 行；KC 载体组 provisioning 已拆除 | ✅（2026-12-13 起，hub 归属模型） |
+| 3 | 用户/组目录 + 组织归属 API | `/keycloak/users` `/keycloak/groups` 目录代理 + `/org-memberships` 显式绑定（bind/list/unbind，全量与按 org/subject 过滤） | ✅（创建用户/组不携带组织） |
+| 4 | 组 CRUD + 成员管理 + 保护规则 | 目录代理原子能力全有；默认 admin 组不可删；存量 `/org:` 组只读 | ⚠️ 层级子组编排未做（组为顶层、归属走 org_members） |
+| 5 | 组织独立 CRUD + org_manager + 归属真源 | `/orgs` CRUD（DELETE 收平台守卫）+ `org_members` 表（AutoMigrate，唯一键 `(subject_type,subject_id,org_id)`） | ✅ quotas 未落 |
+| 6 | 双路由 + 守卫 | `/admin/*` 五页有（L1 守卫）；`/org/dashboard` 守卫读 `userinfo.orgAdmins` | ✅ 数据源 = org_members |
+| 7 | L1 → 菜单可见 | userinfo.roles 驱动 | ✅ |
+| 8 | L2 通路 | `userinfo.orgAdmins` 由 org_members 解析；org_admin attribute 停写 | ✅（attributes 载体退役） |
+| 9 | K8s RBAC 下发 | ClusterBinding + CSR 签发链路（见 §7/§8） | ✅ |
+| 10 | 五集群角色 + verbs 映射 | k8srbac 模块 | ✅ |
+| 11 | kubeconfig 签发（CSR 通道） | parse-kubeconfig + CSR 签发 | ✅ |
+| 12 | 证书吊销（换 subject） | 换 subject 流程 | ✅ |
+| 13 | 删除级联清绑定 + session + org_members | 删除路径级联（坑 2）+ `DeleteBySubjectID` | ✅ |
 
 ## 13. 落地顺序与门禁
 
@@ -229,3 +230,4 @@
 | 日期 | 决策 | 内容 |
 | --- | --- | --- |
 | 2026-11-03 | **初版（用户设计裁定）** | 用户提出 12 点访问控制设计（双层角色 + 组织模型 + K8s RBAC 授权层），对照既有代码（hub org/permission/keycloak 包、realm 配置、console 路由）后落地本 SSOT。三项架构裁定：**A** 组载体从 `/org:<slug>` 平级保留前缀修订为 `/{org}/{group}` 层级（修订 ACCOUNT-PERMISSION-MODEL D1，组织组可作绑定主体）；**B** L1 realm role 仅喂前端可见性，hub 鉴权不消费（D2 维持，conformance 门禁不变）；**C** K8s RBAC 下发通道复用 environment kubeconfig 凭据，kubeconfig 签发走目标集群 CSR API（hub 不持目标集群 CA）。三坑写入 §10。 |
+| 2026-12-13 | **组织归属收归 hub（用户裁定）** | 组织维度不再依赖 Keycloak：① 拆除组织载体组 provisioning（`/{slug}`、`/{slug}/admins`、legacy `/org:` 迁移与 reconcile 全部下线），`org_admin` attribute 停写；② 新表 `org_members`（subject_type/subject_id/org_id/role）为归属唯一真源，归属经 `org-memberships` 显式 API 落库，用户/组/资源创建端点一律不携带组织；③ `UserContext` 挂 resolver，`userinfo.orgs`/`orgAdmins` 与 ownership 链改读 org_members（token groups 仅作 resolver 故障回落）；④ bootstrap admin 经 `/admin` 组路径写默认组织 admin 成员；⑤ 删除用户/组级联清 org_members。§1.2 L2 载体、§3、§10 坑 1、§12 对账同步修订。存量迁移：当前部署无真实归属数据（无载体组、attribute 未启用），无迁移动作；存量 legacy `/org:` 组保留只读。 |

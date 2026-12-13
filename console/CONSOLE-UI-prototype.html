@@ -776,7 +776,7 @@ const NOTE = {
                    '<b>「平台底座」角标</b>：单机版下平台底座（hub / console）与目标同集群——注意 <b>runner 是接入侧代理，其组件身份与部署形态无关</b>（docs/hub/DATA-MODEL.md §9.3）。',
                    '<b>凭据页只出现引用名</b>：明文在 hub 侧 Secret，平台 DB 不落明文；被引用计数为 0 的凭据可安全轮转 / 删除。',
                    '缺口（待后端）：统一注册表 <span class="mono">GET /targets</span>（含 <span class="mono">targetKind=host</span>）、<span class="mono">/credentials</span> CRUD、<span class="mono">POST /targets/:id/enroll-token</span>（现网关为全局共享 token + runner 自报目标名，见 API-REFERENCE「接入管理」⚠️）、<span class="mono">POST /environments/:id/test</span>。'],
-  'admin-perm':['§7.16：用户 / 用户组 / 组织管理 / 角色绑定 / 角色管理 5 Tab；认证设置、权限审批、审计日志均为左栏独立一级页。用户/组目录经 hub 代理 Keycloak Admin（N-34，前端不持 Admin 凭据）；主体 = token sub；/org: 组织组只读且不作 RBAC 主体；绑定有效期不允许默认永久挂账。仅平台管理员可见（user:manage）。'],
+  'admin-perm':['§7.16：用户 / 用户组 / 组织管理 / 角色绑定 / 角色管理 5 Tab；认证设置、权限审批、审计日志均为左栏独立一级页。用户/组目录经 hub 代理 Keycloak Admin（N-34，前端不持 Admin 凭据）；主体 = token sub；组织归属关系（org_members）在用户/组页「组织」弹窗显式绑定；存量 /org: 组只读且不作 RBAC 主体；绑定有效期不允许默认永久挂账。仅平台管理员可见（user:manage）。'],
   'admin-approval':['权限申请 <span class="mono">permission_requests</span> 的审批收件箱；批准后 hub 自动写绑定并带有效期。与运行审批 <span class="mono">pipeline_approvals</span> 严格分区（后者在运行详情页）。<b>提升为一级导航的理由</b>：待办类工作必须有独立可见入口 + 角标，藏在 Tab 后管理员看不到。'],
   'admin-audit':['平台级审计全局视图；审计覆盖运行 / 凭据 / 目标 / 权限多域，<b>不属于「用户与权限」的子分区</b>（原 Tab 归位）。全部操作由 hub 统一中间件落 <span class="mono">audit_log</span>，前端零手写。'],
   'admin-dashboard':['平台管理台（/admin/dashboard，L1 admin）：入口聚合页，链接到全部治理子页（各域同时也是左栏实项），不重复其交互。'],
@@ -1290,7 +1290,8 @@ const NOTIFICATIONS = [
   {icon:'⚠', cls:'b-warn', title:'集群离线', desc:'kind-e2e-02 · Runner 心跳丢失 6h', at:'6h 前', act:['admin-target']},
 ];
 /* 「用户与权限」页（§7.14 M1）：hub 代理 Keycloak Admin 的用户/组目录（N-34）。
-   sub 为示意缩写；/org: 前缀组由 hub orgsvc 随组织创建自动管理，UI 只读。 */
+   sub 为示意缩写；组织归属关系在 hub org_members（ACCESS-CONTROL §3）——
+   创建用户/组不带组织，归属由「组织」弹窗显式绑定；仅存量 legacy /org: 组只读。 */
 const KC_USERS = [
   {sub:'9f1c2b7e-…-a1', name:'张三', mail:'zhangsan@sdp.local', enabled:true,  groups:['/admin'], last:'09-14 19:02'},
   {sub:'3d8a91f0-…-b2', name:'李四', mail:'lisi@sdp.local',      enabled:true,  groups:['/admin'], last:'09-14 18:40'},
@@ -1300,7 +1301,13 @@ const KC_USERS = [
 const KC_GROUPS = [
   {path:'/admin',     members:3,  desc:'平台管理员（RBAC 组）', org:false},
   {path:'/sdp-devs',      members:18, desc:'开发用户组',            org:false},
-  {path:'/org:acme-corp', members:7,  desc:'组织 acme-corp · orgsvc 自动管理，UI 只读', org:true},
+  {path:'/org:acme-corp', members:7,  desc:'组织 acme-corp · 存量 legacy 载体组，UI 只读', org:true},
+];
+/* 组织归属关系 mock（hub GET /org-memberships）：subjectType user→sub、group→组路径。 */
+const ORG_MEMBERSHIPS = [
+  {subjectType:'user',  subjectId:'9f1c2b7e-…-a1', org:'Default', role:'admin'},
+  {subjectType:'group', subjectId:'/admin',         org:'Default', role:'admin'},
+  {subjectType:'group', subjectId:'/sdp-devs',     org:'Default', role:'member'},
 ];
 /* 平台审计日志（手动诊断 / 审批 / 凭据轮转等敏感操作逐条留痕；手动执行宣称"逐条审计"的落点） */
 const AUDIT_LOGS = [
@@ -1623,45 +1630,50 @@ function pageAdminPerm(){
   const seg = `<span class="seg">${tabs.map(([k,l,n])=>`<button class="${tab===k?'on':''}" data-act="pam-tab" data-tab="${k}">${l} <span class="mono">${n}</span></button>`).join('')}</span>`;
   let body='';
   if(tab==='users'){
+    const subjOrgs = (t,id)=>ORG_MEMBERSHIPS.filter(m=>m.subjectType===t&&m.subjectId===id);
     const rows = KC_USERS.map((u,i)=>`<tr>
       <td><b>${esc(u.name)}</b>${u.enabled?'':' <span class="badge b-fail">已禁用</span>'}</td>
       <td class="mono hint">${esc(u.sub)}</td>
       <td class="hint mono">${esc(u.mail)}</td>
       <td>${u.groups.map(g=>`<span class="chip mono">${esc(g)}</span>`).join(' ')}</td>
+      <td>${subjOrgs('user',u.sub).length?subjOrgs('user',u.sub).map(m=>`<span class="chip">${esc(m.org)}${m.role==='admin'?' · 管理员':''}</span>`).join(' '):'<span class="hint">未绑定</span>'}</td>
       <td class="mono hint">${esc(u.last)}</td>
       <td style="text-align:right">
+        <button class="link" data-act="pam-user-org" data-i="${i}">组织</button>
         <button class="link" data-act="pam-user-reset" data-i="${i}">重置密码</button>
         <button class="link" data-act="pam-user-toggle" data-i="${i}">${u.enabled?'禁用':'启用'}</button>
       </td></tr>`).join('');
     body = `<div class="toolbar2"><span class="hint">用户目录 · hub 代理 Keycloak Admin（N-34）；密码只在 Keycloak，console 不存不显</span><div class="spacer"></div>
         <button class="btn btn-primary btn-sm" data-act="pam-user-new">＋ 创建用户</button></div>
       <div class="card flush"><table class="table">
-        <thead><tr><th>用户</th><th>sub</th><th>邮箱</th><th>所属组</th><th>最近活跃</th><th></th></tr></thead>
+        <thead><tr><th>用户</th><th>sub</th><th>邮箱</th><th>所属组</th><th>所属组织</th><th>最近活跃</th><th></th></tr></thead>
         <tbody>${rows}</tbody></table></div>
       <div class="infobar" style="margin-top:14px"><div class="infobar-h">首登强制改密</div>
-        <div class="infobar-b">创建用户时写入 <span class="mono">requiredActions=UPDATE_PASSWORD</span>，首次登录由 Keycloak 要求重置临时密码；「重置密码」同样只触发改密流程，明文不经过 console。</div></div>`;
+        <div class="infobar-b">创建用户时写入 <span class="mono">requiredActions=UPDATE_PASSWORD</span>，首次登录由 Keycloak 要求重置临时密码；「重置密码」同样只触发改密流程，明文不经过 console。组织归属不随创建携带——在「组织」弹窗选定组织后落 <span class="mono">org_members</span> 关系表。</div></div>`;
   } else if(tab==='groups'){
+    const subjOrgs = (t,id)=>ORG_MEMBERSHIPS.filter(m=>m.subjectType===t&&m.subjectId===id);
     const rows = KC_GROUPS.map((g,i)=>`<tr>
-      <td><span class="chip mono">${esc(g.path)}</span>${g.org?' <span class="chip" title="由 hub orgsvc 随组织创建自动管理">组织组</span>':''}</td>
+      <td><span class="chip mono">${esc(g.path)}</span>${g.org?' <span class="chip" title="存量 legacy 载体组，UI 只读">组织组</span>':''}</td>
       <td class="mono">${g.members}</td>
       <td class="hint">${esc(g.desc)}</td>
-      <td style="text-align:right">${g.org?'<span class="hint">只读（/org: 保留前缀）</span>':`<button class="link" data-act="pam-group-members" data-i="${i}">成员管理</button> · ${g.path==='/admin'?'<span class="link-disabled" title="默认 admin 组由系统管理，不可删除">删除</span>':`<button class="link" style="color:var(--fail-fg)" data-act="pam-group-del" data-i="${i}">删除</button>`}`}</td></tr>`).join('');
+      <td>${subjOrgs('group',g.path).length?subjOrgs('group',g.path).map(m=>`<span class="chip">${esc(m.org)}${m.role==='admin'?' · 管理员':''}</span>`).join(' '):'<span class="hint">未绑定</span>'}</td>
+      <td style="text-align:right">${g.org?'<span class="hint">只读（/org: 保留前缀）</span>':`<button class="link" data-act="pam-group-members" data-i="${i}">成员管理</button> · <button class="link" data-act="pam-group-org" data-i="${i}">组织</button> · ${g.path==='/admin'?'<span class="link-disabled" title="默认 admin 组由系统管理，不可删除">删除</span>':`<button class="link" style="color:var(--fail-fg)" data-act="pam-group-del" data-i="${i}">删除</button>`}`}</td></tr>`).join('');
     body = `<div class="toolbar2"><span class="hint">组目录 · 组路径带前导斜杠（groups mapper full.path=true）；RBAC 绑定按组路径引用</span><div class="spacer"></div>
         <button class="btn btn-primary btn-sm" data-act="pam-group-new">＋ 新建组</button></div>
       <div class="card flush"><table class="table">
-        <thead><tr><th>组路径</th><th>成员</th><th>说明</th><th></th></tr></thead>
+        <thead><tr><th>组路径</th><th>成员</th><th>说明</th><th>所属组织</th><th></th></tr></thead>
         <tbody>${rows}</tbody></table></div>
-      <div class="infobar" style="margin-top:14px"><div class="infobar-h">/org: 是保留前缀</div>
-        <div class="infobar-b">组织组（<span class="mono">/org:&lt;slug&gt;</span>）由 hub <span class="mono">orgsvc</span> 随组织创建自动生成：UI 禁建 / 禁改 / 禁删，且不得作为 RBAC 绑定主体（组织不作 RBAC 主体，ACCOUNT-PERMISSION-MODEL §5.3）。</div></div>`;
+      <div class="infobar" style="margin-top:14px"><div class="infobar-h">组织归属在平台数据库</div>
+        <div class="infobar-b">组的组织归属由「组织」弹窗显式写入 hub <span class="mono">org_members</span>（org-memberships API）；创建组不携带组织。仅存量 legacy <span class="mono">/org:&lt;slug&gt;</span> 组只读（禁建 / 禁改 / 禁删，不作 RBAC 绑定主体）。</div></div>`;
   } else if(tab==='orgs'){
     const rows = ORGS.map((o,i)=>`<tr>
       <td><b>${esc(o.name)}</b></td>
       <td class="mono hint">${esc(o.slug)}</td>
       <td class="mono hint">${esc(o.created)}</td>
-      <td class="hint">载体组 /${esc(o.slug)}、/${esc(o.slug)}/admins 由系统自动维护</td>
+      <td class="hint">归属关系存 hub <span class="mono">org_members</span>；成员在用户/用户组页「组织」弹窗绑定</td>
       <td style="text-align:right">${o.slug==='default'?'<span class="link-disabled" title="默认组织由系统管理，不可删除">删除</span>':`<button class="link" style="color:var(--fail-fg)" data-act="pam-org-del" data-i="${i}">删除</button>`}</td></tr>`).join('');
-    body = `<div class="toolbar2"><span class="hint">组织是 L2 业务实体（1:1 服务树）；组织载体组由 hub 随组织自动维护，不在用户组页管理</span></div>
-      <div class="card flush"><table class="table"><thead><tr><th>组织名</th><th>slug</th><th>创建</th><th>载体组</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    body = `<div class="toolbar2"><span class="hint">组织是独立 CRUD 实体（1:1 服务树）；Keycloak 只做身份，组织维度由 hub 承载</span></div>
+      <div class="card flush"><table class="table"><thead><tr><th>组织名</th><th>slug</th><th>创建</th><th>归属关系</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
   } else if(tab==='bindings'){
     const bindRows = PLATFORM_BINDINGS.map((b,i)=>`<tr>
       <td><b>${esc(b.subject)}</b></td>
@@ -2479,7 +2491,7 @@ document.getElementById('content').addEventListener('click', (e)=>{
   else if(a==='pam-group-del'){ const g=KC_GROUPS[+act.dataset.i];
     if(g && g.path!=='/admin' && !g.org){
       openModal(`<h3>删除用户组「${esc(g.path)}」？</h3>
-        <div class="mb">提交后端 <span class="mono">DELETE /keycloak/groups/:id</span>；默认 admin 组与组织载体组由系统管理，不可删除。</div>
+        <div class="mb">提交后端 <span class="mono">DELETE /keycloak/groups/:id</span>；默认 admin 组与存量 legacy /org: 组由系统管理，不可删除。</div>
         <div class="modal-foot"><button class="btn btn-ghost" data-close>取消</button><button class="btn btn-danger" data-ok>确认删除</button></div>`,
       ()=>{ KC_GROUPS.splice(+act.dataset.i,1); audit('张三','kc_group.delete',g.path,'删除用户组'); toast('已删除用户组 '+g.path+'（示意）'); render(); }); } }
   else if(a==='pam-org-del'){ const o=ORGS[+act.dataset.i];
