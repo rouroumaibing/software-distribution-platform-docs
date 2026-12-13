@@ -47,7 +47,7 @@
 | `repository/approval.go:71-72` | `initiated` → `requested_by = ?` | 改为 `requested_by_sub = ?`；其余两视图谓词不动 |
 | `handler/pipeline_run.go:347-351` | 审批决策时 `approver` 缺省取 `CurrentSubject` | 既有"服务端注入身份"先例，触发链路照此办理 |
 | `middleware/user_context.go` | `CurrentSubject`（sub）与 `CurrentPreferredUsername`（审计展示）已分离 | 直接复用，不新建身份解析 |
-| `permission/service/bootstrap.go` | 内置角色 `platform-admin` / `component-admin`（含 `component:manage`）/ `component-approver`（含 `approval:approve`） | 角色豁免复用现有 `BindingService.HasPermission` / `HasPlatformPermission`，不新建角色体系 |
+| `permission/service/bootstrap.go` | 内置角色 `admin` / `component-admin`（含 `component:manage`）/ `component-approver`（含 `approval:approve`） | 角色豁免复用现有 `BindingService.HasPermission` / `HasPlatformPermission`，不新建角色体系 |
 | `notification/service.go:155` | 注释称「RequestedBy 是 token sub，可能带 issuer 后缀」 | 与代码事实不符，属过时注释；随本文改正为"展示名或来源串" |
 | `plans/ASSIGNEE-ME-PENDING-APPROVAL-2026-12-09.md` §7 | 建议把 `TriggeredBy` 与 `RequestedBy` 拆成两列 | 采纳方向但更彻底：身份在**运行创建时**注入并向下继承，审批行只复制，不在审批侧单独补洞 |
 
@@ -98,7 +98,7 @@
 | --- | --- |
 | 豁免角色 | 平台管理员、组件管理员、组件审批人 **可以审批自己发起的运行** |
 | 判定依据 | 一律改按 `requested_by_sub = approver`；不再用展示名 `RequestedBy` |
-| 能力判定 | 复用 `BindingService.HasPermission(componentID, subject, groups, "component:manage")` / `HasPlatformPermission(...)`；平台管理员取内置 `platform-admin` 绑定。实施前按 `RequirePermission` 现有调用点核对签名，不凭印象发明 |
+| 能力判定 | 复用 `BindingService.HasPermission(componentID, subject, groups, "component:manage")` / `HasPlatformPermission(...)`；平台管理员取内置 `admin` 绑定。实施前按 `RequirePermission` 现有调用点核对签名，不凭印象发明 |
 | **逻辑后果（必须知晓）** | `approval:approve` 本身是所有审批人的准入权限，而「组件审批人」角色正持有它——因此"组件审批人豁免"等价于**所有合法审批人均可自审**。拦截分支实际只对越权调用生效，而那类调用已被权限中间件挡住。 |
 | 据此实现 | **移除 `service.Decide` 中的自审拦截**，改为审计留痕：`requested_by_sub == approver` 两列均已持久化，审计侧直接比对（派生判定，不新增 `selfApproved` 列）；决策发生时 hub 日志记录 self-approved 事件。不为一条永不触发的死规则保留代码 |
 | 若本意不同 | 把豁免名单收缩为"平台管理员 + 组件管理员"（排除组件审批人）即可恢复对普通审批人的自审限制；只改一处常量，不改数据模型 |

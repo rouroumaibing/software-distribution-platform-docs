@@ -33,7 +33,7 @@
 
 | 角色 | 语义 | 菜单面 |
 | --- | --- | --- |
-| `platform-admin` | 平台管理员：全部平台级管理面 | `/admin/*` 全部 |
+| `admin` | 平台管理员：全部平台级管理面 | `/admin/*` 全部 |
 | `operator` | 运维操作员：执行操作，不管账号/组织 | 总览、服务树、运行中心、接入/凭据管理 |
 | `auditor` | 审计员：只读 + 审计面 | 总览、服务树（只读）、平台审计日志 |
 | `viewer` | 观察者：纯只读 | 总览、服务树（只读） |
@@ -63,7 +63,7 @@
    - 建默认组织（DB `orgs` + 1:1 service tree）；
    - 建默认组织的管理员子组 `/{org}/admins`（KC CreateSubGroup）；
    - 把 bootstrap admin 用户加入 `/{org}/admins`。
-3. **bootstrap admin 语义不变**：`admin/sdp@12345` 首登强制改密（UPDATE_PASSWORD），改密后即为默认组织管理员（L2 `org_admin` 含默认组织名）+ `platform-admin`（L1）。
+3. **bootstrap admin 语义不变**：`admin/sdp@12345` 首登强制改密（UPDATE_PASSWORD），改密后即为默认组织管理员（L2 `org_admin` 含默认组织名）+ `admin`（L1）。
 
 ---
 
@@ -110,7 +110,7 @@
 
 | 路由 | 守卫输入 | 数据源 |
 | --- | --- | --- |
-| `/admin/dashboard`（平台管理面） | L1：`userinfo.roles` 含 `platform-admin`（细分页按 §1.1 菜单面） | `/api/userinfo` |
+| `/admin/dashboard`（平台管理面） | L1：`userinfo.roles` 含 `admin`（细分页按 §1.1 菜单面） | `/api/userinfo` |
 | `/org/dashboard`（组织工作台） | L2：`userinfo.orgAdmins` 含当前组织名 | `/api/userinfo` |
 
 - 守卫失败 → `/forbidden`（已有页），不回登录（已认证，只是无权）。
@@ -191,7 +191,7 @@
 | # | 规范要求 | 现状 | 结论 |
 | --- | --- | --- | --- |
 | 1 | realm 预置五 L1 角色 | realm roles = `default-roles-sdp/view/edit/admin`，无五角色 | ❌ 待落 |
-| 2 | 启动建默认组织 + `/{org}/admins` 子组 + admin 入组 | `DefaultOrg` 读时自举（DB）；组侧 = 平级 `/sdp-admin`（realm JSON）+ 组绑定已种 | ⚠️ 形态有、模型不同（D1 修订后须转换） |
+| 2 | 启动建默认组织 + `/{org}/admins` 子组 + admin 入组 | `DefaultOrg` 读时自举（DB）；组侧 = 平级 `/admin`（realm JSON）+ 组绑定已种 | ⚠️ 形态有、模型不同（D1 修订后须转换） |
 | 3 | `POST /api/v1/users?org=&group=`（Groups 路径一次写入） | `/keycloak/users`（无 org/group 语义） | ❌ 待落（底层 `CreateUser` 已有） |
 | 4 | 组 CRUD + 成员管理 + 管理员组保护 | `CreateGroup`/`Add/RemoveGroupMember`/`ListGroupMembers` 原子能力全有；无子组概念、无保护规则 | ⚠️ 原子有、编排缺 |
 | 5 | 组织事务性三件套 + quotas + org_manager | `Org` = Name+Slug；创建 best-effort（组失败不回滚） | ❌ 待落 |

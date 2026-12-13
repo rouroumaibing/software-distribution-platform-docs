@@ -246,7 +246,7 @@ console 编排器「保存」时生成的标准请求体，统一映射：
   - `GET/PUT /role-api-mappings`（`?roleKind=platform|component&roleId=`）· `DELETE /role-api-mappings/:id` —— 「角色 → 接口」映射的**可审阅注册表**（§5.1③）；`PUT` 体 `{roleKind, roleId, actions[]}`（整体替换），启动时 `SyncFromRoles` 与角色定义对账。
   - `POST/GET /permission-requests`（`?status=`）· `POST /permission-requests/:id/approve` · `POST /permission-requests/:id/reject` —— 权限申请审批流（§7.2）；**通过时写绑定并带 `expires_at`**。
   - `GET /userinfo` —— 当前主体的 `subject` / `username` / `groups` / `orgs`（`/org:` 载体解析）/ `roles`（§8 #3）。**仅 UX 用，非安全边界**。
-  - **守卫（§11 步骤 4）**：以上平台级路由在**开启鉴权后**统一要求平台级 `user:manage`（种子 `/sdp-admin` 组 → `sdp-admin` 角色即含该动作）；鉴权关闭（dev）时仍裸挂。
+  - **守卫（§11 步骤 4）**：以上平台级路由在**开启鉴权后**统一要求平台级 `user:manage`（种子 `/admin` 组 → `admin` 角色即含该动作）；鉴权关闭（dev）时仍裸挂。
   - **审计**：所有 `POST/PUT/PATCH/DELETE` 由 `middleware/audit.go` 统一写 `audit_log`（§6），业务代码零手写。
 
 ### Runner 网关

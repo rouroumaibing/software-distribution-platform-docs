@@ -776,7 +776,7 @@ const NOTE = {
   'admin-perm':['§7.16：用户 / 用户组 / 角色与绑定 3 Tab；认证设置、权限审批、审计日志均为左栏独立一级页。用户/组目录经 hub 代理 Keycloak Admin（N-34，前端不持 Admin 凭据）；主体 = token sub；/org: 组织组只读且不作 RBAC 主体；绑定有效期不允许默认永久挂账。仅平台管理员可见（user:manage）。'],
   'admin-approval':['权限申请 <span class="mono">permission_requests</span> 的审批收件箱；批准后 hub 自动写绑定并带有效期。与运行审批 <span class="mono">pipeline_approvals</span> 严格分区（后者在运行详情页）。<b>提升为一级导航的理由</b>：待办类工作必须有独立可见入口 + 角标，藏在 Tab 后管理员看不到。'],
   'admin-audit':['平台级审计全局视图；审计覆盖运行 / 凭据 / 目标 / 权限多域，<b>不属于「用户与权限」的子分区</b>（原 Tab 归位）。全部操作由 hub 统一中间件落 <span class="mono">audit_log</span>，前端零手写。'],
-  'admin-dashboard':['平台管理台（/admin/dashboard，L1 platform-admin）：入口聚合页，链接到全部治理子页（各域同时也是左栏实项），不重复其交互。'],
+  'admin-dashboard':['平台管理台（/admin/dashboard，L1 admin）：入口聚合页，链接到全部治理子页（各域同时也是左栏实项），不重复其交互。'],
   'org-dashboard':['组织工作台（/org/dashboard?org=<slug>，L2 org_admin）：真实实现的守卫在 router.beforeEach，不满足 → /forbidden；原型以用户菜单「原型演示」模拟身份条件入口。'],
   'agent-ops':['操作台账（/admin/targets/:targetId/agent-ops）：左侧 install / upgrade / exec 历史，右侧 SSE（/agent-ops/:id/stream）实时输出，离线重连重放全量日志；版本来源 GET /package-versions。'],
 };
@@ -1289,13 +1289,13 @@ const NOTIFICATIONS = [
 /* 「用户与权限」页（§7.14 M1）：hub 代理 Keycloak Admin 的用户/组目录（N-34）。
    sub 为示意缩写；/org: 前缀组由 hub orgsvc 随组织创建自动管理，UI 只读。 */
 const KC_USERS = [
-  {sub:'9f1c2b7e-…-a1', name:'张三', mail:'zhangsan@sdp.local', enabled:true,  groups:['/sdp-admins'], last:'09-14 19:02'},
-  {sub:'3d8a91f0-…-b2', name:'李四', mail:'lisi@sdp.local',      enabled:true,  groups:['/sdp-admins'], last:'09-14 18:40'},
+  {sub:'9f1c2b7e-…-a1', name:'张三', mail:'zhangsan@sdp.local', enabled:true,  groups:['/admins'], last:'09-14 19:02'},
+  {sub:'3d8a91f0-…-b2', name:'李四', mail:'lisi@sdp.local',      enabled:true,  groups:['/admins'], last:'09-14 18:40'},
   {sub:'7c5e22d4-…-c3', name:'王五', mail:'wangwu@sdp.local',    enabled:true,  groups:['/sdp-devs'],   last:'09-14 17:22'},
   {sub:'1a0f66c8-…-d4', name:'赵六', mail:'zhaoliu@sdp.local',   enabled:false, groups:['/sdp-devs'],   last:'09-13 10:05'},
 ];
 const KC_GROUPS = [
-  {path:'/sdp-admins',    members:3,  desc:'平台管理员（RBAC 组）', org:false},
+  {path:'/admins',    members:3,  desc:'平台管理员（RBAC 组）', org:false},
   {path:'/sdp-devs',      members:18, desc:'开发用户组',            org:false},
   {path:'/org:acme-corp', members:7,  desc:'组织 acme-corp · orgsvc 自动管理，UI 只读', org:true},
 ];
@@ -1767,7 +1767,7 @@ function pageAdminDashboard(){
   ];
   return `<div class="wrap">
     <div class="title">平台管理台</div>
-    <div class="sub">平台级入口聚合（L1 platform-admin，ACCESS-CONTROL §6）；各子页的完整交互见对应管理页。</div>
+    <div class="sub">平台级入口聚合（L1 admin，ACCESS-CONTROL §6）；各子页的完整交互见对应管理页。</div>
     <div class="row" style="gap:12px;flex-wrap:wrap;margin-top:16px">
       ${items.map(([k,l,d])=>`<div class="card" data-nav="${k}" style="width:250px;cursor:pointer"><div class="title" style="font-size:14px">${l}</div><div class="hint" style="margin-top:6px">${d}</div></div>`).join('')}
     </div>
@@ -3129,18 +3129,18 @@ document.addEventListener('click', (e)=>{
    执行路径只解析组件默认；环境覆盖档因 run↔environment 无直连已登记为 B 类（ui-12 R2），此处按策略展示。 */
 const APPROVAL_POLICY = {
   default: {group:'release-manager', any:true, note:'release-manager 组任一成员批准后继续（需 approval:approve）'},
-  envOverride: {'production': {group:'platform-admin', any:false, note:'platform-admin 双人批准'}},
+  envOverride: {'production': {group:'admin', any:false, note:'admin 双人批准'}},
 };
 
 /* ---------- 平台级授权（§7.14 M2/M4/M5）：platform_roles / platform_role_bindings / permission_requests ---------- */
 const PLATFORM_ROLES = [
-  {key:'sdp-admin',         builtin:true,  perms:'page:* 三页可见 + org:manage + user:manage + ops:manage'},
+  {key:'admin',         builtin:true,  perms:'page:* 三页可见 + org:manage + user:manage + ops:manage'},
   {key:'platform-user',     builtin:false, perms:'page:overview:view + page:servicetree:view'},
   {key:'platform-readonly', builtin:false, perms:'page:overview:view（只读）'},
 ];
 const PLATFORM_BINDINGS = [
-  {id:'pb-1', subject:'张三',        subjectType:'user',  role:'sdp-admin',     expires:'永久',       grantedBy:'系统', grantedAt:'09-01'},
-  {id:'pb-2', subject:'/sdp-admins', subjectType:'group', role:'sdp-admin',     expires:'永久',       grantedBy:'张三', grantedAt:'09-02'},
+  {id:'pb-1', subject:'张三',        subjectType:'user',  role:'admin',     expires:'永久',       grantedBy:'系统', grantedAt:'09-01'},
+  {id:'pb-2', subject:'/admins', subjectType:'group', role:'admin',     expires:'永久',       grantedBy:'张三', grantedAt:'09-02'},
   {id:'pb-3', subject:'/sdp-devs',   subjectType:'group', role:'platform-user', expires:'2026-12-31', grantedBy:'张三', grantedAt:'09-10'},
 ];
 const PERM_REQUESTS = [
@@ -3761,9 +3761,9 @@ function openProfile(){
   openModal(`<h3>个人中心</h3>
     <div class="row" style="gap:12px;align-items:center;margin-bottom:12px">
       <span class="avatar" style="width:44px;height:44px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-size:16px;font-weight:700">ZS</span>
-      <div><b style="font-size:16px">张三</b><div class="hint">zhangsan@sdp.local · platform-admin</div></div></div>
-    <div class="field"><label>所属 Keycloak 组</label><input class="input" value="sdp-admins" readonly /></div>
-    <div class="field"><label>平台角色</label><input class="input" value="platform-admin（Keycloak 组映射，只读）" readonly /></div>
+      <div><b style="font-size:16px">张三</b><div class="hint">zhangsan@sdp.local · admin</div></div></div>
+    <div class="field"><label>所属 Keycloak 组</label><input class="input" value="admins" readonly /></div>
+    <div class="field"><label>平台角色</label><input class="input" value="admin（Keycloak 组映射，只读）" readonly /></div>
     <div class="hint">身份由 Keycloak 签发，权限权威在 hub（主体 = token sub）；个人资料不在 console 维护。</div>
     <div class="modal-foot"><button class="btn btn-primary" data-close>关闭</button></div>`, null);
 }

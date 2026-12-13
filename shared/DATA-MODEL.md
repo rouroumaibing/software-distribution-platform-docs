@@ -265,7 +265,7 @@ CREATE TABLE stage_runs (
 
 - **`platform_roles`**：`(id, name, description, actions[])`，`actions` 为平台级 action 枚举，如 `page:overview:view`、`page:servicetree:view`、`page:settings:view`、`org:manage`、`user:manage`、`component:create`（全局建组件）。（修正：原列 `environment:create` 不在 §7 action 词汇表 `internal/permission/models/role.go:25-46` 与种子 `cmd/hub/conf/09_rbac_multiorg.sql` 中，已删。）
 - **`platform_role_bindings`**：`(id, subject_type[user|group], subject_id, platform_role_id)`。`subject_type=group` 由 Keycloak `groups` claim 登录时自动解析（hub 把 KC group → platform_role 映射灌入会话/ token）。
-- **映射机制**：hub 配置 `keycloak_group → platform_role`（如 `sdp-admin` → 全部 actions；`sdp-viewer` → 仅 `*:view`）。Enforcement 见 §7.5。
+- **映射机制**：hub 配置 `keycloak_group → platform_role`（如 `admin` → 全部 actions；`viewer` → 仅 `*:view`）。Enforcement 见 §7.5。
 - **颗粒度**：平台级只到"页面/全局动作"粒度，不细分单个组件。
 
 ### 7.3 组件级角色（component-level；参考 ArgoCD Project-scoped RBAC）

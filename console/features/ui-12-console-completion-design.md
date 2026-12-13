@@ -299,7 +299,7 @@ R3 的四项 B 类留守中，**#3 环境覆盖档执行**与 **#4 组件级审�
 | --- | --- |
 | **A1 环境覆盖档执行**（补完 R3 留守 #3） | `pipeline_runs` 反规范化 `org_id` / `environment_id`（AutoMigrate 加列 + 迁移 `0019` 双校验）；触发时按 `(component, target, namespace)` 经 envRepo 解析环境（多命中不猜、留空 fail-open）；审批策略执行路径接通**环境覆盖档优先、组件默认兜底**（`applyApprovalPolicy` 两档解析）；`running` 配额由 target 维度升级为支持反规范化后口径。单测：归属落列 + 解析边界 + 两档策略（service 层 fake）。 |
 | **B1 组件级审计下沉**（补完 R3 留守 #4，用户拍板完整版） | `audit_logs` 加 `component_id`（迁移 `0020`）；`AuditMiddleware` 写时经 `Locator` 反规范化归属组件（best-effort，解析失败留空不阻断写行）；`RequireAuditAccess` 中间件双通道：平台管理员（`user:manage`）全量 + 组件管理员（`component:manage`）须带 `?componentId=` 且 handler 强制钳到该组件；`GET /audit-logs` 加 `componentId` 过滤 + repo 形状单测；console 组件详情新增「审计」Tab（403 静默降级为"无权限"提示）。 |
-| **B4 平台自升级审批流完整版**（用户拍板完整版） | upgrade op 创建即入 `pending_approval` 闸（不派发）；`POST /agent-ops/:opId/approve`（`pending_approval→queued` 并派发）、`POST /agent-ops/:opId/reject`（→`failed`，reason 留痕），挂 `RequirePlatformPermission(ops:manage)`；`GET /agent-ops?status=pending_approval` 平台级台账；**顺带修 §16.5 死锁**——`tryDispatch` 此前只放行 exec，upgrade 永远 queued 无法升级，现 upgrade 在 queued 下与 exec 同等派发；`SweepApprovalTimeouts`（24h）复用 B-11 语义自动驳回；`ops:manage` 写入 RBAC 词表与 `sdp-admin` 种子；console 平台管理新增「升级审批」Tab。 |
+| **B4 平台自升级审批流完整版**（用户拍板完整版） | upgrade op 创建即入 `pending_approval` 闸（不派发）；`POST /agent-ops/:opId/approve`（`pending_approval→queued` 并派发）、`POST /agent-ops/:opId/reject`（→`failed`，reason 留痕），挂 `RequirePlatformPermission(ops:manage)`；`GET /agent-ops?status=pending_approval` 平台级台账；**顺带修 §16.5 死锁**——`tryDispatch` 此前只放行 exec，upgrade 永远 queued 无法升级，现 upgrade 在 queued 下与 exec 同等派发；`SweepApprovalTimeouts`（24h）复用 B-11 语义自动驳回；`ops:manage` 写入 RBAC 词表与 `admin` 种子；console 平台管理新增「升级审批」Tab。 |
 
 ### 变更历史 · B2 / B3 最终决策（历史遗留两项）
 

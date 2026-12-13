@@ -267,7 +267,7 @@
 ## 七、认证与权限守卫用例（UI-P）
 
 ### UI-P01 L1 守卫
-- **步骤**：用非 `platform-admin` token 直接打开 `/admin/*` 各页。
+- **步骤**：用非 `admin` token 直接打开 `/admin/*` 各页。
 - **判据**：统一跳 `/forbidden`，不渲染管理台内容；URL 带来源记录。
 - **证据**：`UI-P01.json` 含 `attempted/landed`。
 

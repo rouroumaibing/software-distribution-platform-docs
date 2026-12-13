@@ -216,7 +216,7 @@ flowchart LR
 
 ### 2.7 优雅停止（drain）
 
-- **须鉴权**：运维主动 drain 走内部 admin 端点（platform-admin 角色）；SIGTERM（K8s 滚动更新）复用同一 drain 例程，属进程自身生命周期，不经 HTTP；
+- **须鉴权**：运维主动 drain 走内部 admin 端点（admin 角色）；SIGTERM（K8s 滚动更新）复用同一 drain 例程，属进程自身生命周期，不经 HTTP；
 - **固定层级序：先集群锁，后实例锁，最后删 worker 注册**——所有路径以同一顺序操作，避免乱序竞态：
   1. **集群锁**：退出续约集合（停止以集群 ID 续约）。集体租约**不允许单成员置空**——锁行留给同集群其余实例；若这是最后一个实例，集群租约自然开始 10s 倒计时 ⇒ 备集群自动接管（即计划性整体切换的路径）；
   2. **实例锁**：若自己持有则**显式置空**（免得新主等 10s 超时）；
@@ -398,7 +398,7 @@ type TaskConsumer interface {
 ### 4.6 停止
 
 ```
-POST /api/v1/admin/coordination/drain      # platform-admin 角色鉴权
+POST /api/v1/admin/coordination/drain      # admin 角色鉴权
 ```
 
 drain 例程（HTTP 与 SIGTERM 共用，固定层级序）：
@@ -433,7 +433,7 @@ drain 例程（HTTP 与 SIGTERM 共用，固定层级序）：
 
 | 维度 | 检查结论 |
 |---|---|
-| 安全性 | `/internal` 仅 pod 网络可达（网关只路由 `/api`）；drain 端点 platform-admin 鉴权；SQL 全参数化；集群 ID/Pod IP 来自受控注入（env / Downward API）。**待定**：上报端点无应用层鉴权，依赖 pod 网络边界——若该假设不成立需补 token/mTLS |
+| 安全性 | `/internal` 仅 pod 网络可达（网关只路由 `/api`）；drain 端点 admin 鉴权；SQL 全参数化；集群 ID/Pod IP 来自受控注入（env / Downward API）。**待定**：上报端点无应用层鉴权，依赖 pod 网络边界——若该假设不成立需补 token/mTLS |
 | 可靠性 | 实例无本地持久状态可随时重建；队列=投影清空不丢工作（DB 真相源）；毒丸防护（失败不重入）；显式置空免等超时；心跳过期剔除幽灵 worker；`ON CONFLICT` 幂等支持续约轮乱序重放 |
 | 可测试性 | `Acquire` 四分支（行缺/自持/空持/超时）+ 并发行锁串行化可 PG 单测；角色循环可用 fake LeaseStore 单测；双集群接管可两实例 + 断网模拟 e2e |
 | 可调试性 | 角色跃迁（升/降 master、进/出 leader）打 INFO 带原因；续约轮 debug 日志；`coord_leases`/`coord_workers` 可直接 SQL 巡检——可观测入口天然存在 |

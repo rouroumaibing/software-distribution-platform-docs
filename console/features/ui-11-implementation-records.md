@@ -388,5 +388,5 @@ pnpm test（7 个 smoke 脚本）                   ✅ 全过
 两件事一轮落地（hub `feat(platform)` + console + docs 三仓同步）：
 
 1. **左栏显性化（ui-03 §5.1.4 修订）**：全部管理域提升为左栏实项，3 组 7 项 → 4 组 13 项（工作台 3 · 权限与审计 5（+升级审批/认证设置）· 接入与环境 3（+集群权限/凭据管理）· 平台运维 2（平台管理台/平台设置，新增组））；`activePath` 收拢归宿映射退役（前缀命中自身）；`contract-lib.mjs` 的 `NAV_ROUTE_TO_PROTO` 补 5 条映射后 `pnpm contract:sync` 重生成原型 `NAV_GROUPS` 块与契约快照，`contract:check` PASS。触发背景：平台设置页新增审批超时配置时发现其入口按方案 A 收拢设计仅 ⌘K / 深链 / 入口卡三个途径可达。
-2. **agent-op 审批超时可配置**：hub 新平台设置 KV `agent_op_approval_timeout`（`{timeoutSeconds}` 界 [60s, 30d]，默认 24h = 原 wire.go 硬编码常量），`GET/PUT /platform/settings/agent-op-approval-timeout` 挂 platform-admin 组；`wireAgentOpReconciliation` 每 sweep tick 读设置，保存后 ≤1min 生效无需重启，读失败 fail-open 沿用默认（与 `changeWindowGuard` 同型）。console `platform.ts` 新 API + `AdminSettingsView.vue` 新「升级审批超时」卡片（小时输入，界校验）。
+2. **agent-op 审批超时可配置**：hub 新平台设置 KV `agent_op_approval_timeout`（`{timeoutSeconds}` 界 [60s, 30d]，默认 24h = 原 wire.go 硬编码常量），`GET/PUT /platform/settings/agent-op-approval-timeout` 挂 admin 组；`wireAgentOpReconciliation` 每 sweep tick 读设置，保存后 ≤1min 生效无需重启，读失败 fail-open 沿用默认（与 `changeWindowGuard` 同型）。console `platform.ts` 新 API + `AdminSettingsView.vue` 新「升级审批超时」卡片（小时输入，界校验）。
 3. **门禁**：hub go build/vet/test + gofmt 全绿（含 5 个新单测）；console `pnpm contract:check` PASS；vue-tsc/build 与全量 smoke 结果见该轮提交记录。
