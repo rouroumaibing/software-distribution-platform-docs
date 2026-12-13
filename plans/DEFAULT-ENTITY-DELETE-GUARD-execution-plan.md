@@ -66,3 +66,14 @@
 - hub：三类删除拦截单测全绿 + 非默认回归绿；`go vet/build/test` 通过。
 - console：冒烟脚本断言三类置灰 + `pnpm test/build` 通过。
 - 部署（如执行）：默认实体 API 返回 403、自定义实体不误伤、前端按钮置灰可见。
+
+## 6. 成员关系不可变（同一身份锚点的延伸）
+
+三类默认实体不能在成员维度被绕过：删掉 `/admin` 组、解绑 `(group,/admin)` 平台绑定后，仍可从组成员或组织归属侧面拆掉同一 bootstrap 身份。两者共用「身份锚点不可变」公理，按同一「hub 拦截 + 前端置灰 + 冒烟钉死」模式实现。
+
+| 关系 | hub 拦截 | 判定维度 | 错误码 | 前端置灰 |
+|---|---|---|---|---|
+| `/admin` 组成员 | `assertMutableGroup` 在 `RemoveGroupMember`/`AddGroupMember` 挡在 KC 调用前 | 组 path == `/admin`（沿用删组同一守卫与文案，覆盖增删移三类变更） | `ERR.10403038` | 成员弹窗"移出"链接置灰，`removeMember` 早退 |
+| bootstrap 组织归属 | `OrgMemberService.Unbind` 先 `GetByID` 再判 | `group` + `/admin` + `default` 组织 + `admin` 角色，四维全中才算锚点 | `ERR.03403003` | 归属弹窗"移除"链接置灰，`removeOrgBinding` 早退 |
+
+只读侧（列组成员、列归属）均放行，保证选择器与列表可展示。非锚点（其它组、其它组织、member 角色）与查不到的行按幂等放行。单测覆盖两类拦截 + 回归分支；`scripts/platform-perm-smoke.mjs` 直读源码钉死判定函数、模板置灰与函数早退。

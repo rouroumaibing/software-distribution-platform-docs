@@ -2502,7 +2502,7 @@ document.getElementById('content').addEventListener('click', (e)=>{
       ()=>{ ORGS.splice(+act.dataset.i,1); audit('张三','org.delete',o.slug,'删除组织'); toast('已删除组织 '+o.name+'（示意）'); render(); }); } }
   else if(a==='pam-group-members') openPamGroupMembers(+act.dataset.i);
   else if(a==='pam-member-del'){ const g=KC_GROUPS[+act.dataset.g], u=KC_USERS[+act.dataset.u];
-    if(g&&u){ u.groups=u.groups.filter(x=>x!==g.path);
+    if(g&&u&&g.path!=='/admin'){ u.groups=u.groups.filter(x=>x!==g.path);
       audit('张三','kc_group.member',g.path,'移出成员 '+u.name);
       toast('已将 '+u.name+' 移出 '+g.path); openPamGroupMembers(+act.dataset.g); render(); } }
   else if(a==='pam-role-new') openPamRoleNew();
@@ -3742,7 +3742,7 @@ function openPamGroupMembers(i){
     <div class="card flush" style="box-shadow:none"><table class="table">
       <thead><tr><th>用户</th><th>邮箱</th><th></th></tr></thead>
       <tbody>${inside.map(u=>`<tr><td><b>${esc(u.name)}</b></td><td class="hint mono">${esc(u.mail)}</td>
-        <td style="text-align:right"><button class="link" style="color:var(--fail-fg)" data-act="pam-member-del" data-g="${i}" data-u="${KC_USERS.indexOf(u)}">移出</button></td></tr>`).join('')||'<tr><td colspan="3" class="hint" style="text-align:center;padding:14px">暂无成员</td></tr>'}</tbody></table></div>
+        <td style="text-align:right">${g.path==='/admin'?'<span class="link-disabled" title="默认 admin 组成员由系统管理，不可移出">移出</span>':`<button class="link" style="color:var(--fail-fg)" data-act="pam-member-del" data-g="${i}" data-u="${KC_USERS.indexOf(u)}">移出</button>`}</td></tr>`).join('')||'<tr><td colspan="3" class="hint" style="text-align:center;padding:14px">暂无成员</td></tr>'}</tbody></table></div>
     <div class="field" style="margin-top:12px"><label>加入用户</label><select id="pgm-user" class="input">${outside.map(u=>`<option value="${KC_USERS.indexOf(u)}">${esc(u.name)}（${esc(u.mail)}）</option>`).join('')||'<option value="">（全员已在组内）</option>'}</select></div>
     <div class="modal-foot"><button class="btn btn-ghost" data-close>关闭</button><button class="btn btn-primary" data-ok>加入</button></div>`,
   ()=>{ const sel=document.getElementById('pgm-user'); if(!sel||!sel.value){ toast('请选择要加入的用户', true); return false; }
