@@ -263,7 +263,7 @@ CREATE TABLE stage_runs (
 
 ### 7.2 平台级角色（platform-level）
 
-- **`platform_roles`**：`(id, name, description, actions[])`，`actions` 为平台级 action 枚举，如 `page:overview:view`、`page:servicetree:view`、`page:settings:view`、`org:manage`、`user:manage`、`component:create`（全局建组件）。（修正：原列 `environment:create` 不在 §7 action 词汇表 `internal/permission/models/role.go:25-46` 与种子 `cmd/hub/conf/09_rbac_multiorg.sql` 中，已删。）
+- **`platform_roles`**：`(id, name, description, actions[])`，`actions` 为平台级 action 枚举，如 `console:overview:view`、`console:servicetree:view`、`console:settings:view`、`org:org:manage`、`iam:user:manage`、`component:component:create`（全局建组件）。（修正：原列 `environment:environment:create` 不在 §7 action 词汇表 `internal/permission/models/role.go:25-46` 与种子 `cmd/hub/conf/09_rbac_multiorg.sql` 中，已删。）
 - **`platform_role_bindings`**：`(id, subject_type[user|group], subject_id, platform_role_id)`。`subject_type=group` 由 Keycloak `groups` claim 登录时自动解析（hub 把 KC group → platform_role 映射灌入会话/ token）。
 - **映射机制**：hub 配置 `keycloak_group → platform_role`（如 `admin` → 全部 actions；`viewer` → 仅 `*:view`）。Enforcement 见 §7.5。
 - **颗粒度**：平台级只到"页面/全局动作"粒度，不细分单个组件。
@@ -272,15 +272,15 @@ CREATE TABLE stage_runs (
 
 > 直接对应 ArgoCD 两层模型：`ArgoCDRole`（全局角色定义）+ `ArgoCDProjectRoleBinding`（绑定到具体 AppProject）。我们换成 `ComponentRole`（全局定义）+ `ComponentRoleBinding`（绑定到具体 Component）。
 
-- **`component_roles`**：`(id, org_id, name, description, actions[])`，`org_id` 为 NULL 表示内置角色（`component-viewer`/`component-editor`/`component-approver`/`component-admin`），非 NULL 表示某 org 自定义角色。action 枚举（Casbin 风格 `resource:action`）：
-  - `component:read` / `component:update` / `component:delete`
-  - `pipeline:read` / `pipeline:create` / `pipeline:update` / `pipeline:delete` / `pipeline:trigger`
-  - `config:read` / `config:update`
-  - `artifact:read` / `artifact:download`（修正：原列 `artifact:delete` 不在 §7 action 词汇表 `internal/permission/models/role.go:25-46` 与预置角色种子里，已删）
-  - `approval:approve`（仅 approver 持有）
-  - 预置四种角色（built-in，`org_id IS NULL`，见 `cmd/hub/conf/09_rbac_multiorg.sql`）：`component-viewer`(read 类)、`component-editor`(read+update+trigger+create/delete pipeline+config)、`component-approver`(+`approval:approve`)、`component-admin`(+ **全部组件动作**，含 `approval:approve` 与 `component:manage`；创建组件的 owner 自动绑定此角色，见 §7.4)。
+- **`component_roles`**：`(id, org_id, name, description, actions[])`，`org_id` 为 NULL 表示内置角色（`component-viewer`/`component-editor`/`component-approver`/`component-admin`），非 NULL 表示某 org 自定义角色。action 枚举（三段式 `服务:资源:动作`，见 `plans/PERMISSION-ACTION-VOCABULARY.md`）：
+  - `component:component:read` / `component:component:update` / `component:component:delete`
+  - `pipeline:pipeline:read` / `pipeline:pipeline:create` / `pipeline:pipeline:update` / `pipeline:pipeline:delete` / `pipeline:pipeline:trigger`
+  - `config:config:read` / `config:config:update`
+  - `artifact:artifact:read` / `artifact:artifact:download`（修正：原列 `artifact:delete` 不在 §7 action 词汇表 `internal/permission/models/role.go:25-46` 与预置角色种子里，已删）
+  - `pipeline:approval:approve`（仅 approver 持有）
+  - 预置四种角色（built-in，`org_id IS NULL`，见 `cmd/hub/conf/09_rbac_multiorg.sql`）：`component-viewer`(read 类)、`component-editor`(read+update+trigger+create/delete pipeline+config)、`component-approver`(+`pipeline:approval:approve`)、`component-admin`(+ **全部组件动作**，含 `pipeline:approval:approve` 与 `component:component:manage`；创建组件的 owner 自动绑定此角色，见 §7.4)。
 - **`component_role_bindings`**：`(id, component_id, subject_type[user|group], subject_id, component_role_id)`。同一组件可多绑定；`subject_type=group` 复用 KC 组。
-- **默认绑定（满足"默认审批人=组件 owner/admin"）**：创建组件时（P3b）**自动把组件 owner（user 或 group）绑 `component-admin`**——owner 即拥有全部组件动作（含 `approval:approve` 与 `component:manage`），无需再显式授予。该自动绑定非致命（失败不影响组件创建，仅记日志告警）。owner 来源见 §7.4 所有权。
+- **默认绑定（满足"默认审批人=组件 owner/admin"）**：创建组件时（P3b）**自动把组件 owner（user 或 group）绑 `component-admin`**——owner 即拥有全部组件动作（含 `pipeline:approval:approve` 与 `component:component:manage`），无需再显式授予。该自动绑定非致命（失败不影响组件创建，仅记日志告警）。owner 来源见 §7.4 所有权。
 - **增删改查颗粒度**：逐 action 授权，支持"能看不能改""能触发不能删"等组合；前端权限页见 [console 设计文档 §7.9](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/CONSOLE-UI-DESIGN.md)。
 
 ### 7.4 审批子系统（pipeline approvals）
@@ -289,7 +289,7 @@ CREATE TABLE stage_runs (
 
 - **`pipeline_approvals`**：`(id, run_id, task_run_id, component_id, status[Pending|Approved|Rejected|Cancelled], requested_by, approver, decision_comment, created_at, decided_at)`。`task_run_id` 关联处于 `WaitingApproval` 的 Approval 子任务（§6.2）。
 - **选谁审批**：编排流水线时可在 Approval 任务上指定 `approver`（用户/组）；**未指定则默认 = 组件 owner / 组件 admin 组**（取自 §7.3 默认绑定 / 组件所有权）。
-- **默认审批人来源**：组件所有权模型（app 数据）——组件表 `owner_sub` / `owner_group`；创建组件时写入，并同步**把 owner 自动绑 `component-admin`**（见 §7.3），因此 owner 天然持有 `approval:approve`，即默认审批人。
+- **默认审批人来源**：组件所有权模型（app 数据）——组件表 `owner_sub` / `owner_group`；创建组件时写入，并同步**把 owner 自动绑 `component-admin`**（见 §7.3），因此 owner 天然持有 `pipeline:approval:approve`，即默认审批人。
 - **通过 / 拒绝语义**：
   - `Approve`：写 `status=Approved` + `decided_at`，经 `approve_task` 帧（见 runner §4.1）通知 runner 解除 Approval 挂起 → 流程继续。
   - `Reject`：写 `status=Rejected`，整条 `PipelineRun` 标 `Failed`（或按策略 `Cancelled`），终止后续阶段（§6.2 审批拒绝分支）。
@@ -303,8 +303,8 @@ hub 在 API 网关/中间件层统一鉴权：
 
 1. 解析请求 JWT（Keycloak 签发）→ 取 `sub` + `groups`。
 2. `groups` + `subject=user` → 查 `platform_role_bindings` + `component_role_bindings` → 展开该用户**有效 action 集**（含组继承）。
-3. 按路由判定所需 action（如 `POST /components/:id/pipelines` → `pipeline:create@component_id`），校验是否在有效 action 集内；否 → `403`。
-4. Approval 类端点额外校验 `approval:approve` 且申请人 ≠ 审批人（防自审）。
+3. 按路由判定所需 action（如 `POST /components/:id/pipelines` → `pipeline:pipeline:create@component_id`），校验是否在有效 action 集内；否 → `403`。
+4. Approval 类端点额外校验 `pipeline:approval:approve` 且申请人 ≠ 审批人（防自审）。
 
 - **已实现（P3a）**：上述校验在 hub 路由/中间件层——`BindingService.HasPermission` 合并 §7 绑定 + owner override + V1 回退；路由判定使用 §7 action（`ActionPipelineTrigger` / `ActionComponentRead` / `ActionApprovalApprove`）；Keycloak `groups` claim 经 `UserContext` 注入并参与绑定解析（见 §7 实现相位状态 P3a）。
 
@@ -845,7 +845,7 @@ Deploy 型 TaskRun 的**渐进发布历史**，供 console 展示金丝雀权重
 | `subject_type` / `subject` | varchar(16) / varchar(128) index | 主体（`sub` 或 `/group`） |
 | `roles` | varchar(512) | 逗号连接的有效 action 集（供快速审阅） |
 | `source_ip` | varchar(64) | 来源 IP |
-| `action` | varchar(64) index | 如 `component:create` |
+| `action` | varchar(64) index | 如 `component:component:create` |
 | `resource_type` / `resource_id` | varchar(32) / varchar(64) index | 目标资源 |
 | `result` / `status_code` | varchar(16)（`success`/`failure`） / int | 结果与 HTTP 状态码 |
 | `detail` | text | 补充信息 |

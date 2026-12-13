@@ -231,7 +231,7 @@ artifact:
 | GET | `/api/v1/artifacts/{id}/download` | 统一下载：S3 → 302 预签名；FS → 流式 `ServeContent` |
 | POST | `/api/v1/artifacts/storage-url` | 上传路径已废弃（runner 改走流式端点）；仅 runner consume 下载在过渡期保留 |
 
-平台设置三条端点在平台管理组（鉴权开启后要求 `user:manage`）；制品端点沿用制品域权限。完整字段与错误语义见 `shared/API-REFERENCE.md`。
+平台设置三条端点在平台管理组（鉴权开启后要求 `iam:user:manage`）；制品端点沿用制品域权限。完整字段与错误语义见 `shared/API-REFERENCE.md`。
 
 ## 15. 前端行为
 

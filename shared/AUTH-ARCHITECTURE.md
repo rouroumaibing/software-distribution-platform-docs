@@ -177,13 +177,13 @@ hub 拿到 KC 登录 client token（Flow A password grant / Flow B code 交换�
 | POST | `/api/v1/auth/logout` | — | 204 | 清 session + cookie |
 | GET | `/api/v1/userinfo` | — | `{subject, roles, orgs, ...}` | 权限镜像（session 校验） |
 | PUT | `/api/v1/login` | `{login}` | 200 / 409 | 管理员切换登录模式；已启用 IDP 时禁切 default（D9） |
-| GET | `/api/v1/identityprovider` | — | `{identityProviders:[IdentityProvider]}` | IDP 列表（platform 权限组，user:manage） |
+| GET | `/api/v1/identityprovider` | — | `{identityProviders:[IdentityProvider]}` | IDP 列表（platform 权限组，iam:user:manage） |
 | GET | `/api/v1/identityprovider/types` | — | `{types:[string]}` | KC 支持的 provider 工厂 id 白名单（oidc/saml/cas/...），前端下拉用（D8） |
 | POST | `/api/v1/identityprovider` | IdentityProvider | 200 `{alias}` / 409 | 创建 IDP；providerId 取白名单 |
 | PUT | `/api/v1/identityprovider/:alias` | IdentityProvider | 200 `{alias}` / 404 | 更新 IDP |
 | DELETE | `/api/v1/identityprovider/:alias` | — | 204 / 404 | 删除 IDP |
 
-所有 `/api/auth/*` 与 `/api/v1/auth/config` 端点**不挂**鉴权中间件（登录前调用）；`/api/userinfo` 挂 session 校验；`/identityprovider*` 与 `/login` 挂 platform 权限组（user:manage）。
+所有 `/api/auth/*` 与 `/api/v1/auth/config` 端点**不挂**鉴权中间件（登录前调用）；`/api/userinfo` 挂 session 校验；`/identityprovider*` 与 `/login` 挂 platform 权限组（iam:user:manage）。
 
 ## 8. 中间件：session cookie 校验路径
 
@@ -226,4 +226,4 @@ hub 拿到 KC 登录 client token（Flow A password grant / Flow B code 交换�
 | 2026-11-16 | **建号/改密 profile 姓名补全 + KC26 组成员端点适配**：控制变量定位 KC 26.7.4 token endpoint 在 requiredActions 清空后仍要求 `email`/`firstName`/`lastName` 三者均非空（`emailVerified` 非关键），缺字段返回 `Account is not fully set up`，UI 新建用户完成强制改密后仍进不了系统。裁定：`NewUser`/`kcUserRep` 增加三个字段，建号与改密均对空值兜底补全；同步校正 §3/D10 与实现的既有偏差（建号实际挂 `UPDATE_PASSWORD`）。另：`PUT/DELETE /groups/{gid}/members/{uid}` 在 KC26 返回 404，改用 `PUT/DELETE /users/{uid}/groups/{gid}`（204），`GET /groups/{gid}/members` 保持原端点。 |
 | 2026-11-16 | **坑 1 补充 `enabled` 零值覆盖约束**：实测 bootstrap admin 首登改密后账号被禁用（`Account disabled`）——`ClearRequiredActions` 经 `kcUserRep` 对 Keycloak `PUT /users/{id}` 做全量替换，而 `Enabled bool json:"enabled"` 无 `omitempty`，零值 `false` 被显式发送致 KC 把用户置 `enabled=false`。裁定：`kcUserRep.Enabled` 改为可空指针 `*bool` + `omitempty`，仅建号/显式启停传值；清 requiredActions 等部分更新不携带该字段，交由 KC 保留原值。root cause 定位与修复同步落 `internal/keycloak`。 |
 | 2026-11-04 | 两层设计定版：身份存储层恒为 Keycloak；协议层 `login=default\|keycloak` 互斥、默认 default，login 模式存 ConfigMap（`sdp-login-config`），未鉴权公开端点 `/api/v1/auth/config` 驱动登录页单入口，管理员 Radio 单选切换。推翻 D2「单 client 无 LoginClientImpersonate」拍板，改为双 client（登录 sdp-console / 资源 sdp-backend）+ LoginClientImpersonate 二次签发（token exchange，必做）。CreateUser 语义变更：`temporary=false` 无 requiredActions，建号直接可登录不触发改密（首登强制改密仅保留 bootstrap admin）。新增 IDP 扩展：`/realmsettings/identityprovider` 透传 KC `IdentityProviderRepresentation`，checkProviderID 白名单预留，新 IDP 走同一 code flow 链路；配已启用 IDP 禁切回 default（防 SSO 用户失联）。端点沿用 `/api/auth/*` 现有命名，不按参考项目命名（/users/login 等）重构。 |
-| 2026-11-04 | login 模式存储由 ConfigMap（sdp-login-config）改为 **hub DB（`settings` 表）+ env 种子 `LOGIN_MODE`**（`SettingLoginMode`：DB 持久化 + 内存缓存），免 kube client、可单测、避免第二真源。文档校正：realmsettings 端点实际挂在 `/api/v1`（platformGroup，user:manage 守卫），路径不含 `/realmsettings/` 前缀——`identityprovider*` 与 `login` 均为 `/api/v1` 下直连；补充 `GET /api/v1/identityprovider/types`。上述代码已全部落地（hub + console 双端 gate 通过）。 |
+| 2026-11-04 | login 模式存储由 ConfigMap（sdp-login-config）改为 **hub DB（`settings` 表）+ env 种子 `LOGIN_MODE`**（`SettingLoginMode`：DB 持久化 + 内存缓存），免 kube client、可单测、避免第二真源。文档校正：realmsettings 端点实际挂在 `/api/v1`（platformGroup，iam:user:manage 守卫），路径不含 `/realmsettings/` 前缀——`identityprovider*` 与 `login` 均为 `/api/v1` 下直连；补充 `GET /api/v1/identityprovider/types`。上述代码已全部落地（hub + console 双端 gate 通过）。 |

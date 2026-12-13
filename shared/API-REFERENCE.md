@@ -78,7 +78,7 @@
 - `GET /components/:id/pipelines`
 - `GET /components/:id/artifacts`
 - `POST /components/:id/role-bindings` · `GET /components/:id/role-bindings` · `DELETE /role-bindings/:id`
-- `GET /components/:id/capabilities`（权限自报告：返回当前 subject 对该组件的有效 action 列表 `{actions: string[]}`；与权限中间件同一 `ResolveComponentActions` 合并逻辑（owner 旁路 + bindings），UI 降级与 403 永不背离；401/400 契约同 userinfo；component:read 门禁，路由在 main.go 挂 wrap 不进 swagger，**刻意不注册进 handler RegisterRoutes**）
+- `GET /components/:id/capabilities`（权限自报告：返回当前 subject 对该组件的有效 action 列表 `{actions: string[]}`；与权限中间件同一 `ResolveComponentActions` 合并逻辑（owner 旁路 + bindings），UI 降级与 403 永不背离；401/400 契约同 userinfo；component:component:read 门禁，路由在 main.go 挂 wrap 不进 swagger，**刻意不注册进 handler RegisterRoutes**）
 
 ### 环境（environment/handler/environment.go）
 - `POST /environments` · `GET /environments/:id` · `PUT /environments/:id` · `DELETE /environments/:id`（经 `common.RegisterCRUD[models.Environment]` 注册；**无全局 `GET /environments` 列表端点**，列表走组件作用域）
@@ -114,7 +114,7 @@
 
 ### 组件级角色（§7.3 / B-11 自定义角色）
 - `GET /component-roles` · `GET /component-roles/:id`（**读**：挂裸 `api`，供 console 角色选择器；任何有组件级权限的用户都可见）
-- `POST /component-roles` · `PUT /component-roles/:id` · `DELETE /component-roles/:id`（**写**：开启鉴权后要求**平台级** `user:manage` —— 角色是权限来源，能改角色 = 能给自己加权限）
+- `POST /component-roles` · `PUT /component-roles/:id` · `DELETE /component-roles/:id`（**写**：开启鉴权后要求**平台级** `iam:user:manage` —— 角色是权限来源，能改角色 = 能给自己加权限）
 
 **语义**
 - `orgId` 为空 = 内置角色（`component-viewer` / `-editor` / `-approver` / `-admin`，**不可改不可删**）；非空 = 组织自定义角色。
@@ -229,24 +229,24 @@ console 编排器「保存」时生成的标准请求体，统一映射：
 
 ### 平台设置（对象存储切换）
 - `GET /platform/settings/object-storage` · `PUT /platform/settings/object-storage` · `POST /platform/settings/object-storage/test`
-- 三条端点挂平台管理组（`user:manage`）。GET 返回连接元数据 + `credentialsSet` / `revision`；凭据永不回显，未保存过管理员配置时返回空数据（沿用 chart bootstrap 配置）。
+- 三条端点挂平台管理组（`iam:user:manage`）。GET 返回连接元数据 + `credentialsSet` / `revision`；凭据永不回显，未保存过管理员配置时返回空数据（沿用 chart bootstrap 配置）。
 - PUT body：`profile` / `driver`（固定 `s3`）/ `endpoint` / `bucket` / `region` / `secure` / `autoCreateBucket` / `accessKey` / `secretKey` / `sessionToken`。凭据字段留空表示沿用已存值；先校验连接（必要时建桶），成功后才落库并立即切换本副本。AK/SK 以 AES-GCM 密文存 `platform_settings`，密钥来自 hub 进程环境变量 `ARTIFACT_STORE_ENC_KEY`。
 - POST `/test` 只做连通性校验（HEAD bucket，只读），不落库、不切换。
 - 多副本下其他 hub 实例每 30 秒比较配置 `revision` 并收敛到新客户端。行为规格与边界见 `shared/features/object-storage-switch.md`。
 
 ### 权限（主体 / 角色 / 组件角色 / 绑定）
 - `GET /roles` · `GET /component-roles` · `GET /component-roles/:id`
-- ⚠️ **hub 自身不存用户表**（D3）：绑定主体一律以 Keycloak `sub` / 组路径出现（§5.3）。主体目录来自下面的**目录代理**端点（N-34）；目录代理不可用时（KC 未配置 / 无 `user:manage`）控制台授权表单退化为「**下拉已绑定主体 + 手输 `sub`**」。`GET /roles` 保留但**不可用于新建绑定**（无 `role_id` 列）。
-- ✅ **组件级自定义角色**（本轮，B-11）：`POST /component-roles` · `PUT /component-roles/:id` · `DELETE /component-roles/:id`。**读**挂裸 `api`（console 角色选择器要用）；**写**与平台级角色同组，开启鉴权后要求平台级 `user:manage`（角色是权限来源，能改角色 = 能给自己加权限）。`orgId` 为空 = 内置（不可改不可删）、非空 = 组织自定义；唯一性 `(org_id, name)`（内置角色名全局唯一）；`orgId` 不可通过 PUT 迁移；`actions` 必须非空；仍被绑定引用时删 `409 + {reasons}`。详见 §2「组件级角色」。
+- ⚠️ **hub 自身不存用户表**（D3）：绑定主体一律以 Keycloak `sub` / 组路径出现（§5.3）。主体目录来自下面的**目录代理**端点（N-34）；目录代理不可用时（KC 未配置 / 无 `iam:user:manage`）控制台授权表单退化为「**下拉已绑定主体 + 手输 `sub`**」。`GET /roles` 保留但**不可用于新建绑定**（无 `role_id` 列）。
+- ✅ **组件级自定义角色**（本轮，B-11）：`POST /component-roles` · `PUT /component-roles/:id` · `DELETE /component-roles/:id`。**读**挂裸 `api`（console 角色选择器要用）；**写**与平台级角色同组，开启鉴权后要求平台级 `iam:user:manage`（角色是权限来源，能改角色 = 能给自己加权限）。`orgId` 为空 = 内置（不可改不可删）、非空 = 组织自定义；唯一性 `(org_id, name)`（内置角色名全局唯一）；`orgId` 不可通过 PUT 迁移；`actions` 必须非空；仍被绑定引用时删 `409 + {reasons}`。详见 §2「组件级角色」。
 - `POST/GET/DELETE /components/:id/role-bindings`（见上）
 - ✅ **平台级**（注册，C-10 已落地）：`GET/POST /platform-roles` · `GET/PUT/DELETE /platform-roles/:id` · `GET/POST /platform-role-bindings` · `DELETE /platform-role-bindings/:id`（`GET` 支持 `?orgId=` / `?subjectType=` / `?subjectId=`，且**一并返回已过期的绑定**以便清理）。内置角色（`isSystem`）不可改不可删；角色仍被绑定引用时删除返回 `409 + {reasons}`；主体按 §5.3 校验（`user` = token `sub`；`group` = claim **逐字**、带前导斜杠；`/org:` 为保留前缀，不得作绑定主体）。
-- ✅ **用户/组目录代理**（N-34，D3 重估后的管理面）：`GET/POST /keycloak/users` · `PUT /keycloak/users/:id`（启停 / 邮箱）· `PUT /keycloak/users/:id/password`（重置；body 省略 = 生成 16 位临时口令，**响应返回一次**，临时凭证 + `requiredActions=[UPDATE_PASSWORD]` 首登强制改密）· `GET/POST /keycloak/groups` · `GET /keycloak/groups/:id` · `GET/PUT/DELETE /keycloak/groups/:id/members(/:userId)`。经 `internal/keycloak` Admin 客户端代理（SA 凭据集：`manage-users` / `query-groups` / `query-users` / `view-users`）；挂平台组（`user:manage`）；`/org:*` 组对代理只读（建组 `403`、成员变更 `403`，由 handler 强制）；KC 未配置时不挂载。**过期绑定清理无专用端点**（N-35 消解）：`BindingReaper` 定期回收 + 上述绑定 `DELETE` 逐条清理（删除不筛过期）。
+- ✅ **用户/组目录代理**（N-34，D3 重估后的管理面）：`GET/POST /keycloak/users` · `PUT /keycloak/users/:id`（启停 / 邮箱）· `PUT /keycloak/users/:id/password`（重置；body 省略 = 生成 16 位临时口令，**响应返回一次**，临时凭证 + `requiredActions=[UPDATE_PASSWORD]` 首登强制改密）· `GET/POST /keycloak/groups` · `GET /keycloak/groups/:id` · `GET/PUT/DELETE /keycloak/groups/:id/members(/:userId)`。经 `internal/keycloak` Admin 客户端代理（SA 凭据集：`manage-users` / `query-groups` / `query-users` / `view-users`）；挂平台组（`iam:user:manage`）；`/org:*` 组对代理只读（建组 `403`、成员变更 `403`，由 handler 强制）；KC 未配置时不挂载。**过期绑定清理无专用端点**（N-35 消解）：`BindingReaper` 定期回收 + 上述绑定 `DELETE` 逐条清理（删除不筛过期）。
 - ✅ **权限模型四表 / 审计 / 申请流**（第八批，`ACCOUNT-PERMISSION-MODEL.md` §3 / §5.1③ / §6 / §7.2）：
   - `GET/PUT/DELETE /resource-ownership`（`?resourceType=&resourceId=`）—— 资源归属**权威源**（§3）；`PUT` 体 `{resourceType, resourceId, ownerOrg, allowedOrgs[]}`。
   - `GET/PUT /role-api-mappings`（`?roleKind=platform|component&roleId=`）· `DELETE /role-api-mappings/:id` —— 「角色 → 接口」映射的**可审阅注册表**（§5.1③）；`PUT` 体 `{roleKind, roleId, actions[]}`（整体替换），启动时 `SyncFromRoles` 与角色定义对账。
   - `POST/GET /permission-requests`（`?status=`）· `POST /permission-requests/:id/approve` · `POST /permission-requests/:id/reject` —— 权限申请审批流（§7.2）；**通过时写绑定并带 `expires_at`**。
   - `GET /userinfo` —— 当前主体的 `subject` / `username` / `groups` / `orgs`（`/org:` 载体解析）/ `roles`（§8 #3）。**仅 UX 用，非安全边界**。
-  - **守卫（§11 步骤 4）**：以上平台级路由在**开启鉴权后**统一要求平台级 `user:manage`（种子 `/admin` 组 → `admin` 角色即含该动作）；鉴权关闭（dev）时仍裸挂。
+  - **守卫（§11 步骤 4）**：以上平台级路由在**开启鉴权后**统一要求平台级 `iam:user:manage`（种子 `/admin` 组 → `admin` 角色即含该动作）；鉴权关闭（dev）时仍裸挂。
   - **审计**：所有 `POST/PUT/PATCH/DELETE` 由 `middleware/audit.go` 统一写 `audit_log`（§6），业务代码零手写。
 
 ### Runner 网关
@@ -311,7 +311,7 @@ console 编排器「保存」时生成的标准请求体，统一映射：
 1. **与导航层级同构**：console 懒加载链 `org → service → component` 精确对应 `GET /orgs` → `/services` → `/components`，父作用域子路由（`/components/:id/environments`、`/components/:id/pipelines`）让"组件页管理其全部资源"成为 API 事实（`DATA-MODEL.md` §3 不变式）。old 把 component/pipeline/env 挂在 `/api/component/:id/...` 与 `/api/pipeline` 两个平行平面，组件页聚合需跨多个根资源拼装。
 2. **复数资源 + 统一 CRUD 形状**：hub 用 `common.RegisterCRUD[T](rg, "/x", svc)` 统一生成 `POST/GET/:id/PUT/:id/DELETE/:id`（如 `services` / `targets` / `environments`；`orgs` 因 DELETE 需单独挂平台守卫组而显式注册），新增资源成本极低、契约一致；old beego 每个资源手写 `beego.Router` 四行，gin 版虽分组仍逐路由手写，易漂移。
 3. **能力是严格超集**：orgs（多租户）、targets（接入目标生命周期）、stages/tasks（编排 DAG）、runs（快照式执行态）、releases（发布）、artifacts（制品存储）、role-bindings（RBAC）全是 old 没有；pipeline `jobs` 升级为完整 runs 子系统（下发 / 状态回流 / 重派 / 审批 / 回滚），覆盖"构建 → 测试 → 发布到多环境"的北极星目标（`README.md` §5.1）。
-4. **鉴权内聚**：权限判定落在 hub 路由 / 中间件（`RequirePermission` + §7 两层 RBAC），组件级 action 与资源 URL 直接对应（`POST /components/:id/pipelines` → `pipeline:create@component_id`）；old 把登录 / 注册 / 短信 / 微信 / QQ 散在 `/api/auth/*`，授权与资源割裂。
+4. **鉴权内聚**：权限判定落在 hub 路由 / 中间件（`RequirePermission` + §7 两层 RBAC），组件级 action 与资源 URL 直接对应（`POST /components/:id/pipelines` → `pipeline:pipeline:create@component_id`）；old 把登录 / 注册 / 短信 / 微信 / QQ 散在 `/api/auth/*`，授权与资源割裂。
 
 ### 反方（old 有可取之处 / 现 hub 的代价）
 1. **product / change 被砍是能力回退**：old 把"产品"和"变更日志"作为一等实体，现 hub 完全移除——若 console 需要"某产品下所有组件 / 某组件的历史变更"视图，现模型无原生支撑，要靠 runs/releases 历史反推，查询成本高。

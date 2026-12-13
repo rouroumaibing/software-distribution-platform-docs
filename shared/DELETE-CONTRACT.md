@@ -122,7 +122,7 @@
 
 | 实体 | 端点 / 代码位置 | 软删? | **hub 现有检查** | 原型 `mockDelete*` 检查 |
 | --- | --- | --- | --- | --- |
-| Org | `DELETE /orgs/:id` · `org/handler/org.go` | **软删** | ✅ **平台级守卫**：删除路由挂平台组（`RequirePlatformPermission(user:manage)`，`cmd/hub/main.go` + `org/handler/org.go:RegisterAdminRoutes`），dev 裸挂；软删语义与恢复窗口不变（注释见 `org/service/org.go`） | 递归下级 service/component |
+| Org | `DELETE /orgs/:id` · `org/handler/org.go` | **软删** | ✅ **平台级守卫**：删除路由挂平台组（`RequirePlatformPermission(iam:user:manage)`，`cmd/hub/main.go` + `org/handler/org.go:RegisterAdminRoutes`），dev 裸挂；软删语义与恢复窗口不变（注释见 `org/service/org.go`） | 递归下级 service/component |
 | Service | `DELETE /services/:id` · `catalog/service/service.go` | **软删** | ✅ **已落地**：删除时统计下属 Component 并**同事务级联软删**（`component_role_bindings` 硬删）；经真集群验证（§6.4） | 同上（递归） |
 | Component | `DELETE /components/:id` · `component/service/component.go` | **软删** | ✅ **已落地**：注入活跃运行计数（Pending/Running/WaitingApproval）→ **409 + {reasons}**（`ERR.05409001`，与 service 层测试一致）；handler 曾把该 409 误报成 500，修（`errors.As` 透传 `ae.Code`） | 同级流水线数 + 环境数 |
 | Environment | `environment/service/environment.go` | **硬删** | ✅ **已落地（不拒绝）**：删前统计配置覆盖数并记 `applog.Warnf` 结构化告警日志（非 audit_log 表；§6.4 #8）；生产环境二次确认为 console 侧交互 | 被 `RELEASES.env` 引用即拒 |
@@ -134,7 +134,7 @@
 | RolloutRun（= Release 视图） | `run/service/release.go:41` | 硬删 | 无 | — |
 | Binding / Target | `permission/service/*` · `target/service/target.go:29` | 硬删 | 无（无 User 行：`users` 表不存在——D3，`migrations/0015`） | — |
 
-**结论：hub 侧的真实检查不止 pipeline 一条。** Org / Service / Component / Environment 均有落地检查 —— Component / Service = 活跃运行 `409 + {reasons}`；Org = 平台级删除守卫（`RequirePlatformPermission(user:manage)`）；Environment = 删前统计配置覆盖并写审计；分组→环境为 `409 + {reasons}`（§6.4 #11）。仍**无数据源**的只剩"环境→发布"一条（见 §6.3 ⑦）。
+**结论：hub 侧的真实检查不止 pipeline 一条。** Org / Service / Component / Environment 均有落地检查 —— Component / Service = 活跃运行 `409 + {reasons}`；Org = 平台级删除守卫（`RequirePlatformPermission(iam:user:manage)`）；Environment = 删前统计配置覆盖并写审计；分组→环境为 `409 + {reasons}`（§6.4 #11）。仍**无数据源**的只剩"环境→发布"一条（见 §6.3 ⑦）。
 
 ### 6.2 残留矩阵：决定"该检查什么"的四条底层机制
 

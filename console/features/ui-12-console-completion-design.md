@@ -2,7 +2,7 @@
 > **拆分说明**：前端设计补全计划（四期、15 个工作项）的**前端侧设计事实**集中落地于此，章节号沿用计划原编号（4.1–4.5 / 5.1–5.5 / 6.1–6.5 / 第四期 §4.1–4.5），外部可引用「ui-12 §4.1」等。
 > **铁律**：本文**只追加**——后续修订轮次追加到文末「变更历史」章节，禁止改写历史段落；状态判断以 [plans/PLANS.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/PLANS.md) 为准。
 > **标记约定**：`【假设】` / `【待确认】` / `【后端依赖】` / 【原型未展开】。
-> **权限事实源**：hub `internal/permission/models/role.go` §7 action 词表（Casbin 式 `resource:action`）：`component:read/update/delete/create/manage`、`pipeline:read/trigger/create/update/delete`、`approval:approve`、`config:read/update`、`artifact:read/download`、`page:overview/servicetree/settings:view`、`org:manage`、`user:manage`；内置组件角色 `component-viewer/editor/approver/admin`。
+> **权限事实源**：hub `internal/permission/models/role.go` §7 action 词表（Casbin 式 `resource:action`）：`component:component:read/update/delete/create/manage`、`pipeline:pipeline:read/trigger/create/update/delete`、`pipeline:approval:approve`、`config:config:read/update`、`artifact:artifact:read/download`、`page:overview/servicetree/settings:view`、`org:org:manage`、`iam:user:manage`；内置组件角色 `component-viewer/editor/approver/admin`。
 
 ---
 
@@ -29,7 +29,7 @@
 
 - **入口**：组件详情「配置」Tab 右侧工具栏「历史」按钮（不新增左栏项）。
 - **关键交互**：右滑抽屉列版本（版本号/保存人/时间/变更摘要/关联运行）；选两版进 diff（左右对比、行级高亮、仅看变更）；每版「回滚到此版本」生成新版本（不覆盖）；保存弹轻量对话框（变更说明必填，生产环境强制）；YAML 编辑器对 `password/token/secret/key` 提示引导改用凭据引用。
-- **权限矩阵**：查看 `config:read`（viewer+）；保存/回滚 `config:update`（editor/admin）。无权限 → 列表 403 态 / 按钮禁用+tooltip `config:update`。
+- **权限矩阵**：查看 `config:config:read`（viewer+）；保存/回滚 `config:config:update`（editor/admin）。无权限 → 列表 403 态 / 按钮禁用+tooltip `config:config:update`。
 - **五态**：引用 `CONSOLE-FRONTEND-FIVES-STATES` §2（配置版本抽屉列表、diff 视图覆盖五态）。特殊态：生产保存未填说明 → 字段校验拦截（非 403）。
 - **后端契约**：`P0 后端契约（已并入本文并落码，见文末「变更历史」）` §4.1（配置版本化层 net-new：`ComponentConfigHistory` 已存在 key 级 append log，缺整环境快照版本 + `comment` + 两版整配置 diff + 回滚生成新版本）。
 - **决策挂钩**：#2（版本组件共用 UI 层、分离数据层）。
@@ -38,7 +38,7 @@
 
 - **入口**：组件详情「交付」下新增子视图「版本」（与流水线/运行/发布并列，不新增左栏项）。
 - **关键交互**：版本列表（版本号/构建来源运行/制品/创建时间/各环境部署状态徽章）；版本详情（Release Notes 可编辑、关联制品与校验、关联运行、已部署环境矩阵、晋级历史）；版本对比（选两版对比制品/配置/说明）；晋级（详情内「晋级到下一环境」，staging→prod 串联，prod 晋级触发审批）；回滚（灰度弹窗选目标版本→填原因→确认，完成后状态置 `rolled_back` 非 `failed`）；版本矩阵升级为独立面板、单元格可点跳详情。
-- **权限矩阵**：查看 `component:read`/`pipeline:read`；晋级/回滚 `component:manage`（admin）；prod 晋级额外需 `approval:approve`（走审批中心）；编辑 Release Notes `component:update`。
+- **权限矩阵**：查看 `component:component:read`/`pipeline:pipeline:read`；晋级/回滚 `component:component:manage`（admin）；prod 晋级额外需 `pipeline:approval:approve`（走审批中心）；编辑 Release Notes `component:component:update`。
 - **五态**：引用共享规范 §2（版本列表/详情环境矩阵/对比覆盖五态）。特殊态：环境部署状态徽章在 runner→hub 回流缺口闭合前用「未知/聚合兜底」占位并标注（见 `shared/runner-reflux-spec`）。
 - **后端契约**：`P0 后端契约（已并入本文并落码，见文末「变更历史」）` §4.2（pipeline **定义**版本 List/Compare/Rollback 已存在；"发布版本跨环境晋级/部署状态徽章/指定版本回滚" net-new，`packageversion` 仅部署常量矩阵）。
 - **决策挂钩**：#7（新增 `rolled_back`）、#2。
@@ -47,7 +47,7 @@
 
 - **入口**：流水线编辑器新增「触发器」Tab（与编排/变量/设置并列四 Tab）。
 - **关键交互**：触发器列表（类型图标+名称+启停开关+最近触发，多触发器分别启停）；类型配置（手动/Git 事件/定时 cron+未来5次预览+非法即时校验/上游完成/Webhook 签名 URL 可轮换）；设置分区（并发策略排队/取消旧运行/拒绝新运行、最大并发、超时、重试）；运行列表「触发方式」列 + 详情触发上下文；触发器经 `POST/PUT/DELETE /pipelines/:id/triggers/:triggerId` 独立维护（`console/src/api/trigger.ts`），设置分区随 `PUT /pipelines/:id` 落库（`console/src/api/pipeline.ts`）——决策 #3 登记的整提交端点 `PUT /pipelines/:id/spec`（N-20）为未建的后端依赖，「四分区原子提交」为设计目标。
-- **权限矩阵**：查看 `pipeline:read`；增删改触发器/设置 `pipeline:update`（editor/admin）；手动触发 `pipeline:trigger`；Webhook 签名轮换 `pipeline:update`。
+- **权限矩阵**：查看 `pipeline:pipeline:read`；增删改触发器/设置 `pipeline:pipeline:update`（editor/admin）；手动触发 `pipeline:pipeline:trigger`；Webhook 签名轮换 `pipeline:pipeline:update`。
 - **五态**：引用共享规范 §2（触发器列表、运行列表触发方式列覆盖五态）。特殊态：cron 非法 → 字段级即时校验；Webhook 签名仅展示一次 + 轮换。
 - **后端契约**：`P0 后端契约（已并入本文并落码，见文末「变更历史」）` §4.3（触发器净新增；`TriggerRequest` 仅手动运行输入体）。
 - **决策挂钩**：#3（整 DAG/spec 提交端点）。
@@ -56,7 +56,7 @@
 
 - **入口**：横切组件 `HighRiskConfirmDialog`，被 4.2 晋级/回滚、配置保存/回滚、审批通过/驳回、凭据轮转统一调用。
 - **关键交互**：显示影响范围（环境/组件/当前版本→目标版本）、必填原因、可选工单号；最高危操作要求输入对象名称二次确认；原因+工单号结构化写入审计（后端需扩 `reason`/`ticket`）。
-- **权限矩阵**：生产晋级/回滚 `component:manage` + `approval:approve`（prod）；生产配置 `config:update`；审批 `approval:approve`；凭据轮转 `component:manage`。
+- **权限矩阵**：生产晋级/回滚 `component:component:manage` + `pipeline:approval:approve`（prod）；生产配置 `config:config:update`；审批 `pipeline:approval:approve`；凭据轮转 `component:component:manage`。
 - **五态**：本工作项无独立列表；宿主列表按共享规范覆盖五态。特殊态：未填原因 → 提交拦截；最高危未输对象名 → 二次确认拦截。
 - **后端契约**：`P0 后端契约（已并入本文并落码，见文末「变更历史」）` §4.4（`production_guard` 已存在 fail-closed 409；审计缺 `reason`/`ticket` 字段）。
 
@@ -64,7 +64,7 @@
 
 - **入口**：状态词表集中修订（设计备注 + 徽章样式表），无新页面。
 - **关键交互**：环境状态独立词表（未配置/已配置未验证/验证通过/验证失败）；发布状态独立词表（进行中/已暂停/成功/失败/**已回滚**）；两套徽章样式表分开维护；全站同一状态同一图标+文案。
-- **权限矩阵**：纯前端词表修正，不引入新权限；读取沿用 `component:read`/`pipeline:read`。
+- **权限矩阵**：纯前端词表修正，不引入新权限；读取沿用 `component:component:read`/`pipeline:pipeline:read`。
 - **五态**：影响状态徽章（发布/环境），非新增列表；特殊态：状态词表集中管理，新增状态须同步 `StatusVocab` 与两套徽章表，杜绝 `paused` 混用复发。
 - **后端契约**：`P0 后端契约（已并入本文并落码，见文末「变更历史」）` §4.5（**重要更正**：`Environment.Status` 后端已是 4 值枚举，计划的"paused 混用"在后端模型层已不成立；真正缺口在 `RolloutPhase` 缺 `Failed`/`RolledBack` 终态）。
 - **决策挂钩**：#7。
@@ -77,7 +77,7 @@
 
 - **入口**：运行中心下第三视图「审批」（待我审批/我发起的/已处理，已接后端 `GET /approvals?view=`；「待我审批」身份谓词见 `plans/ASSIGNEE-ME-PENDING-APPROVAL-2026-12-09.md`，「我发起的」身份归属见 `plans/INITIATED-BY-ME-2026-12-09.md`）；流水线编辑器「人工审核阶段」审批人改从策略选；运行详情审批时间线。
 - **关键交互**：审批策略配置（环境级默认 + 组件级覆盖，决策 #4）；通过规则（任一/全部/N 人）、超时 + 超时动作（提醒/升级/自动驳回）、转交委托；变更窗口（环境级禁发布时段 + 例外审批）。
-- **权限矩阵**：查看审批中心 `approval:approve`（approver）；配置策略 `org:manage`/`component:manage`（组件级覆盖，net-new `approval:configure` 或复用 manage）；通过/驳回/转交 `approval:approve`。
+- **权限矩阵**：查看审批中心 `pipeline:approval:approve`（approver）；配置策略 `org:org:manage`/`component:component:manage`（组件级覆盖，net-new `approval:configure` 或复用 manage）；通过/驳回/转交 `pipeline:approval:approve`。
 - **五态**：引用共享规范 §2（审批中心三视图、策略列表、时间线覆盖五态）。特殊态：待我审批空 → 空态引导；超时自动驳回 → 时间线标记。
 - **后端契约**：`P1 后端契约（已并入本文并落码，见文末「变更历史」）` §5.1（`PipelineApproval` 三级作用域 + `Assignee` 字段 + 策略实体 + `assignee=me` 均已存在；仍缺变更窗口）。
 - **决策挂钩**：#4。
@@ -86,7 +86,7 @@
 
 - **入口**：顶栏铃铛通知中心（已存在，扩展已读/未读/过滤/分页）；个人中心「通知设置」；组件详情订阅规则。
 - **关键交互**：订阅规则（按事件类型选渠道：站内/邮件/Webhook；企业 IM 作适配器插件，决策 #5）；通知中心已读/未读/全部标记已读/按类型过滤/分页；告警静默（指定目标/组件静默时段 + 留痕）。
-- **权限矩阵**：查看通知（自身）net-new `notification:read`；配置个人通知 `notification:configure`；配置组件订阅/静默 `component:manage`。
+- **权限矩阵**：查看通知（自身）net-new `notification:read`；配置个人通知 `notification:configure`；配置组件订阅/静默 `component:component:manage`。
 - **五态**：引用共享规范 §2（通知中心、订阅规则、渠道配置覆盖五态）。特殊态：未读计数 badge；静默生效中标记。
 - **后端契约**：`P1 后端契约（已并入本文并落码，见文末「变更历史」）` §5.2（`GET /notifications` + `POST /notifications/read-mark` 已存在；缺订阅规则/渠道适配/按类型过滤/静默）。
 - **决策挂钩**：#5。
@@ -95,7 +95,7 @@
 
 - **入口**：组件详情「配置」Tab 扩展为「参数（YAML）/ 变量」两子分区；流水线编辑器「变量」Tab 声明运行时参数。
 - **关键交互**：变量三类（普通变量/密钥只写不回显复用 `xxxSet:true`/共享变量组首批 Service 级，决策 #6）；作用域优先级可视化（运行时参数>环境变量>组件变量>变量组）；触发弹窗按声明渲染表单；日志脱敏规则声明。
-- **权限矩阵**：查看 `config:read`；普通变量增删改 `config:update`；密钥创建/轮转 `component:manage`（沿用凭据库）；变量组（Service 级）`component:manage`；（Org 级延迟）`org:manage`。
+- **权限矩阵**：查看 `config:config:read`；普通变量增删改 `config:config:update`；密钥创建/轮转 `component:component:manage`（沿用凭据库）；变量组（Service 级）`component:component:manage`；（Org 级延迟）`org:org:manage`。
 - **五态**：引用共享规范 §2（变量/密钥列表仅引用名/变量组覆盖五态）。特殊态：密钥永不明文；日志脱敏。
 - **后端契约**：`P1 后端契约（已并入本文并落码，见文末「变更历史」）` §5.3（credentials 全 CRUD+AES-GCM+不回明文已存在；缺普通变量/变量组/运行时参数声明/脱敏规则）。
 - **决策挂钩**：#6。
@@ -104,15 +104,15 @@
 
 - **入口**：审计页筛选+分页增强；组件详情「日志」Tab 子视图（组件管理员看本组件范围）。
 - **关键交互**：筛选（时间/操作人/动作类型/对象/结果/原因关键词）；服务端分页；CSV 导出带筛选；审计详情抽屉（请求摘要/前后差异/来源 IP 与客户端）。
-- **权限矩阵**：平台审计 `page:settings:view` + 平台角色；组件审计 `component:manage`（组件 admin）。
+- **权限矩阵**：平台审计 `console:settings:view` + 平台角色；组件审计 `component:component:manage`（组件 admin）。
 - **五态**：引用共享规范 §2（审计列表、组件审计子视图覆盖五态）。特殊态：10 万级数据服务端分页，筛选无结果 → 空态。
 - **后端契约**：`P1 后端契约（已并入本文并落码，见文末「变更历史」）` §5.4（`GET /audit-logs` 六维 filter+分页已存在；缺 `reason`/`ticket` 过滤（依赖 4.4）、组件级入口、前后差异）。
 
 ### §5.5 实时日志与运行体验
 
 - **入口**：运行详情/日志页接入流式日志；运行列表批量操作；运行详情产物区。
-- **关键交互**：SSE 流式日志（自动滚动/暂停/断线重连/"跳到末尾"）；运行中进度（当前阶段/已耗时）+ 列表周期性刷新；产物区（制品列表+下载 `artifact:download`）；批量终止/重跑（强确认+权限校验，逐对象返回）；失败运行「从失败点续跑」。
-- **权限矩阵**：查看 `pipeline:read`；终止 `pipeline:update`；重跑/续跑 `pipeline:trigger`；下载 `artifact:download`；批量按动作组合、逐项校验。
+- **关键交互**：SSE 流式日志（自动滚动/暂停/断线重连/"跳到末尾"）；运行中进度（当前阶段/已耗时）+ 列表周期性刷新；产物区（制品列表+下载 `artifact:artifact:download`）；批量终止/重跑（强确认+权限校验，逐对象返回）；失败运行「从失败点续跑」。
+- **权限矩阵**：查看 `pipeline:pipeline:read`；终止 `pipeline:pipeline:update`；重跑/续跑 `pipeline:pipeline:trigger`；下载 `artifact:artifact:download`；批量按动作组合、逐项校验。
 - **五态**：引用共享规范 §2（运行列表批量/产物区/实时日志区覆盖五态）。特殊态：日志断线重连属错误态子类；产物区无制品 → 空态。
 - **后端契约**：`P1 后端契约（已并入本文并落码，见文末「变更历史」）` §5.5（`TaskRunLog` 持久化+查询已存在；agent_op 有 SSE 基础设施；缺运行级 SSE 包装/进度/续跑/批量逐对象结果）。
 
@@ -124,7 +124,7 @@
 
 - **入口**：服务树节点详情/编辑表单（替换 toast 占位）；搜索增强（按标签/负责人/生命周期过滤）。
 - **关键交互**：真实表单（负责人/描述/标签/生命周期 活跃/冻结/废弃）；组件依赖图 + 被谁依赖；废弃流程（禁新触发+保留历史+逐层清理校验）。
-- **权限矩阵**：查看 `component:read`/`page:servicetree:view`；编辑 `component:update`；新建 `component:create`；删除/废弃 `component:delete`（高危确认）；Org 级 `org:manage`。
+- **权限矩阵**：查看 `component:component:read`/`console:servicetree:view`；编辑 `component:component:update`；新建 `component:component:create`；删除/废弃 `component:component:delete`（高危确认）；Org 级 `org:org:manage`。
 - **五态**：引用共享规范 §2（节点详情/依赖图/搜索结果覆盖五态）。特殊态：废弃节点横幅；环状依赖警告。
 - **后端契约**：`P2 后端契约（已并入本文并落码，见文末「变更历史」）` §6.1（org/component CRUD 基础在；缺 owner/tags/lifecycle/dependency 模型）。
 
@@ -132,7 +132,7 @@
 
 - **入口**：服务树页第二视图（跨组件制品检索，不新增左栏项）。
 - **关键交互**：按名称/版本/组件/时间/环境筛选；制品详情（校验和/签名状态/SBOM 摘要/漏洞扫描严重级别计数与明细/被哪些环境使用）；策略可视化（保留期/冷热层/即将过期/"被使用中的制品不可过期"）；不开放删除（仅展示 GC 状态）；按决策 #1 预留 nullable `tenant_id`/`external_ref`。
-- **权限矩阵**：检索/查看 `artifact:read`；下载 `artifact:download`；删除不开放（隐藏入口）。
+- **权限矩阵**：检索/查看 `artifact:artifact:read`；下载 `artifact:artifact:download`；删除不开放（隐藏入口）。
 - **五态**：引用共享规范 §2（跨组件检索结果、制品详情覆盖五态）。特殊态：未扫描/扫描中占位；即将过期徽章。
 - **后端契约**：`P2 后端契约（已并入本文并落码，见文末「变更历史」）` §6.2（`Artifact` checksum/ExpiresAt/CleanupState 已存在；缺签名/SBOM/漏洞扫描/跨组件检索/被使用环境）。
 - **决策挂钩**：#1。
@@ -141,7 +141,7 @@
 
 - **入口**：接入管理页 Runner 视图；平台设置；配额用量；平台健康。
 - **关键交互**：Runner（版本/在线数/并发容量/排队数/最近升级结果 + 批量升级回退）；接入管理 targets 表补「OS / 架构」只读事实列（runner 身份帧上报，不可配置，见 ui-11 N.1）；平台设置（变更窗口；对象存储对接：客户自备 S3 兼容存储（MinIO/OBS/OSS/COS 模板预填）切换 + 连接校验）；配额用量（按 Org 运行次数/存储/Runner 时长 + 超配额提示）；平台健康（hub/runner 网关/对象存储 状态与版本）。行为规格见 `shared/features/object-storage-switch.md`。
-- **权限矩阵**：查看/操作均 `org:manage`/`page:settings:view`（平台级，非 `org:manage` 用户隐藏入口）。
+- **权限矩阵**：查看/操作均 `org:org:manage`/`console:settings:view`（平台级，非 `org:org:manage` 用户隐藏入口）。
 - **五态**：引用共享规范 §2（Runner 视图/配额/健康覆盖五态）。特殊态：Runner 离线/升级失败红警；配额超用红条。
 - **后端契约**：`P2 后端契约（已并入本文并落码，见文末「变更历史」）` §6.3（agent_op Runner 升级/版本/队列 + metrics/keycloak 在；缺聚合视图/配额用量/全局策略/公告端点）。
 
@@ -149,7 +149,7 @@
 
 - **入口**：个人中心「访问令牌」。
 - **关键交互**：创建（范围/有效期，明文仅展示一次）；列表（掩码）/吊销（高危确认）；令牌创建/使用/吊销写审计；API 文档入口。
-- **权限矩阵**：自身令牌管理复用 `user:manage`（自身范围），任意登录用户可管理自身令牌——**权限上不净新增**（后端实体净新增）。
+- **权限矩阵**：自身令牌管理复用 `iam:user:manage`（自身范围），任意登录用户可管理自身令牌——**权限上不净新增**（后端实体净新增）。
 - **五态**：引用共享规范 §2（令牌列表覆盖五态）。特殊态：明文仅创建时展示；无令牌 → 空态引导。
 - **后端契约**：`P2 后端契约（已并入本文并落码，见文末「变更历史」）` §6.4（PAT 净新增；credentials 是组件级密钥非用户 PAT）。
 
@@ -172,7 +172,7 @@
 
 ### §4.3 总览趋势与下钻
 - **交互**：KPI 时间范围切换（7/30 天）+ 趋势图（成功率/耗时）；KPI/图表点击 → 运行中心带筛选下钻（如失败段 → `result=failed`+时间窗）。
-- **权限**：读取 `page:overview:view`；下钻目标 `pipeline:read`。
+- **权限**：读取 `console:overview:view`；下钻目标 `pipeline:pipeline:read`。
 - **五态**：引用共享规范 §2（趋势图无数据 → 空态；加载超时 → 错误态重试）。特殊态：区间切换骨架；下钻空结果 → 运行中心空态。
 
 ### §4.4 未保存守卫
@@ -259,7 +259,7 @@
 1. **5.2 订阅规则/渠道适配/静默**：需外部渠道凭据（SMTP/企业 IM）与适配器形态决策。
 2. **5.1 变更窗口**（环境禁发布时段+例外审批）：独立实体+触发时校验链，产品形态待拍板。
 3. **5.1 环境覆盖档执行路径**：策略实体已支持组件默认+环境覆盖两档，但 run↔environment 无直连，执行只解析组件默认（approval_center.go 范围注记）。
-4. **5.4 组件级审计入口**：hub 端点挂 platformGroup（user:manage），组件管理员访问需权限矩阵放宽决策。
+4. **5.4 组件级审计入口**：hub 端点挂 platformGroup（iam:user:manage），组件管理员访问需权限矩阵放宽决策。
 
 **未完成（A 类可续，plans 文档因此未迁移删除）**：6.1 服务树治理字段（编辑表单+后端列）、6.2 全局制品库后端（S-2 裁定：字段+POST /artifacts/:id/scan-result 双通道）、6.3 Runner 聚合、6.4 PAT（S-1 裁定：TokenHash/Prefix/Scopes/ExpiresAt）。plans/ 各 P0-P2 契约与五态文档保留至 6.x 收尾后再迁移。
 
@@ -283,7 +283,7 @@
 1. **5.2 渠道** → 本期仅邮箱（用户拍板）；IM/Webhook 留适配器插件位。
 2. **5.1 变更窗口** → 平台设置特性开关 + 时段 + 星期管控，前端预拦截 + hub 409 双保险（用户拍板）。
 3. **5.1 环境覆盖档** → 保留实体两档能力（组件默认+环境覆盖），**执行路径仅解析组件默认**：`pipeline_runs` 未反规范化 `environment_id`/`org_id`，run↔environment 的绑定只存在于派发 Job 语境。环境档生效需先做 run 行反规范化 —— 已登记为后续项。
-4. **5.4 组件级审计入口** → 维持 platformGroup（user:manage）；组件管理员下沉需权限矩阵放宽（未拍板，维持现状）。
+4. **5.4 组件级审计入口** → 维持 platformGroup（iam:user:manage）；组件管理员下沉需权限矩阵放宽（未拍板，维持现状）。
 
 ### 变更历史 · 计划文档并入删除（内容权威已在本文件 + 落码）
 
@@ -298,8 +298,8 @@ R3 的四项 B 类留守中，**#3 环境覆盖档执行**与 **#4 组件级审�
 | 项 | 落码 |
 | --- | --- |
 | **A1 环境覆盖档执行**（补完 R3 留守 #3） | `pipeline_runs` 反规范化 `org_id` / `environment_id`（AutoMigrate 加列 + 迁移 `0019` 双校验）；触发时按 `(component, target, namespace)` 经 envRepo 解析环境（多命中不猜、留空 fail-open）；审批策略执行路径接通**环境覆盖档优先、组件默认兜底**（`applyApprovalPolicy` 两档解析）；`running` 配额由 target 维度升级为支持反规范化后口径。单测：归属落列 + 解析边界 + 两档策略（service 层 fake）。 |
-| **B1 组件级审计下沉**（补完 R3 留守 #4，用户拍板完整版） | `audit_logs` 加 `component_id`（迁移 `0020`）；`AuditMiddleware` 写时经 `Locator` 反规范化归属组件（best-effort，解析失败留空不阻断写行）；`RequireAuditAccess` 中间件双通道：平台管理员（`user:manage`）全量 + 组件管理员（`component:manage`）须带 `?componentId=` 且 handler 强制钳到该组件；`GET /audit-logs` 加 `componentId` 过滤 + repo 形状单测；console 组件详情新增「审计」Tab（403 静默降级为"无权限"提示）。 |
-| **B4 平台自升级审批流完整版**（用户拍板完整版） | upgrade op 创建即入 `pending_approval` 闸（不派发）；`POST /agent-ops/:opId/approve`（`pending_approval→queued` 并派发）、`POST /agent-ops/:opId/reject`（→`failed`，reason 留痕），挂 `RequirePlatformPermission(ops:manage)`；`GET /agent-ops?status=pending_approval` 平台级台账；**顺带修 §16.5 死锁**——`tryDispatch` 此前只放行 exec，upgrade 永远 queued 无法升级，现 upgrade 在 queued 下与 exec 同等派发；`SweepApprovalTimeouts`（24h）复用 B-11 语义自动驳回；`ops:manage` 写入 RBAC 词表与 `admin` 种子；console 平台管理新增「升级审批」Tab。 |
+| **B1 组件级审计下沉**（补完 R3 留守 #4，用户拍板完整版） | `audit_logs` 加 `component_id`（迁移 `0020`）；`AuditMiddleware` 写时经 `Locator` 反规范化归属组件（best-effort，解析失败留空不阻断写行）；`RequireAuditAccess` 中间件双通道：平台管理员（`iam:user:manage`）全量 + 组件管理员（`component:component:manage`）须带 `?componentId=` 且 handler 强制钳到该组件；`GET /audit-logs` 加 `componentId` 过滤 + repo 形状单测；console 组件详情新增「审计」Tab（403 静默降级为"无权限"提示）。 |
+| **B4 平台自升级审批流完整版**（用户拍板完整版） | upgrade op 创建即入 `pending_approval` 闸（不派发）；`POST /agent-ops/:opId/approve`（`pending_approval→queued` 并派发）、`POST /agent-ops/:opId/reject`（→`failed`，reason 留痕），挂 `RequirePlatformPermission(ops:ops:manage)`；`GET /agent-ops?status=pending_approval` 平台级台账；**顺带修 §16.5 死锁**——`tryDispatch` 此前只放行 exec，upgrade 永远 queued 无法升级，现 upgrade 在 queued 下与 exec 同等派发；`SweepApprovalTimeouts`（24h）复用 B-11 语义自动驳回；`ops:ops:manage` 写入 RBAC 词表与 `admin` 种子；console 平台管理新增「升级审批」Tab。 |
 
 ### 变更历史 · B2 / B3 最终决策（历史遗留两项）
 
@@ -310,7 +310,7 @@ R3 的四项 B 类留守中，**#3 环境覆盖档执行**与 **#4 组件级审�
 
 - **已落码**：ui-12 全部 A 类 + B1 + B4；R3 的 5.2/5.1/6.1~6.4。
 - **刻意不做 / 条件未触发（合法状态，非缺口）**：IM/Webhook 通知渠道（R3 决策）、G-3 版本选择完整版、G-4 专用构建环境模板库、Casbin 条件触发、DAG 画布拖拽编排、G-7 全局策略/公告端点。
-- **登记为后续项（非本轮 scope）**：B2 Build→Harbor（待真实需求）、B3 canary 云上验收（随云上首跑）、自升级完整审批流的角色矩阵产品语义（B4 已用平台 `ops:manage` 落地，角色矩阵另行立项即此）。
+- **登记为后续项（非本轮 scope）**：B2 Build→Harbor（待真实需求）、B3 canary 云上验收（随云上首跑）、自升级完整审批流的角色矩阵产品语义（B4 已用平台 `ops:ops:manage` 落地，角色矩阵另行立项即此）。
 - **结论**：所有条目均有显式 disposition，"没有遗留项" = 每一项都关闭或登记，而非强行清零。
 
 ### 变更历史 · 验证 gate（R4 轮）

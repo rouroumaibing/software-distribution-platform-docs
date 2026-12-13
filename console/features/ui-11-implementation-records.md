@@ -310,7 +310,7 @@ pnpm test（7 个 smoke 脚本）                   ✅ 全过
 
 ### L.5 追加轮：L.4 四项中三项收口（状态以 PLANS.md 为准）
 
-1. **审计日志 ✅**：hub `GET /audit-logs` 落地（`AuditLogRepository.Query` 六维 filter，挂 platformGroup 过平台级 `user:manage`，DryRun 查询形状回归 + 路由测试）；console `api/audit.ts` + `/admin/audit` section（`PlatformAdminView.vue`）。
+1. **审计日志 ✅**：hub `GET /audit-logs` 落地（`AuditLogRepository.Query` 六维 filter，挂 platformGroup 过平台级 `iam:user:manage`，DryRun 查询形状回归 + 路由测试）；console `api/audit.ts` + `/admin/audit` section（`PlatformAdminView.vue`）。
 2. **通知已读 ✅（console 半边）**：`MainLayout.vue` localStorage 按 token sub 存 `lastReadAt`（60s skew 容忍），打开面板推进游标，修「角标恒亮」；hub 半边设计入 `runner-reflux-spec.md` §6。
 3. **403/404 ✅**：`ErrorView.vue`（双语义）+ router catch-all + `api/http.ts` 响应拦截器（403 → `/forbidden`，`skip403Redirect` 豁免 + 防循环；400/404/409 仍就地呈现）。
 4. **灰度步宽**：协议设计定稿（同 spec §3），实现 gate 真流量环境，未落码。

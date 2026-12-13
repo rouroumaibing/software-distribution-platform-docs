@@ -260,10 +260,10 @@ realm 由 [`templates/keycloak-realm-configmap.yaml`](https://github.com/rouroum
 
 > **鉴权强制点的 id 反查（backlog B-18）**：有 4 条流水线路由，`cmd/hub/main.go` 给它们的 `RequirePermission` 传的 ID 参数名都是 `id`，而中间件是把该参数**当组件 ID 用**的，可这些路由的 `:id` 实际是 **pipeline id / run id**：
 >
-> - `POST /pipelines/:id/runs`（`pipeline:trigger`）
-> - `GET /pipelines/:id/runs`（`component:read`）
-> - `POST /pipelines/:id/runs/:runId/tasks/:taskName/decision`（`approval:approve`）
-> - `POST /runs/:id/redispatch`（`pipeline:trigger`，这里 `:id` 是 **run id**）
+> - `POST /pipelines/:id/runs`（`pipeline:pipeline:trigger`）
+> - `GET /pipelines/:id/runs`（`component:component:read`）
+> - `POST /pipelines/:id/runs/:runId/tasks/:taskName/decision`（`pipeline:approval:approve`）
+> - `POST /runs/:id/redispatch`（`pipeline:pipeline:trigger`，这里 `:id` 是 **run id**）
 >
 > 若按组件 ID 查绑定：查询永远匹配不到绑定行（pipeline/run 的 UUID 不会等于组件 UUID），⇒ 这 4 条路由对所有人（含组件 owner）都返回 403，**与绑定无关**。
 >

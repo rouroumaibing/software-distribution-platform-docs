@@ -359,7 +359,7 @@
 
 - **钢人（环境级默认 + 组件级覆盖）**：生产风险天然按环境划分（staging 免审/prod 强审）；环境级复用度高（一环境套多组件）；与 4.2 晋级语义咬合；组件级覆盖满足细粒度诉求。
 - **反方（组件级优先）**：组件是运维责任边界（`component-admin` 已存在），审批人应按组件负责人定；多租户下"环境"语义被 org 稀释。
-- **裁定**：采纳——环境级默认 + 组件级覆盖，组件级覆盖需 `component:manage`。`approval:approve` 已存在；策略实体 net-new（登记 N-24 + N-32 `approval:configure`）。
+- **裁定**：采纳——环境级默认 + 组件级覆盖，组件级覆盖需 `component:component:manage`。`pipeline:approval:approve` 已存在；策略实体 net-new（登记 N-24 + N-32 `approval:configure`）。
 
 ### E.4 决策 #5：通知渠道首批支持哪些
 
@@ -371,7 +371,7 @@
 
 - **钢人（都开放）**：Org 级服务跨 Service 公共配置（镜像仓库/代理/域名）；Service 级服务同 Service 多组件共享；开放两层减重复。
 - **反方（先 Service 级）**：Org 级权限边界模糊、误改代价大；若含密钥则全组织暴露面过大。
-- **裁定**：首批开放 **Service 级**（`component:manage` 管控）；Org 级延迟开放，若开放则 `org:manage` + 含密钥时强制审批 + 强审计（登记 N-26）。
+- **裁定**：首批开放 **Service 级**（`component:component:manage` 管控）；Org 级延迟开放，若开放则 `org:org:manage` + 含密钥时强制审批 + 强审计（登记 N-26）。
 
 ### E.6 决策 #7：回滚后发布状态是否新增「已回滚」枚举
 

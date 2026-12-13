@@ -24,7 +24,7 @@
   7) 双主题：明/暗切换；状态=图标+文字+色  ✔
   8) 四态演示：组件→交付→流水线 列表可切 空/加载/错误/成功  ✔
   9) **快照状态声明**：本原型组件详情 Tab 已对齐真实实现（11 个扁平 Tab，含新增审计，无"交付"分组）；认证已迁移到 BFF/会话模型（shared/AUTH-ARCHITECTURE.md），本原型**已含登录 / 回调 / 登出流程屏**（pageLogin：Flow A 自研表单 + Flow B 企业账号 SSO 模拟 + 强制改密分支；登出经 openLogout 清会话回登录页）。最新认证交互以真实实现（console 仓 LoginView/AuthCallback）+ 本文档（ui-08 §10.2 / §7.15 / AUTH-ARCHITECTURE.md）为准。
-  10) 2026-12-08 同步：组件 Tab 按 capabilities 有效动作降级（permissions 需 component:manage，caps=null 不降级）；
+  10) 2026-12-08 同步：组件 Tab 按 capabilities 有效动作降级（permissions 需 component:component:manage，caps=null 不降级）；
       shell 折叠持久化 + 窄屏自动折叠、浮层 outside-click/Escape 关闭、审批角标 30s 刷新、--todo-badge-bg 独立 token；
       新增平台管理台 / 组织工作台 / 操作台账三个入口页（左栏仅组织工作台条件可见，另两个从用户菜单 / 接入管理进入）。
   11) 2026-12-08 IA 重整（方案 A）：左栏 12 项 → 3 组 7 项（工作台 / 权限与审计 / 接入与环境）；
@@ -429,7 +429,7 @@ textarea.input{min-height:92px;resize:vertical;font-family:"SF Mono",ui-monospac
             <div class="um-sep"></div>
             <div class="um-item" data-user-act="admin-dashboard">平台管理台</div>
             <div class="um-item" data-user-act="org-dashboard">组织工作台 · acme-corp</div>
-            <div class="um-item" data-user-act="toggle-caps">原型演示：${S.caps===null?'降级 Tab（无 component:manage）':'恢复全量 Tab'}</div>
+            <div class="um-item" data-user-act="toggle-caps">原型演示：${S.caps===null?'降级 Tab（无 component:component:manage）':'恢复全量 Tab'}</div>
             <div class="um-item" data-user-act="toggle-org">原型演示：${S.orgAdmin?'隐藏组织入口':'显示组织入口（org_admin）'}</div>
             <div class="um-sep"></div>
             <div class="um-item danger" data-user-act="logout">退出</div>
@@ -764,7 +764,7 @@ const NOTE = {
              '详情页所有信息查询（概览 / 流水线 / 运行 / 发布 / 环境 / 参数 / 制品 / 权限 / 日志）统一以<b>组件 uuid</b> 为作用域主键——对齐 old 后端 <span class="mono">/api/component/:uuid/...</span>（<span class="mono">:uuid</span> 即组件主键，<span class="mono">CreateComponent</span> 生成 <span class="mono">uuid.New().String()</span>）：<span class="mono">GET /api/component/:uuid</span>、<span class="mono">/pipelines</span>、<span class="mono">/environments</span>、<span class="mono">/parameters/:environment_id</span>、<span class="mono">/products</span>、<span class="mono">/changes</span>。本原型以 <span class="mono">ComponentAPI</span> 内存模拟：入参统一为 uuid，内部按 uuid→label 解析后过滤，与后端"查询按 component_id(uuid) 过滤"一致。',
              '<span class="mono">/pipelines</span> 的 CRUD 端点已核对存在（<span class="mono">POST /pipelines</span>、<span class="mono">GET/PUT/DELETE /pipelines/:id</span>、<span class="mono">GET /api/component/:uuid/pipelines</span>，附 A · N-4）；删除语义（硬删/软删/保留历史）仍待拍板（附 A · N-5）。',
              '「新建流水线」在组件详情内触发：组件上下文已锁定为当前组件，对话框不再提供跨组件选择，POST /pipelines 的 componentId 直接取当前组件 uuid（数据库归属同一组件，不出现其它组件）。',
-             'PLANS #30：Tab 可见性由 GET /components/:id/capabilities 的有效动作集收敛（permissions 需 component:manage）；caps=null（认证旁路 / 拉取失败）不降级、全量展示，服务端 403 仍是最终门禁。可用用户菜单「原型演示」切换降级态。'],
+             'PLANS #30：Tab 可见性由 GET /components/:id/capabilities 的有效动作集收敛（permissions 需 component:component:manage）；caps=null（认证旁路 / 拉取失败）不降级、全量展示，服务端 403 仍是最终门禁。可用用户菜单「原型演示」切换降级态。'],
   editor:['阶段可前后移动（重排执行顺序）；阶段内子任务可上下移动（重排 displayOrder）；阶段内由 <span class="mono">executionMode</span>（并行/串行）一键切换（原静态「并行 ▾」已改为可点击切换）。',
           '编排完成「保存」→ 生成请求体（JSON / YAML 可切换预览），映射到 hub 流水线接口：已在 hub 的流水线 = <span class="mono">PUT /api/v1/pipelines/:id</span>（更新），本次新建 = <span class="mono">POST /api/v1/pipelines</span>（创建）；请求体含 componentId / name / kind / description / stages[]（name / sequence / executionMode / tasks[]：type / name / displayOrder / image / command / args / timeoutSeconds）。',
           '注意：hub 现 <span class="mono">POST /pipelines</span> 为扁平创建（仅 componentId / name / kind / description），阶段/任务经 <span class="mono">POST /pipelines/:id/stages</span> → <span class="mono">/stages/:id/tasks</span> 级联落库；console 侧发出完整 DAG，由 console 展开为多次调用（待拍：是否新增「整 DAG 一次提交」端点）。',
@@ -776,7 +776,7 @@ const NOTE = {
                    '<b>「平台底座」角标</b>：单机版下平台底座（hub / console）与目标同集群——注意 <b>runner 是接入侧代理，其组件身份与部署形态无关</b>（docs/hub/DATA-MODEL.md §9.3）。',
                    '<b>凭据页只出现引用名</b>：明文在 hub 侧 Secret，平台 DB 不落明文；被引用计数为 0 的凭据可安全轮转 / 删除。',
                    '缺口（待后端）：统一注册表 <span class="mono">GET /targets</span>（含 <span class="mono">targetKind=host</span>）、<span class="mono">/credentials</span> CRUD、<span class="mono">POST /targets/:id/enroll-token</span>（现网关为全局共享 token + runner 自报目标名，见 API-REFERENCE「接入管理」⚠️）、<span class="mono">POST /environments/:id/test</span>。'],
-  'admin-perm':['§7.16：用户 / 用户组 / 组织管理 / 角色绑定 / 角色管理 5 Tab；认证设置、权限审批、审计日志均为左栏独立一级页。用户/组目录经 hub 代理 Keycloak Admin（N-34，前端不持 Admin 凭据）；主体 = token sub；组织归属关系（org_members）创建用户/组即携带（默认 default）、「组织」弹窗可调整；bootstrap /admin 组持 all-org 作用域行（All 级别，org_id NULL，授权期展开为全部组织，不可解绑，ORG-ALL-SCOPE §2/§3）；存量 /org: 组只读且不作 RBAC 主体；绑定有效期不允许默认永久挂账。仅平台管理员可见（user:manage）。'],
+  'admin-perm':['§7.16：用户 / 用户组 / 组织管理 / 角色绑定 / 角色管理 5 Tab；认证设置、权限审批、审计日志均为左栏独立一级页。用户/组目录经 hub 代理 Keycloak Admin（N-34，前端不持 Admin 凭据）；主体 = token sub；组织归属关系（org_members）创建用户/组即携带（默认 default）、「组织」弹窗可调整；bootstrap /admin 组持 all-org 作用域行（All 级别，org_id NULL，授权期展开为全部组织，不可解绑，ORG-ALL-SCOPE §2/§3）；存量 /org: 组只读且不作 RBAC 主体；绑定有效期不允许默认永久挂账。仅平台管理员可见（iam:user:manage）。'],
   'admin-approval':['权限申请 <span class="mono">permission_requests</span> 的审批收件箱；批准后 hub 自动写绑定并带有效期。与运行审批 <span class="mono">pipeline_approvals</span> 严格分区（后者在运行详情页）。<b>提升为一级导航的理由</b>：待办类工作必须有独立可见入口 + 角标，藏在 Tab 后管理员看不到。'],
   'admin-audit':['平台级审计全局视图；审计覆盖运行 / 凭据 / 目标 / 权限多域，<b>不属于「用户与权限」的子分区</b>（原 Tab 归位）。全部操作由 hub 统一中间件落 <span class="mono">audit_log</span>，前端零手写。'],
   'admin-dashboard':['平台管理台（/admin/dashboard，L1 admin）：入口聚合页，链接到全部治理子页（各域同时也是左栏实项），不重复其交互。'],
@@ -1112,7 +1112,7 @@ function pageComponent(){
   const uuid = curUuid();                       // 当前组件 uuid：详情页所有查询的作用域主键
   // 组件详情 Tab：对齐真实实现 ComponentDetailView.vue:31-43 —— 11 个扁平 Tab（交付三子 Tab 已提升为顶级，新增审计）
   // @sdp-contract BEGIN:component_tabs（源码生成，勿手改；领先实现的探索项放块外并标 PLANNED）
-  const allTabs = [['overview','概览'],['config','配置'],['pipelines','流水线'],['runs','运行'],['releases','发布'],['artifacts','制品'],['environments','环境'],['approval-policies','审批策略','component:manage'],['permissions','权限','component:manage'],['audit','审计'],['logs','日志'],['vars','变量与密钥']];
+  const allTabs = [['overview','概览'],['config','配置'],['pipelines','流水线'],['runs','运行'],['releases','发布'],['artifacts','制品'],['environments','环境'],['approval-policies','审批策略','component:component:manage'],['permissions','权限','component:component:manage'],['audit','审计'],['logs','日志'],['vars','变量与密钥']];
 // @sdp-contract END:component_tabs
   /* PLANS #30 降级（console d488c5c）：caps=null → 全量；数组 → 按有效动作收敛。
      无 action 的 Tab 人人可见；直链到不可见 Tab 时回概览（服务端 403 才是最终门禁）。 */
@@ -1711,7 +1711,7 @@ function pageAdminPerm(){
   }
   return `<div class="wrap">
     <div class="title">用户与权限</div>
-    <div class="sub">Keycloak 只做身份，hub 唯一权限权威（主体 = token sub）。用户/组目录经 hub 代理 Keycloak Admin（前端不持 Admin 凭据）；仅平台管理员可见（user:manage）。</div>
+    <div class="sub">Keycloak 只做身份，hub 唯一权限权威（主体 = token sub）。用户/组目录经 hub 代理 Keycloak Admin（前端不持 Admin 凭据）；仅平台管理员可见（iam:user:manage）。</div>
     <div style="margin-top:14px">${seg}</div>
     <div style="margin-top:14px">${body}</div>
   </div>`;
@@ -1743,7 +1743,7 @@ function pageAdminApproval(){
       <div class="infobar-b">本页处理「权限申请」（<span class="mono">permission_requests</span>）；运行卡点审批（<span class="mono">pipeline_approvals</span>）在运行详情页处理，两者严格分区。批准 / 驳回写审计；申请人本人不可自审。</div></div>`;
   return `<div class="wrap">
     <div class="title">权限审批</div>
-    <div class="sub">平台级权限申请的统一收件箱，待办数在左栏角标实时可见（user:manage）。</div>
+    <div class="sub">平台级权限申请的统一收件箱，待办数在左栏角标实时可见（iam:user:manage）。</div>
     <div style="margin-top:14px">${body}</div>
   </div>`;
 }
@@ -1768,16 +1768,16 @@ function pageAdminAudit(){
     <div class="infobar-b">审批（批准 / 驳回）、运行取消、手动执行（<span class="mono">POST /environments/:id/exec</span>，一次一条、逐条审计、需 <span class="mono">target:exec</span>）、凭据轮转 / 创建、目标注册、用户 / 组管理、角色 CRUD、绑定增删、权限审批决策——以上操作在 hub 侧统一中间件落 <span class="mono">audit_log</span>，本页为全局统一查询视图。</div></div>`;
   return `<div class="wrap">
     <div class="title">审计日志</div>
-    <div class="sub">平台级操作的统一审计视图，覆盖运行 / 凭据 / 目标 / 权限多域（user:manage）。</div>
+    <div class="sub">平台级操作的统一审计视图，覆盖运行 / 凭据 / 目标 / 权限多域（iam:user:manage）。</div>
     <div style="margin-top:14px">${body}</div>
   </div>`;
 }
 /* 管理域占位页：原型只承载导航结构与分组判据，这 5 个域的交互实现在 console 源码。
    不造假数据，明确标注落点，避免把原型占位误读为已设计完的页面。 */
 const ADMIN_PLACEHOLDERS = {
-  'admin-auth':['认证设置','协议层登录模式与身份提供商目录（realmsettings），需平台级 user:manage。'],
+  'admin-auth':['认证设置','协议层登录模式与身份提供商目录（realmsettings），需平台级 iam:user:manage。'],
   'admin-settings':['平台设置','平台级变更窗口（管控新运行的允许触发时段，手动 / 定时 / Webhook / 事件统一约束；hub 在 Trigger 入口强校验）、agent-op 升级审批超时窗口（保存后下个 sweep tick 生效，界 1h–30d）与对象存储对接（默认文件系统后端，可切换客户自备 S3 兼容存储；见 shared/features/object-storage-switch.md）。'],
-  'admin-upgrade':['升级审批','Runner 升级操作需平台级 ops:manage 审批后方可派发。'],
+  'admin-upgrade':['升级审批','Runner 升级操作需平台级 ops:ops:manage 审批后方可派发。'],
   'admin-credentials':['凭据管理','凭据注册与 AES-GCM 信封加密存储，明文不回流前端。'],
   'admin-clusterperm':['集群权限','kubeconfig 驱动的角色绑定：创建 / 列出 / 吊销 / 删除。'],
 };
@@ -2521,7 +2521,7 @@ document.getElementById('content').addEventListener('click', (e)=>{
   else if(a==='pam-bind-remove'){ const b=PLATFORM_BINDINGS[+act.dataset.i];
     if(b && !(b.subjectType==='group' && b.subject==='/admin')){
       openModal(`<h3>移除绑定「${esc(b.subject)}」？</h3>
-        <div class="mb">取消其 <span class="mono">${esc(b.role)}</span> 平台角色。需 <span class="mono">user:manage</span>。</div>
+        <div class="mb">取消其 <span class="mono">${esc(b.role)}</span> 平台角色。需 <span class="mono">iam:user:manage</span>。</div>
         <div class="modal-foot"><button class="btn btn-ghost" data-close>取消</button><button class="btn btn-danger" data-ok>确认移除</button></div>`,
       ()=>{ PLATFORM_BINDINGS.splice(+act.dataset.i,1);
         audit('张三','platform_role.unbind',b.subject,'移除 '+b.role);
@@ -2781,7 +2781,7 @@ function kubeAccessBody(env){
     <div class="infobar" style="margin-top:12px"><div class="infobar-h">凭据不落库明文（沿用既有 secret_ref 惯例）</div>
       <div class="infobar-b">环境记录只保存<b>引用名</b>（<span class="mono">kubeconfigSecretRef</span>），明文由 hub 侧 Secret 持有；<b>hub 出站直连目标时在服务端使用</b>，不下发到目标侧 ——
       与 <span class="mono">components.repo_secret_ref</span> / <span class="mono">component_configs.secret_ref</span> 同一套规则。
-      看环境只需 <span class="mono">config:read</span>（只能看到「已配置」），改凭据需 <span class="mono">config:update</span>。</div></div>`;
+      看环境只需 <span class="mono">config:config:read</span>（只能看到「已配置」），改凭据需 <span class="mono">config:config:update</span>。</div></div>`;
 }
 
 /* kubeconfig 解析结果回显卡 */
@@ -3123,7 +3123,7 @@ document.getElementById('userDrop').addEventListener('click', (e)=>{
   else if(act==='pat') go('pat');
   else if(act==='admin-dashboard') go('admin-dashboard');
   else if(act==='org-dashboard'){ S.org='acme-corp'; go('org-dashboard'); }
-  else if(act==='toggle-caps'){ S.caps = S.caps===null ? ['component:read'] : null; render(); }
+  else if(act==='toggle-caps'){ S.caps = S.caps===null ? ['component:component:read'] : null; render(); }
   else if(act==='toggle-org'){ S.orgAdmin=!S.orgAdmin; render(); }
   else if(act==='logout') openLogout();
 });
@@ -3177,15 +3177,15 @@ document.addEventListener('click', (e)=>{
 /* 5.1 审批策略：组件默认 + 环境覆盖两档（hub ApprovalPolicy 已落地，console 为展示 / 配置面）。
    执行路径只解析组件默认；环境覆盖档因 run↔environment 无直连已登记为 B 类（ui-12 R2），此处按策略展示。 */
 const APPROVAL_POLICY = {
-  default: {group:'release-manager', any:true, note:'release-manager 组任一成员批准后继续（需 approval:approve）'},
+  default: {group:'release-manager', any:true, note:'release-manager 组任一成员批准后继续（需 pipeline:approval:approve）'},
   envOverride: {'production': {group:'admin', any:false, note:'admin 双人批准'}},
 };
 
 /* ---------- 平台级授权（§7.14 M2/M4/M5）：platform_roles / platform_role_bindings / permission_requests ---------- */
 const PLATFORM_ROLES = [
-  {key:'admin',         builtin:true,  perms:'page:* 三页可见 + org:manage + user:manage + ops:manage'},
-  {key:'platform-user',     builtin:false, perms:'page:overview:view + page:servicetree:view'},
-  {key:'platform-readonly', builtin:false, perms:'page:overview:view（只读）'},
+  {key:'admin',         builtin:true,  perms:'page:* 三页可见 + org:org:manage + iam:user:manage + ops:ops:manage'},
+  {key:'platform-user',     builtin:false, perms:'console:overview:view + console:servicetree:view'},
+  {key:'platform-readonly', builtin:false, perms:'console:overview:view（只读）'},
 ];
 const PLATFORM_BINDINGS = [
   {id:'pb-1', subject:'张三',        subjectType:'user',  role:'admin',     expires:'永久',       grantedBy:'系统', grantedAt:'09-01'},
@@ -3198,7 +3198,7 @@ const ORGS = [
 ];
 const COMPONENT_ROLES = [
   {key:'component-admin',     builtin:true, perms:'组件全量管理（含权限/环境/流水线）'},
-  {key:'component-approver',  builtin:true, perms:'approval:approve'},
+  {key:'component-approver',  builtin:true, perms:'pipeline:approval:approve'},
   {key:'component-editor',    builtin:true, perms:'组件配置编辑'},
   {key:'component-viewer',    builtin:true, perms:'组件只读'},
 ];
@@ -3261,7 +3261,7 @@ const GLOBAL_ARTIFACTS = [
   {comp:'comp-etl', name:'comp-etl-3.2.1.tar.gz', builtAt:'09-13 22:30', size:'120.4 MB', sha256:'e91f…02', retain:'30d', sign:'已签名', sbom:'已生成', scan:'通过'},
 ];
 
-/* ---- 数据：个人访问令牌 PAT（6.4，净新增；复用 user:manage 自身范围） ---- */
+/* ---- 数据：个人访问令牌 PAT（6.4，净新增；复用 iam:user:manage 自身范围） ---- */
 const PAT_TOKENS = [
   {name:'ci-deploy-token', scope:'deploy', created:'09-01', expire:'2027-09-01', last:'2h 前', prefix:'pat_a1b2'},
   {name:'local-dev-token', scope:'read', created:'08-20', expire:'2026-11-20', last:'1d 前', prefix:'pat_c3d4'},
@@ -3313,8 +3313,8 @@ const PERMISSION_BINDINGS = {
 const COMP_ROLES = [
   {key:'component-viewer', label:'查看者', perms:'只读：概览 / 配置 / 环境 / 制品 / 日志 / 运行'},
   {key:'component-editor', label:'编辑者', perms:'读写 + 触发运行 + 编辑配置 / 环境 / 流水线'},
-  {key:'component-approver', label:'审批者', perms:'编辑者 + approval:approve（生产卡点审批）'},
-  {key:'component-admin', label:'管理员', perms:'全部组件动作 + component:manage（含改 / 删绑定）'},
+  {key:'component-approver', label:'审批者', perms:'编辑者 + pipeline:approval:approve（生产卡点审批）'},
+  {key:'component-admin', label:'管理员', perms:'全部组件动作 + component:component:manage（含改 / 删绑定）'},
 ];
 
 const RUN_LOGS = {
@@ -3452,7 +3452,7 @@ function permRequest(){
 function permRemove(i){
   const comp=compLabel(curUuid()); const b=(PERMISSION_BINDINGS[comp]||[])[i]; if(!b) return;
   openModal(`<h3>移除绑定「${esc(b.subject)}」？</h3>
-    <div class="mb">取消该主体在 <b class="mono">${comp}</b> 的 <span class="mono">${b.role}</span> 角色。需 <span class="mono">component:manage</span>（组件管理员）权限。</div>
+    <div class="mb">取消该主体在 <b class="mono">${comp}</b> 的 <span class="mono">${b.role}</span> 角色。需 <span class="mono">component:component:manage</span>（组件管理员）权限。</div>
     <div class="modal-foot"><button class="btn btn-ghost" data-close>取消</button><button class="btn btn-danger" data-ok>确认移除</button></div>`,
     ()=>{ PERMISSION_BINDINGS[comp].splice(i,1); toast('已移除绑定「'+b.subject+'」（示意）'); });
 }
@@ -3537,7 +3537,7 @@ function openApproval(rid){
     .map(x=>`<div class="row" style="gap:8px;padding:6px 0;border-bottom:1px solid var(--hairline-2)"><span class="hint mono" style="white-space:nowrap">${esc(x.at)}</span><span class="badge ${/approve/.test(x.act)?'b-succ':'b-fail'}">${/approve/.test(x.act)?'批准':'驳回'}</span><span style="min-width:0">${esc(x.who)} · ${esc(x.detail)}</span></div>`).join('');
   openModal(`<h3>审批 · ${esc(rid)}</h3>
     <div class="mb"><b>${esc(r.pipeline)}</b> · 触发人 ${esc(r.by)} · ${badge('waiting')}<br>
-      卡点：<span class="mono">release-manager</span> 组任一成员批准后继续（需 <span class="mono">approval:approve</span> 权限）。</div>
+      卡点：<span class="mono">release-manager</span> 组任一成员批准后继续（需 <span class="mono">pipeline:approval:approve</span> 权限）。</div>
     <div class="card" style="padding:12px;margin-bottom:12px;box-shadow:none">
       <div class="infobar-h">审批策略（5.1）</div>
       <div style="font-size:12.5px">组件默认：${esc(APPROVAL_POLICY.default.note)}<br>环境覆盖：production → ${esc(APPROVAL_POLICY.envOverride.production.note)}</div></div>
@@ -3666,7 +3666,7 @@ function openRunnerInst(tid){
   document.getElementById('ri-go').onclick = ()=>{
     if(installed && !canUpgrade) return;
     audit('张三', installed?'runner.upgrade':'runner.install', t.name, 'POST /targets/:id/'+(installed?'upgrade':'install'));
-    closeModal(); toast(installed?'升级申请已提交（待 ops:manage 审批）':'安装指令已提交（示意）');
+    closeModal(); toast(installed?'升级申请已提交（待 ops:ops:manage 审批）':'安装指令已提交（示意）');
   };
 }
 function openRunnerUpgrade(tid){
@@ -3762,11 +3762,11 @@ function openPamGroupMembers(i){
     toast('已将 '+u.name+' 加入 '+g.path); render(); });
 }
 function openPamRoleNew(){
-  const G=[['页面可见性',['page:overview:view','page:servicetree:view','page:settings:view']],
-           ['平台管理',['org:manage','user:manage','ops:manage']],
-           ['组件',['component:read','component:update','component:create','component:delete','component:manage']],
-           ['流水线',['pipeline:read','pipeline:trigger','pipeline:create','pipeline:update','pipeline:delete']],
-           ['审批 / 配置 / 制品',['approval:approve','config:read','config:update','artifact:read','artifact:download']]];
+  const G=[['页面可见性',['console:overview:view','console:servicetree:view','console:settings:view']],
+           ['平台管理',['org:org:manage','iam:user:manage','ops:ops:manage']],
+           ['组件',['component:component:read','component:component:update','component:component:create','component:component:delete','component:component:manage']],
+           ['流水线',['pipeline:pipeline:read','pipeline:pipeline:trigger','pipeline:pipeline:create','pipeline:pipeline:update','pipeline:pipeline:delete']],
+           ['审批 / 配置 / 制品',['pipeline:approval:approve','config:config:read','config:config:update','artifact:artifact:read','artifact:artifact:download']]];
   openModal(`<h3>新建自定义角色</h3>
     <div class="mb">动作词表与 hub 逐字对齐（<span class="mono">resource:action</span>）——拼错一个字符，该动作上静默 403。</div>
     <div class="field"><label>角色标识</label><input id="prol-key" class="input mono" placeholder="例如：release-owner" /></div>
@@ -4090,7 +4090,7 @@ function pagePat(){
       <td style="text-align:right"><button class="link" style="color:var(--fail-fg)" data-act="pat-revoke" data-i="${i}">撤销</button></td></tr>`).join('')}</tbody></table>`
     : `<div class="empty"><span class="big">🔑</span>暂无个人访问令牌</div>`;
   return `<div class="wrap">
-    <div class="title">个人访问令牌</div><div class="sub">PAT 是组件级密钥（credentials）之外的<b>用户级</b>令牌，仅自身可用（复用 user:manage 自身范围）。这是 6.4 唯一完全净新增能力。后端契约见 ui-09 附 A · N-31。</div>
+    <div class="title">个人访问令牌</div><div class="sub">PAT 是组件级密钥（credentials）之外的<b>用户级</b>令牌，仅自身可用（复用 iam:user:manage 自身范围）。这是 6.4 唯一完全净新增能力。后端契约见 ui-09 附 A · N-31。</div>
     <div class="toolbar2" style="margin-top:14px"><span class="hint">仅当前用户可见 / 可管理</span><div class="spacer"></div>
       <button class="btn btn-primary btn-sm" data-act="pat-create">＋ 新建令牌</button></div>
     <div class="card flush">${inner}</div>

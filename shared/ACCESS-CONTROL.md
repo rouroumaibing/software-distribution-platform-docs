@@ -80,7 +80,7 @@
 ### 3.2 CRUD 契约
 
 - **组织本体是独立 CRUD**（`/orgs` 组，读/写挂裸 api、DELETE 收平台守卫组）：`POST/GET /orgs`、`GET/PUT /orgs/:id`、`DELETE /orgs/:id`。创建 = org 行 + 1:1 default service tree，第二写失败回收第一写；**不触碰 Keycloak**。
-- **归属关系是显式 API**（平台 `user:manage` 组；资源创建端点一律不携带组织，前端选定组织后落关系）：
+- **归属关系是显式 API**（平台 `iam:user:manage` 组；资源创建端点一律不携带组织，前端选定组织后落关系）：
   - `POST /api/v1/org-memberships`：`{orgId, subjectType, subjectId, role?}`（role 缺省 member；org 必须存在）；
   - `GET /api/v1/org-memberships`：全量（org join，含 slug/name）；`?orgId=` 按组织、`?subjectType=&subjectId=` 按主体过滤；
   - `DELETE /api/v1/org-memberships/:id`：移除一行。
