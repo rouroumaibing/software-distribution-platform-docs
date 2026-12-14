@@ -174,7 +174,7 @@
 #### 4.2.1 派生原生对象（非 CRD，由 RolloutReconciler 托管）
 Runner 在发布过程中还会创建/持有以下 K8s 原生对象（受 Rollout `ownerReference` 垃圾回收）：
 - **stable Deployment** (`spec.workloadRef`)：稳定版本，副本数由 `resolveTotalReplicas` 解析：优先 hub 下发的 `RolloutSpec.Replicas`，否则读取线上 stable Deployment 的 `spec.replicas`，默认 2（B-06，rollout_controller.go）。
-- **canary Deployment** (`{workloadRef}-canary`)：金丝雀版本，副本数 = `weightReplicas(weight, total)` = `weight*total/100`。
+- **canary Deployment** (`{workloadRef}-canary`)：金丝雀版本，副本数 = `effectiveCanaryReplicas(weight, total)` = `max(1, weight*total/100)`（正权重取整到 0 时按 1 副本判定，避免小副本数永久卡等健康）。selector/pod template 含 `sdp.io/role: canary`（stable 侧 `sdp.io/role: stable`），两侧 Deployment selector 无重叠；共享 `app` label 使 `-sdp` Service 同时选中两侧 Pod。
 - **`-sdp` ClusterIP Service**：app-only selector（`{app: <workloadRef>}`，不含版本标签）同时选 stable+canary Pod，靠副本比做 **DeploymentWeight** 流量切分；端口 `http 80 → targetPort`，targetPort 解析链 = env `SDP_ROLLOUT_SVC_TARGET_PORT`（chart values `rollout.serviceTargetPort`）> stable Deployment 第一个声明容器端口 > 8080 兜底（8080 仅兜底非约定，应用监听任意端口，写死既撞端口也打断健康探测）。
 - **`sdp.io/pause-start` annotation**（值 `<stepIndex>|<RFC3339>`，每步独立时钟）：reconciler 在进入带 Duration 的 pause 步时盖章，canary 引擎据此判定「时长已到且当步健康」自动推进；无 Duration 的 pause 恒 Paused 等外部 resume。健康探测按 `healthCheckInterval`（30s）节流，避免事件驱动 reconcile 在缩放瞬时空窗内计满连败触发误回滚。
 

@@ -212,7 +212,7 @@ flowchart LR
 
 **首挂裁定（已落地，2026-12-10）**：WS 载荷推送轨已整体退役（gateway 全部推 payload 方法删除）——agent_op（exec/upgrade）与 dispatch_jobs 同型改走「WS 通知 + HTTP claim」：agent op 载荷在 claim 时组装（`agentOpPayloadAssembler`），ledger 以 `queued→dispatched` CAS 占坑，claim 响应携带 `Kind="agent_op"` 由 runner 路由到 agentops handler；派发交付丢失兜底（`SweepDispatchTimeouts`，dispatched 超 5min 判 failed）与升级/审批超时扫描共用 master 门控。hub 侧 `ShardSource` **首挂对象为零**：agent_op 派发的正确性维度是连接无关的 claim 轨（分片维度在此语义不成立——分片映射不绑定连接归属），超时扫描幂等且 master 门控已兜底；分片队列框架保留为通用能力（未挂接主路径），待未来出现「无连接亲和、行级独立、量大」的工作单元再裁定挂接。
 
-**控制指令同队列（已落地）**：审批决策、rollout pause/promote/rollback、rerun、cancel、审批超时自动拒绝五类控制指令同样落 dispatch_jobs（`Kind` 列区分 payload 类型，与 apply 共用表、状态机与投递路径）：接收控制请求的任意 hub 实例建 job 并在本地持连接时即时发 notify 信号，否则由持有连接的副本经 pending-delivery pump 在一个 tick（1s）内发信号；runner 离线时通知丢失无害，job 由 claim 轮询兜底领取。**WS 连接亲和不再是控制指令的正确性依赖**——控制面与数据面在投递路径上统一收口。Runner 侧按 claim 响应的 `Kind` 分发到对应 handler（WS 帧 handler 与 claim 路径共用同一注册表），与 hub 直写路径天然幂等兼容。`Redispatch` 的 `LatestByRun` 只回 apply 类 job，控制指令不会被误重放为 run spec。
+**控制指令同队列（已落地）**：审批决策、rollout pause/promote/rollback、rerun、cancel、审批超时自动拒绝五类控制指令同样落 dispatch_jobs（`Kind` 列区分 payload 类型，与 apply 共用表、状态机与投递路径）：接收控制请求的任意 hub 实例建 job 并在本地持连接时即时发 notify 信号，否则由持有连接的副本经 pending-delivery pump 在一个 tick（1s）内发信号；runner 离线时通知丢失无害，job 由 claim 轮询兜底领取。**WS 连接亲和不再是控制指令的正确性依赖**——控制面与数据面在投递路径上统一收口。Runner 侧按 claim 响应的 `Kind` 分发到对应 handler（WS 帧 handler 与 claim 路径共用同一注册表），与 hub 直写路径天然幂等兼容。`Redispatch` 的 `LatestByRun` 只回 apply 类 job，控制指令不会被误重放为 run spec。Redispatch 只服务卡投递的 run：PendingQueue（其 held job 由唤醒机制唯一释放，重建 job 会绕过 O-41 配额双投递）与终态 run 直接拒绝；`Failed → Pending` 复位走相位 CAS。
 
 ### 2.7 优雅停止（drain）
 
@@ -444,6 +444,7 @@ drain 例程（HTTP 与 SIGTERM 共用，固定层级序）：
 
 | 日期 | 变更内容 | 原因 |
 |---|---|---|
+| 2026-12-14 | Redispatch 增加相位守卫（PendingQueue/终态拒绝，Failed 复位走 CAS）；审批超时自动拒绝改为 Pending CAS 占坑先行（sweep 与人工决定互斥，runner 不再收到冲突双指令），下发失败释放占坑下轮重试 | 全仓审计：Redispatch 早退分支不看 held 态可双投递；审批 sweep 与人工决定在全行覆盖写下互相覆盖（hub#7/#5） |
 | 2026-11-17 | 初版：租约表与抢锁语义、一次性任务锁、两级选主（集群锁/实例锁）与不脑裂论证、心跳注册与分片映射重算、producer 限流队列消费（失败不重入待重灌）、优雅停止（先集群锁后实例锁、删 worker 注册）、ShardSource 业务挂接留白 | hub 由单副本走向多实例水平扩容 + 主备集群容灾，需要"协调状态只存共享库、实例可随时重建"的选主与分片消费框架 |
 | 2026-11-17 | 投递传输方向裁定：目标态（多实例/主备集群）采用「WS 通知 + HTTP 拉取」混合——runner 经网关向任意实例 claim 领取（PG 单源 + `MarkDispatching` 幂等、按容量背压），WS 下行降为可丢通知、低频轮询兜底；WS 连接亲和从投递正确性依赖降级为通知延迟优化（原三套绕行方案作废），分片映射只承担负载分布；dispatch_jobs 切换后由 runner claim 直取、退出 hub 侧 ShardSource 候选（首挂候选改为 agent_op 派发 / 超时扫描）；现状 WS 推送保留至切换 story 完成（§2.6 同步） | 多实例下"target 连接在哪个实例"是推送模式的根本代价；双向钢人论证（评估对象裁定为目标态）：混合拉取在状态单源、故障恢复、背压正确性上占优，通知保住零延迟，批量领取保住吞吐 |
 | 2026-11-25 | §2.6 补端到端消费链路：页面保存流水线 = 纯落库；页面点击运行 = POST /runs 由任意 hub 实例接收并落库 run + 按 target 扇出 dispatch_job（API 服务面不在选主范围）；交付通知与 runner claim 沿用本节传输裁定（现状 WS 推完整 payload，目标态轻量通知 + runner 向任意实例 claim）；明确选主/分片只约束 hub 侧后台工作门控，不约束 API 接收与 runner 拉取 | 用户对消费逻辑的理解确认（期望形态与已裁定目标态一致）；澄清「接收运行请求的实例 = 选主 master」的偏差——API 面强制走 master 会使其成为请求瓶颈且选主抖动放大为 API 不可用，维持任意实例接收 |

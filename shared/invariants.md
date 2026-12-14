@@ -58,9 +58,9 @@ gate 检查与执行之间存在租约转移窗口（检查时是主、执行时
 | # | 不变量 | 现状 | 判定 |
 | --- | --- | --- | --- |
 | C1 | AutoMigrate 只加不删（schema SSOT 单向演进） | 无机制强制，靠 review | **CONVENTION** |
-| C2 | run/task 终态不可逆（phase 一旦终态不再迁移） | reconciler 状态机过滤，未逐行验证 | 待验证 |
+| C2 | run 终态不可逆（phase 一旦终态不再迁移） | hub 侧全部相位写（ApplyStatus/超时清扫/唤醒/取消/Redispatch）走 `WHERE phase` 条件更新，终态吸收由 DB 级守卫保证 | **VERIFIED**（2026-12-14 收口） |
 | C3 | 防自审 + 生产环境强制审批 fail-closed | handler 比对 + guard，未逐行验证 | 待验证 |
-| C4 | 制品/日志 GC 只删「终态 + 超龄」双保险 | PLANS.md O-37 记载，未逐行验证 | 待验证 |
+| C4 | 制品/日志 GC 只删「终态 + 超龄」双保险 | retention artifact GC 先删对象后删行（失败留行重试）；task_run_logs 随 run GC 一并清理；Cancelled 拼写已对齐 runnerproto 常量 | **VERIFIED**（2026-12-14 收口） |
 | C5 | 存储后端标识 fail-closed（`.store-id` 与 DB 比对不符拒启） | object-storage-switch §6/§7 记载 | 待验证 |
 | C6 | hub 唯一权限权威（主体=token `sub`，KC 仅身份） | 架构裁定，全局成立 | **CONVENTION**（架构级） |
 
@@ -68,4 +68,5 @@ gate 检查与执行之间存在租约转移窗口（检查时是主、执行时
 
 | 日期 | 变更 | 触发 |
 | --- | --- | --- |
+| 2026-12-14 | C2/C4 判定升级为 VERIFIED：run 相位写收口为条件更新原语；retention 补齐 blob 删除与 task_run_logs GC | 全仓代码审计（hub#6/#11/#20） |
 | 2026-12-08 | 首版清单：下发链 A1-A4、协调 B1-B3 完成证明或反例实锤（A2 离线烧预算、A3 CAS 后丢失窗口、B2 并发超限）；C 组 6 项登记待验证 | 用户指令「找出所有隐含不变量，形式化证明或找反例」 |
