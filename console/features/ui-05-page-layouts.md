@@ -517,7 +517,7 @@
 
 **机制**：完整架构与端点契约见 [shared/AUTH-ARCHITECTURE.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/AUTH-ARCHITECTURE.md)（BFF 模型，hub 是会话权威，浏览器不持 KC token）。本文仅述 console 侧 UX 约束：
 
-- **触发**：Keycloak `requiredActions=[UPDATE_PASSWORD]`——realm JSON import 确定生效的机制；credential 的 `temporary` 字段在 import 中不可靠，不作依赖。realm 种子落 hub chart `keycloak-realm-configmap.yaml`；存量环境经 KC Admin API 补授。
+- **触发**：Keycloak `requiredActions=[UPDATE_PASSWORD]`——realm JSON import 确定生效的机制；credential 的 `temporary` 字段在 import 中不可靠，不作依赖。realm 种子落 hub chart `keycloak-realm-secret.yaml`；存量环境经 KC Admin API 补授。
 - **登录页自有**：`/user/login` 单路由，`state.mode` 在 `login` / `updatePassword` 间切换，URL 不变。**不**走 Keycloak 托管登录/改密页——强制改密状态经 Flow A 的 password grant 显式暴露（`Account is not fully set up`），前端结构化可见，无需启发式检测。
 - **密码语义与 M1 一致**：密码只存 Keycloak，console 不落库、不回显。
 - **初始口令生命周期**：bootstrap admin 完成改密后，仓库内初始口令对该环境即失效；口令遗失经 master admin 重置。

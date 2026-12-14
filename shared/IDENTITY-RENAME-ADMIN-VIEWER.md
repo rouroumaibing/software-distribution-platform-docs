@@ -17,7 +17,7 @@
 
 ## 2. 新安装（无需额外操作）
 
-- realm：`keycloak-realm-configmap.yaml` 已含 role `admin`、group `/admin`，且 bootstrap user `admin` 挂 `admin` role + `/admin` 组。
+- realm：`keycloak-realm-secret.yaml` 已含 role `admin`、group `/admin`，且 bootstrap user `admin` 挂 `admin` role + `/admin` 组。
 - DB：`09_rbac_multiorg.sql` 种 `admin` / `viewer` 两角色与 `group:/admin` 绑定；不导该 SQL 时，hub 启动的 `EnsureBuiltinPlatformRBAC` / `EnsureBuiltinPlatformViewerRole` 也会幂等种出同样结果。
 
 ## 3. 已有安装迁移（必须手工）

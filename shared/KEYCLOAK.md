@@ -2,7 +2,7 @@
 
 > **一句话**：hub 的 chart **内嵌** codecentric/`keycloakx` 7.3.2 子 chart（vendor 在 `charts/keycloak/`，随 hub **一次安装**），并预置本项目 realm `sdp` —— 它为 console 的 OIDC 登录与 hub 的令牌校验提供**身份底座**。
 >
-> **权威落点（代码）**：hub 仓 `build/hub/charts/software-distribution-platform-hub/` 下的 `Chart.yaml`（依赖声明）、`values.yaml`（`keycloak:` 参数段）、`templates/keycloak-realm-configmap.yaml`（realm 预置）。
+> **权威落点（代码）**：hub 仓 `build/hub/charts/software-distribution-platform-hub/` 下的 `Chart.yaml`（依赖声明）、`values.yaml`（`keycloak:` 参数段）、`templates/keycloak-realm-secret.yaml`（realm 预置，Secret 载体）。
 > **权威落点（认证逻辑）**：hub 仓 [`internal/middleware/`](https://github.com/rouroumaibing/software-distribution-platform-hub/tree/main/internal/middleware)（`auth.go` / `user_context.go` / `WIRING.md`）。
 
 ---
@@ -37,7 +37,7 @@ software-distribution-platform-hub/
     │   ├── keycloak/                   # vendored 子 chart 源码目录（唯一人工维护点）
     │   └── keycloak-7.3.2.tgz          # helm dependency build 的产物（file:// 就地打包）
     └── templates/
-        └── keycloak-realm-configmap.yaml   # 项目 realm 预置（CM sdp-keycloak-realm）
+        └── keycloak-realm-secret.yaml       # 项目 realm 预置（Secret sdp-keycloak-realm）
 ```
 
 依赖声明（[`Chart.yaml`](https://github.com/rouroumaibing/software-distribution-platform-hub/blob/main/build/hub/charts/software-distribution-platform-hub/Chart.yaml)）：
@@ -76,7 +76,7 @@ keycloak:
     # hostname 非空时模板另注入 KC_HOSTNAME（完整对外 URL，须带 /keycloak 路径）
   extraVolumes: |            # 挂 realm CM（见 §5）
     - name: sdp-realm-import
-      configMap: { name: sdp-keycloak-realm }
+      secret: { secretName: sdp-keycloak-realm }
   extraVolumeMounts: |
     - name: sdp-realm-import
       mountPath: /opt/keycloak/data/import
@@ -96,7 +96,7 @@ keycloak:
 | `image` | 镜像 | 固定 Keycloak 26.7.4，与 chart `appVersion` 对齐；仓库走 harbor（部署用例预推后节点从 harbor 拉） |
 | `hostname` | 对外前端地址 | KC_HOSTNAME（完整 URL 含端口/路径）；dev 留空由 `proxy` 的 `X-Forwarded-*` 推导；设了**必须带 `/keycloak` 路径**（见 §6.5） |
 | `extraEnv` | 附加环境变量 | 首次启动引导 admin 账号（`KEYCLOAK_ADMIN*`）+ `KC_HOSTNAME_STRICT=false`（dev 关 hostname 校验）+ `KEYCLOAK_HTTPS_CERTIFICATE_FILE`/`KEYCLOAK_HTTPS_CERTIFICATE_KEY_FILE`（keycloakx 检测到这对 env 时自动向 `kc.sh start` 追加 `--https-certificate-file/--https-certificate-key-file`，即开启 HTTPS 8443） |
-| `extraVolumes` / `extraVolumeMounts` | 卷 / 挂载 | 把 realm ConfigMap 挂进 `/opt/keycloak/data/import`；把 `hub-keycloak-tls` secret 挂进 `/etc/keycloak-tls`（HTTPS 证书，key= `tls.crt`/`tls.key`，CA 为 `ca.crt`） |
+| `extraVolumes` / `extraVolumeMounts` | 卷 / 挂载 | 把 realm Secret 挂进 `/opt/keycloak/data/import`；把 `hub-keycloak-tls` secret 挂进 `/etc/keycloak-tls`（HTTPS 证书，key= `tls.crt`/`tls.key`，CA 为 `ca.crt`） |
 | `args` | 启动参数 | **替换**镜像 CMD：`start --import-realm` |
 | `database.*` | 数据库 | 接本平台 postgres；chart 自动拼 `KC_DB_URL_*` 等环境 |
 | `ingress.enabled` | 子 chart Ingress | **`false`** —— 平台对外入口走 Envoy Gateway 的 HTTPRoute（本 chart `templates/keycloak-httproute.yaml`，见 §4），不启用 ingress-nginx |
@@ -151,7 +151,7 @@ auth:
 | Service（headless，JGroups） | `hub-keycloak-headless` |
 | DB 密码 Secret（chart 自动生成） | `hub-keycloak-database` |
 | TLS Secret（keycloak HTTPS 证书 + BackendTLSPolicy CA） | `hub-keycloak-tls`（generic 三 key，见 [CERTIFICATES.md](./CERTIFICATES.md) §3） |
-| realm ConfigMap（本项目模板） | `sdp-keycloak-realm` |
+| realm Secret（本项目模板） | `sdp-keycloak-realm` |
 | HTTPRoute（对外 `/keycloak`） | `keycloak`（本 chart `templates/keycloak-httproute.yaml` 渲染，parentRef `sdp-gateway`） |
 | BackendTLSPolicy | `keycloak`（同文件渲染，target `hub-keycloak-http:8443`，校验 `hub-keycloak-http.<ns>.svc.cluster.local`，CA 引用 `hub-keycloak-tls`） |
 
@@ -209,7 +209,7 @@ kubectl -n sdp-workflow port-forward svc/hub-keycloak-http 8443:8443
 
 ## 5. realm 预置内容（一句话说明）
 
-realm 由 [`templates/keycloak-realm-configmap.yaml`](https://github.com/rouroumaibing/software-distribution-platform-hub/blob/main/build/hub/charts/software-distribution-platform-hub/templates/keycloak-realm-configmap.yaml) 定义，ConfigMap `sdp-keycloak-realm` 内嵌 `sdp-realm.json`，经 keycloak 首次启动的 `--import-realm` **自动导入**（DB 已有该 realm 时不会重复覆盖）。
+realm 由 [`templates/keycloak-realm-secret.yaml`](https://github.com/rouroumaibing/software-distribution-platform-hub/blob/main/build/hub/charts/software-distribution-platform-hub/templates/keycloak-realm-secret.yaml) 定义，Secret `sdp-keycloak-realm` 内嵌 `sdp-realm.json`（2026-12-14 起由 ConfigMap 改 Secret——realm JSON 内嵌 adminPassword 与 backend client secret 明文，Secret 收窄 etcd/RBAC 暴露面），经 keycloak 首次启动的 `--import-realm` **自动导入**（DB 已有该 realm 时不会重复覆盖）。
 
 | 预置项 | 内容 | 一句话说明 |
 | --- | --- | --- |
@@ -235,7 +235,7 @@ realm 由 [`templates/keycloak-realm-configmap.yaml`](https://github.com/rouroum
 - 该模型下 `sdp-console` 与 `sdp-backend` 是**两个独立 client**，用途不同，**刻意不相等**，不是配置漂移。旧的「hub 被动验签、复用 console client ID、不需要单独建 client」结论已作废。
 
 **E2E 揪出的三个 KC26 集成坑（均已修/规避）**：
-1. **realm JSON 的 `realmRoles` 装不下 realm-management 客户端角色**：`query-groups` / `manage-users` 是 realm-management **client roles**，写在 user 的 `realmRoles` 里会被 `--import-realm` **静默丢弃**（导入不报错），provisioner 调 Admin API 时 403。realm JSON 对 user 写的是 **`clientRoles`: {"realm-management": ["query-groups","manage-users","query-users","view-users"]}**（`build/hub/charts/.../keycloak-realm-configmap.yaml`，仅新 realm 首次导入生效）；存量 realm 用 kcadm 对 `role-mappings/clients/<realm-management-uuid>` POST 角色数组补授（`add-roles` 在此场景报 `Role not found`，须走 REST）。
+1. **realm JSON 的 `realmRoles` 装不下 realm-management 客户端角色**：`query-groups` / `manage-users` 是 realm-management **client roles**，写在 user 的 `realmRoles` 里会被 `--import-realm` **静默丢弃**（导入不报错），provisioner 调 Admin API 时 403。realm JSON 对 user 写的是 **`clientRoles`: {"realm-management": ["query-groups","manage-users","query-users","view-users"]}**（`build/hub/charts/.../keycloak-realm-secret.yaml`，仅新 realm 首次导入生效）；存量 realm 用 kcadm 对 `role-mappings/clients/<realm-management-uuid>` POST 角色数组补授（`add-roles` 在此场景报 `Role not found`，须走 REST）。
 2. **issuer 端点形态**：KC 26 实际通告的 issuer 是 `http://hub-keycloak-http/keycloak/realms/sdp`（svc **短名**、默认端口被剥）——hub 的 `KEYCLOAK_ISSUER` 必须与之一字不差，否则 go-oidc 报 issuer mismatch（fatal crash-loop）。
 3. **password grant 报 `Account is not fully set up`**：声明式 user profile 下用户缺 `firstName`/`lastName` 会隐式触发 UPDATE_PROFILE，即使 `requiredActions=[]` 也拒绝发 token——E2E 用户必须带全姓名字段。
 
@@ -254,7 +254,7 @@ realm 由 [`templates/keycloak-realm-configmap.yaml`](https://github.com/rouroum
 由此推出两条**容易误解**的实际结论（预置 `admin` 账号尤其要留意）：
 
 1. **realm 角色不参与授权**：[`internal/middleware/auth.go`](https://github.com/rouroumaibing/software-distribution-platform-hub/blob/main/internal/middleware/auth.go) 只读 `sub` / `preferred_username` / `email` / `groups` / `azp`，**刻意不读角色**（本 realm 的角色实际写在**顶层 `roles` claim** —— `sdp-console` 上挂的是 `oidc-usermodel-realm-role-mapper`、`claim.name: roles`，**不是** Keycloak 默认的 `realm_access.roles`；按 `realm_access` 去查会误判为「角色没进 token」）。所以给用户加 realm 角色 `admin` 只是 Keycloak 侧的标注，**不会**让它在 hub 里有管理员权限。依据见 [shared/ACCOUNT-PERMISSION-MODEL.md §2.2](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/ACCOUNT-PERMISSION-MODEL.md)。
-2. **授权 = hub DB 里的绑定行**：判定走 `platform_role_bindings` / `component_role_bindings`（`subject_type` 支持 `user` 或 `group`）。用 `group` 时匹配的是令牌里的 `groups` claim（由 `sdp-console` 的 `groups` mapper 写入），但**绑定行本身仍要落在 hub DB**。起有两条变化：① **平台级绑定已有 API**（`/platform-role-bindings`，C-10）；② seed 里**已种一条组绑定** `/admin` → `admin`（`cmd/hub/conf/09_rbac_multiorg.sql`）—— **该种子要生效，realm 必须先存在组 `/admin`**；realm JSON 已静态预置该组、预置用户 `admin` 也已挂入（`keycloak-realm-configmap.yaml` 顶层 `groups[]` 与 `users[admin].groups`），`groups` mapper（`full.path=true`）会把 `/admin` 写进令牌 claim，故新装 realm 种子可直接生效。⚠️ `--import-realm` 不覆盖已存在的 realm：存量安装须手工在 Keycloak 建组加人（或删 realm 重装）。组件级绑定仍只能经 API 创建。
+2. **授权 = hub DB 里的绑定行**：判定走 `platform_role_bindings` / `component_role_bindings`（`subject_type` 支持 `user` 或 `group`）。用 `group` 时匹配的是令牌里的 `groups` claim（由 `sdp-console` 的 `groups` mapper 写入），但**绑定行本身仍要落在 hub DB**。起有两条变化：① **平台级绑定已有 API**（`/platform-role-bindings`，C-10）；② seed 里**已种一条组绑定** `/admin` → `admin`（`cmd/hub/conf/09_rbac_multiorg.sql`）—— **该种子要生效，realm 必须先存在组 `/admin`**；realm JSON 已静态预置该组、预置用户 `admin` 也已挂入（`keycloak-realm-secret.yaml` 顶层 `groups[]` 与 `users[admin].groups`），`groups` mapper（`full.path=true`）会把 `/admin` 写进令牌 claim，故新装 realm 种子可直接生效。⚠️ `--import-realm` 不覆盖已存在的 realm：存量安装须手工在 Keycloak 建组加人（或删 realm 重装）。组件级绑定仍只能经 API 创建。
 
 > 落到预置 `admin`：它登录后**能看到整个 console 界面**（console 路由守卫只校验「已登录」，见 [`console/src/router/index.ts`](https://github.com/rouroumaibing/software-distribution-platform-console/blob/main/src/router/index.ts)），但**组件级写操作会 403** —— hub 只对少数组件级路由挂 `RequirePermission`（触发流水线 / 审批 / 重派发 / 列出流水线运行），且当前**没有**给任何主体建绑定。要给 `admin` 完整能力，二选一：① 把它设为组件 owner（owner 天然持有 `component-admin`，见 hub DATA-MODEL §7.4）；② 在 console「组件权限」页给它绑 `component-admin`（或建 group 绑定）。
 
@@ -346,8 +346,8 @@ E2E 证据（全部经网关 https 或 hub API 实测）：discovery 通告 issu
 
 | 对象 | 当前值 | 怎么改 |
 | --- | --- | --- |
-| **`admin`（管理控制台，realm `master`）** | `admin` / `sdp@12345`（**dev 默认**） | 首次启动由 `keycloak.extraEnv` 的 `KEYCLOAK_ADMIN` / `KEYCLOAK_ADMIN_PASSWORD` **引导**（仅「master realm 尚无 `admin`」时生效 —— 已用旧口令启动过则改这里无效，须先删该用户或用 `kc.sh bootstrap-admin user` 重置）。<br>① 生产：改成 `valueFrom.secretKeyRef` 引一个 Secret（chart README「Creating a Keycloak Admin User」即此写法）；<br>② 改已有密码：登录控制台 → realm **`master`** → Users → 选中用户 → Credentials → Set password。 |
-| **`admin`（realm `sdp`，console 登录用，bootstrap）** | `admin` / **`sdp@12345`**（**临时密码**，预置 `temporary: true` / 存量集群以 `UPDATE_PASSWORD` requiredAction 强制首次改密） | 预置在 realm JSON（`templates/keycloak-realm-configmap.yaml`）的 `users[]`。<br>① **改密（推荐）**：控制台 → realm `sdp` → Users → `admin` → Credentials → Set password（改完不必动 chart，重启也不回滚）；<br>② **改预置值**：改 realm JSON 的 `credentials[].value` 后，**删掉 realm `sdp` 再 `helm upgrade`** —— `--import-realm` 对已存在的 realm / 用户不覆盖；<br>③ **加用户**：同样在 `users[]` 增补，或直接在控制台建。 |
+| **`admin`（管理控制台，realm `master`）** | `admin` / 部署注入（`sdp-platform-secrets` 的 `admin-password`，chart 已无内置默认——`keycloak.adminPassword` 未 --set 时 helm install 模板期失败） | 首次启动由 `keycloak.extraEnv` 的 `KEYCLOAK_ADMIN` / `KEYCLOAK_ADMIN_PASSWORD` **引导**（仅「master realm 尚无 `admin`」时生效 —— 已用旧口令启动过则改这里无效，须先删该用户或用 `kc.sh bootstrap-admin user` 重置）。<br>① 生产：改成 `valueFrom.secretKeyRef` 引一个 Secret（chart README「Creating a Keycloak Admin User」即此写法）；<br>② 改已有密码：登录控制台 → realm **`master`** → Users → 选中用户 → Credentials → Set password。 |
+| **`admin`（realm `sdp`，console 登录用，bootstrap）** | `admin` / 与 master 同源（`keycloak.adminPassword`，2026-12-09 单源裁定；chart 已无内置默认） | 预置在 realm JSON（`templates/keycloak-realm-secret.yaml`）的 `users[]`。<br>① **改密（推荐）**：控制台 → realm `sdp` → Users → `admin` → Credentials → Set password（改完不必动 chart，重启也不回滚）；<br>② **改预置值**：改 realm JSON 的 `credentials[].value` 后，**删掉 realm `sdp` 再 `helm upgrade`** —— `--import-realm` 对已存在的 realm / 用户不覆盖；<br>③ **加用户**：同样在 `users[]` 增补，或直接在控制台建。 |
 | **realm 普通用户（其他）** | 未预置 | hub 侧**无任何开户动作**（users 表已删，认证不落库、主体 = token `sub`），但用户须先在 Keycloak 里存在——手工建用户 / 改密：控制台 `https://www.sdpworkflow.com/keycloak/admin/`（或端口转发后 `http://localhost:8080/keycloak/admin/`）→ realm `sdp` → Users。 |
 | **服务账号 `service-account-sdp-backend`** | 凭 `sdp-backend` 客户端 secret | 查看在控制台 → Clients → `sdp-backend` → Credentials；**重置走真源**：真源 = 集群 Secret `sdp-platform-secrets` 的 `backend-client-secret`（pytest `.env` 的 `SDP_BACKEND_CLIENT_SECRET` 已配置时每次部署对齐回该值）；改真源后重部署（用例经 Admin API 把库内 secret 幂等对齐回真源值）。不建议控制台手工改 secret——下次部署会被收敛回真源值。 |
 | **console 登录** | 无 client secret | 登录经 hub BFF（`/api/v1/auth/*`）；`sdp-console` public client 无 secret，PKCE verifier 由 hub 持有（AUTH-ARCHITECTURE.md D4）。 |

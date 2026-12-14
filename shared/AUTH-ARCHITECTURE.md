@@ -85,7 +85,7 @@ BFF（Backend-For-Frontend）不变：**hub 是会话权威，浏览器不持 Ke
   → 前端 state.mode=login，用新密码走 Flow A 登录 ⇒ 200 session ⇒ 入系统
 ```
 
-**触发机制**：Keycloak `requiredActions=[UPDATE_PASSWORD]`——realm JSON import 确定生效；credential 的 `temporary` 字段在 import 中不可靠（实测），不作依赖。realm 种子落 hub chart `keycloak-realm-configmap.yaml`；存量环境经 KC Admin API 补授。
+**触发机制**：Keycloak `requiredActions=[UPDATE_PASSWORD]`——realm JSON import 确定生效；credential 的 `temporary` 字段在 import 中不可靠（实测），不作依赖。realm 种子落 hub chart `keycloak-realm-secret.yaml`；存量环境经 KC Admin API 补授。
 
 **适用范围**：bootstrap admin（realm seed 挂 UPDATE_PASSWORD）、管理员新建用户（`CreateUser` 挂 `requiredActions=[UPDATE_PASSWORD]`）、显式 reset-password 语义。三类账号首登均走本闭环。`temporary=false` 只决定凭据非临时，是否改密由 requiredActions 决定（D10）。
 

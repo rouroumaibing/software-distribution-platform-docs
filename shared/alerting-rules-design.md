@@ -49,7 +49,7 @@ sdp_hub_gateway_connected_targets{target=...} gauge   # 当前 WS 在线 runner 
 
 - **hub 侧**：`metrics.SetGatewayConnectedTargets(target string, online bool)`（per-target gauge，文本导出器同款；`internal/metrics/metrics.go:112`）；通知流注入函数复用 `internal/notification` 既有写入路径，签名不变。
 - **hub 仓（真源）**：`scripts/alerting/sdp-alerts.yaml`（rules）+ `sdp-alert-test.yaml`（promtool 用例）；hub chart 经 `files/alerting/` 副本渲染 PrometheusRule（`alerting.rules.enabled` 开关默认 false，CRD 前提见 values 注释），副本与真源一致性由 `make alerts-check` 校验；pytest 仓 `scripts/alerting/` 为测试用例消费副本。
-- **Alertmanager webhook → hub**：`POST /api/v1/alerts/webhook`（已实现：免 JWT pre-auth 端点 + 可选共享 token `HUB_ALERT_WEBHOOK_TOKEN`，body 为 Alertmanager webhook JSON，按 fingerprint 去重落 `alert_notifications`——站内铃铛聚合 firing 告警，订阅 `alert_firing` 主体在状态翻转时经 email/webhook 广播外发，见 §2.4）。
+- **Alertmanager webhook → hub**：`POST /api/v1/alerts/webhook`（已实现：免 JWT pre-auth 端点 + 共享 token 门 `HUB_ALERT_WEBHOOK_TOKEN`，body 为 Alertmanager webhook JSON，按 fingerprint 去重落 `alert_notifications`。2026-12-14 #6 收口 fail-closed：token 未配置时 hub **不挂载该路由**；chart `alertIngest.enabled=true` 时 `token`/`tokenRef` 两通道全空即 helm install 失败。token 生成与两端投递由部署方完成：`openssl rand -base64 32`，一端经 `alertIngest.tokenRef`（部署用例指向 `sdp-platform-secrets` 的 `alert-webhook-token` key）进 hub、一端进 Alertmanager `webhook_config` 的 `http_config`（`Authorization: Bearer <token>`）——站内铃铛聚合 firing 告警，订阅 `alert_firing` 主体在状态翻转时经 email/webhook 广播外发，见 §2.4）。
 
 ## 4. 一致性校验
 
