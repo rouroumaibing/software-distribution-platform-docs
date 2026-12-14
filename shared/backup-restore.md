@@ -14,6 +14,9 @@ PG 元数据、制品库、证书此前均无定期备份，环境重建 = 重�
 | 制品（主） | hub 制品 PVC（`driver=filesystem`，默认挂 `/data/artifacts`） | `kubectl exec tar -cf -` 流式拉取，不在 pod 内落盘 | tar 流式写回 PVC |
 | PG 元数据 | `postgres-0`，库 `CMDB`（hub 全部业务行：org/pipeline/run/approval/artifact 登记行） | `pg_dump -Fc`（custom 格式，支持选择性恢复） | `pg_restore --clean --if-exists` |
 | 证书 secrets | console-tls / console-ingress-tls / hub-tls / hub-keycloak-tls / sdp-ca | secret manifest YAML 原样导出 | `kubectl apply` |
+| 平台 secrets | `sdp-platform-secrets`（credential-encryption-key / gateway-token / backend-client-secret / admin-password；pytest 部署用例随机生成持久化，升级继承、生成 key 永不覆写） | secret manifest YAML 原样导出 | `kubectl apply` |
+
+⚠️ `credential-encryption-key` 写过凭据后不可换（AES-GCM 信封加密绑死，见 hub values.yaml）：该 Secret 丢失 = 库内加密凭据全部不可解密，必须随本清单备份恢复。
 
 取舍记录（进变更历史，不在正文展开）：
 
@@ -46,6 +49,7 @@ PG 元数据、制品库、证书此前均无定期备份，环境重建 = 重�
 
 | 日期 | 变更 | 依据 |
 | --- | --- | --- |
+| 2026-12-14 | 平台 secrets 纳入备份对象：`sdp-platform-secrets`（部署用例随机生成持久化、升级继承永不覆写生成 key；credential-encryption-key 写过凭据不可换，丢失=加密凭据不可解密）；backup.sh `CERT_SECRETS` 默认清单同步 | secret 随机生成→Secret 持久化改造（用户裁定：一次生成升级全部继承，资产清单强制登记） |
 | 2026-12-06 | 初版：产物为主 + PG 元数据 + 证书 secrets，三形态远端目标，`backup.sh` 落 env 仓 | O-26 裁定（备份目标=远端存储可选；内容以产物为主） |
 | 2026-12-09 | 脚本真源迁 hub 仓 `scripts/backup/backup.sh`（随版本包发布；pytest 仓 `scripts/backup/` 测试副本；env 仓 backup/ 定位为部署节点执行现场副本） | 运维配套资产归属裁定：随版本包发布，执行位置不变 |
 | 2026-12-10 | remote ssh/s3 形态真跑补齐（pytest 用例：ssh=节点自连回环 manifest sha256 比对、s3=SeaweedFS 短生命周期网关，两形态 PASSED）；`--s3-endpoint` 文档/实现差异登记（endpoint 实走 `S3_ENDPOINT` 环境变量）；env 仓退役后本文状态表述去 env 化 | 用户裁定（backup 远程形态补测 + env 仓完全移除不影响）；MinIO 开源版归档停发（dl.min.io 410）改用 SeaweedFS 单二进制 |
