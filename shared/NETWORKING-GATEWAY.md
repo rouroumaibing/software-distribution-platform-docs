@@ -96,6 +96,17 @@ Policy 体系是 Gateway API 对旧一代 Ingress annotations 的正解替代：
 - 组件级：helm 重装 / 镜像回退（`kubectl set image`），路由与网关无需变动。
 - 网关级：CCE 插件卸装重装 + 重跑 pytest 仓部署用例（`TestCase/ssh/test_deploy_sdp.py`，网关控制器探测/安装与 Gateway apply 内置于用例）。
 
+### 7.5 本地 kind 自建网关校验（2026-12-15）
+
+kind 无云上插件预装，按以下顺序补齐（资产真源均为 pytest 仓）：
+
+1. `gateway-helm-v1.6.1.tgz` 内 `gateway-helm/crds/gatewayapi-crds.yaml` 先 `kubectl apply --server-side -f -`，再跑 `scripts/gateway/install-gateway.sh`；该脚本只装 EG 自有 CRD 与 x-k8s.io 扩展 CRD，**不装** `gateway.networking.k8s.io` 标准 CRD（云上由 CCE 插件提供）。
+2. Envoy 控制器/数据面镜像先导入节点 `k8s.io` namespace；本地镜像 tag 必须与 chart 声明一致（`docker.io/envoyproxy/gateway:v1.6.1`、`docker.io/envoyproxy/envoy:distroless-v1.36.3`、ratelimit）。
+3. 自定义资源限制写在 `EnvoyProxy.spec.provider.kubernetes.envoyDeployment.container.resources`（**不是** `envoyDeployment.pod.resources`，后者被 CRD 严格拒绝）；数据面 Service 取 `NodePort` 便于本地探测。
+4. 后端 TLS 的 `validation.hostname` 必须命中后端证书 SAN。本地自签证书（cert-build 生成）SAN 是 `hub.<ns>.svc` / `console.<ns>.svc`，**不含** `.svc.cluster.local`，因此本地验证要按短域名回填，不能直接套用 §5 的云上 FQDN。
+5. 本地 `kubectl port-forward` 到 Envoy 数据面 443 后，curl 必须用 `--resolve www.sdpworkflow.com:<localPort>:127.0.0.1` 给出正确 SNI；只传 `Host` 头会命中 `filter_chain_not_found`。策略/证书变更后需等数据面 Pod 重建完再重建 port-forward。
+6. 收敛判据：console `/` 200、hub `POST /api/v1/auth/login` 200、Keycloak discovery 200，Envoy 日志 `upstream_transport_failure_reason` 为空。
+
 ## 8. 变更历史
 
 | 日期 | 变更 |
@@ -103,3 +114,4 @@ Policy 体系是 Gateway API 对旧一代 Ingress annotations 的正解替代：
 | 2026-10-22 | 网关边界裁定：Gateway 级资源（GatewayClass/EnvoyProxy/Gateway）不搬进三仓 chart，留 env 仓脚手架；三仓只带各自 HTTPRoute + BackendTLSPolicy，按名引用 `sdp-gateway`（原记录见 env `gateway-sdp.yaml` 头注释与 GAP-BACKEND-TLS 跟踪文档）。 |
 | 2026-10-26 | 首次成文（内容汇编自 env 脚手架注释、plans/GAP-BACKEND-TLS-2026-10-22、plans/FIDELITY-KIND-VS-CLOUD-2026-10-09 与三仓 chart 实现事实）。 |
 | 2026-12-04 | 清理本地 kind 脚手架：双环境入口形态收敛为云上 CCE 形态，Gateway 真源=pytest 部署用例内嵌模板。 | 用户指令移除 local-kind-dev，引用真源收敛 |
+| 2026-12-15 | 新增 §7.5：本机 kind 自建网关的补齐顺序与四个踩坑（标准 CRD 不在安装脚本内、镜像 tag 对齐、资源字段层级、本地证书 SAN 与 SNI）。 | 本机部署实测回填 |
