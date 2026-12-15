@@ -2,4 +2,4 @@
 # runner redlines.yaml 生成块是 docs 权威 baseline 的派生物；权威仓校验派生物必须钉住
 # 派生仓 SHA，不跟随其 main（否则 CI 判定取决于推送时序）。
 # 配套变更（改 baseline + 三仓重新生成）须先推三仓，再在本仓同一 commit 内更新本目录三个 pin。
-43db8da6cc7b8976acce708e01260e865e595406
+1da496bd76638995712bda2c10ca5f9fd9ce4280
