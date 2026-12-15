@@ -39,7 +39,7 @@ flowchart LR
 ## 4. 实现机制（A 项，已落地）
 
 ### 4.1 runner chart `hub:` 合并段（`build/runner/charts/.../values.yaml:30-34`）
-原 `gateway:`+`hubApi:` 合并为 `hub:`：`gatewayUrl`（`wss://hub.sdp-workflow.svc:8080/gateway/ws`）、`apiBaseUrl`（`https://hub.sdp-workflow.svc:8080`）、`apiToken`、`caSecretName`（默认 `hub-tls`）。集群外 runner 把两个 URL 覆盖为网关对外地址。
+原 `gateway:`+`hubApi:` 合并为 `hub:`：`gatewayUrl`（`wss://hub.sdp-workflow.svc:8080/gateway/ws`）、`apiBaseUrl`（`https://hub.sdp-workflow.svc:8080`）、`caSecretName`（默认 `hub-tls`）。集群外 runner 把两个 URL 覆盖为网关对外地址。（原 `apiToken` 键与对应 `SDP_HUB_API_TOKEN` env 已于 #29-R2 摘除——R1 已证零消费方，runner 机器身份走 enroll/claim。）
 
 ### 4.2 runner Pod CA 挂载（`deployment-runner.yaml:37-40,64-67,93-98,106-116`）
 `hub.caSecretName` 非空时：挂 `hub-certs` 卷（secret `{{ .Values.hub.caSecretName }}`，item `ca.crt` → `/etc/hub-certs/ca.crt`）；注入 `SSL_CERT_FILE=/etc/hub-certs/ca.crt` 与 `SDP_HUB_CA_FILE=/etc/hub-certs/ca.crt`。空则跳过挂载与注入（真实 PKI 路径）。

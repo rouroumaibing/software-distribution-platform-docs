@@ -69,7 +69,7 @@
 | P1 桥 | 两端点 key∈声明集校验（全局声明集回退），调用方契约零变更 | pytest 越权 key 403 用例绿 |
 | P2 | storage-url runId 化（runner 自产 consume 脚本同批带 runId） | runner CI + pytest 双仓绿；API-REFERENCE 同步 |
 | P3 | per-run token 铸造/下发/校验全量落地；upload-url 支持 token 路径 | dispatch 链路 contract test；SDP_RUN_TOKEN 注入断言 |
-| P4 | 共享 `SDP_HUB_API_TOKEN` 机器用途退役；RunnerFlowWhitelist 两行注释改为「已自守收口」；**D 桥移除**：`authorizeKey` 删全局声明集回退，无 run 身份一律 403 | #28/#29 关闭；census fail-fast 保持绿；pytest 无身份签发 403 用例绿；四仓 CI 绿 |
+| P4 | 共享 `SDP_HUB_API_TOKEN` 机器用途退役（R1）；**R2 完成**：runner chart `SDP_HUB_API_TOKEN` env 与 `hub.apiToken` 键彻底摘除；RunnerFlowWhitelist 两行注释改为「已自守收口」；**D 桥移除**：`authorizeKey` 删全局声明集回退，无 run 身份一律 403 | #28/#29 关闭；census fail-fast 保持绿；pytest 无身份签发 403 用例绿；四仓 CI 绿；`helm template` 渲染无 `SDP_HUB_API_TOKEN` |
 
 **必须保留的资产**：①bytes 绕过 hub（presigned 直传，§9 唯一例外原则）；②声明 key 作任务间契约
 （`${VERSION}` 参数化命名灵活性，声明集内自由命名）。fail-open ratchet 作为**迁移期历史机制已退役**——
@@ -93,3 +93,4 @@
 | 2026-12-15 | #30：rerun / redispatch 复活终态 run 时换发 per-run token，绑定 TaskRun 代际 |
 | 2026-12-15 | #30 收口：删除"铸造失败继承旧 token"降级，改 fail-fast（无定稿 release，无需兼容老 runner） |
 | 2026-12-15 | #29-D：删除 P1 全局声明集桥，`authorizeKey` 无 run 身份一律 403 `ERR.11403006`；W 的 200 弃用信号退役；§4 矩阵与残留风险按 fail-closed 重写 |
+| 2026-12-15 | #29-R2：runner chart 摘除 `SDP_HUB_API_TOKEN` env 与 `hub.apiToken` 键（R1 已证零消费方，machine 身份走 enroll/claim、任务 bearer 只取 `SDP_RUN_TOKEN`）；`helm lint`/`template` 绿、渲染零残留。#29 全部收口 |
