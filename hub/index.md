@@ -21,6 +21,10 @@
 | [NETWORKING-GATEWAY.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/NETWORKING-GATEWAY.md) | 平台入口网关：Gateway 级资源归运行方/脚手架，本仓 chart 只带 hub/keycloak HTTPRoute + BackendTLSPolicy；部署顺序、WS 长连 Policy 入口与运维 |
 | [VERSIONING.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/VERSIONING.md) | 版本号与制品包命名规范：SemVer 语法版本号 + 制品包 `{组件}_{版本}_{架构}_{北京时间（UTC+8）时间戳}.tar.gz`；版本身份与制品身份区分 |
 | [features/object-storage-switch.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/object-storage-switch.md) | 制品存储抽象：文件系统默认 + 客户自备 S3 可插拔、平台设置中的管理员切换配置、凭据加密与热切换 |
+| [features/run-retry-generation.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/run-retry-generation.md) | 任务重跑代际可见性 + per-run token 换发（#30）：UID 代际门、历史表、rerun/redispatch token 换发 |
+| [features/default-entity-delete-guard.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/default-entity-delete-guard.md) | 三类默认实体删除保护：hub 403 拦截 + console 删除入口置灰 |
+| [features/org-all-scope.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/org-all-scope.md) | 组织"All 级别"作用域：`org_members.org_id` NULL 通配行 + 授权期展开 |
+| [features/permission-action-vocabulary.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/permission-action-vocabulary.md) | 权限点词表：三段式命名 + 通配能力 + 内置角色显式枚举 |
 
 完整住户清单与维护纪律见 [shared/README.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/README.md)。
 

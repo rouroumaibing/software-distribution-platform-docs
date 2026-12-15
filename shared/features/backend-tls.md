@@ -1,5 +1,5 @@
-> **来源**：[plans/GAP-BACKEND-TLS-2026-10-22.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/GAP-BACKEND-TLS-2026-10-22.md)（后端 TLS 化 Gap 跟踪：缺口清单 + 验证 gate + 业界方案对比）；权威证书/secret 契约为 [shared/CERTIFICATES.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/CERTIFICATES.md) 与 [shared/KEYCLOAK.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/KEYCLOAK.md)。
-> **拆分说明**：GAP 文档是**跟踪记录**（哪些缺口、验证状态、置信度），本文件是**行为规格**（hub/runner 后端 TLS 如何工作、信任如何锚定）。A–F 全部闭环（A 代码 + B–E 真集群 + F 仓 README 扫描），验收证据见 §6 与 `plans/GAP-BACKEND-TLS-2026-10-22.md`。
+> **来源**：[plans/audits/2026-archived-plans/audits/2026-archived-GAP-BACKEND-TLS-2026-10-22.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/audits/2026-archived-plans/audits/2026-archived-GAP-BACKEND-TLS-2026-10-22.md)（后端 TLS 化 Gap 跟踪：缺口清单 + 验证 gate + 业界方案对比）；权威证书/secret 契约为 [shared/CERTIFICATES.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/CERTIFICATES.md) 与 [shared/KEYCLOAK.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/KEYCLOAK.md)。
+> **拆分说明**：GAP 文档是**跟踪记录**（哪些缺口、验证状态、置信度），本文件是**行为规格**（hub/runner 后端 TLS 如何工作、信任如何锚定）。A–F 全部闭环（A 代码 + B–E 真集群 + F 仓 README 扫描），验收证据见 §6 与 `plans/audits/2026-archived-plans/audits/2026-archived-GAP-BACKEND-TLS-2026-10-22.md`。
 > **铁律**：本文件**只追加**——新增修订轮次追加到文件尾，禁止改写历史段落；状态判断一律以 [plans/PLANS.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/PLANS.md) 为准，本文件只维护行为规格。
 
 ---
@@ -78,7 +78,7 @@ flowchart LR
 
 ## 7. 决策记录（指针）
 
-后端 TLS 化方案权衡、业界成熟方案对比（指纹 Pinning / 短时效凭证 / 公网 PKI 三派）、bootstrap 悖论论证见 [GAP-BACKEND-TLS-2026-10-22.md §6](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/GAP-BACKEND-TLS-2026-10-22.md)。
+后端 TLS 化方案权衡、业界成熟方案对比（指纹 Pinning / 短时效凭证 / 公网 PKI 三派）、bootstrap 悖论论证见 [plans/audits/2026-archived-GAP-BACKEND-TLS-2026-10-22.md §6](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/audits/2026-archived-plans/audits/2026-archived-GAP-BACKEND-TLS-2026-10-22.md)。
 
 ## 8. 实现记录
 

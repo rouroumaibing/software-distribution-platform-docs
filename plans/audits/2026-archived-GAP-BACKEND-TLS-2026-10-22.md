@@ -1,5 +1,6 @@
 # 网关后端 TLS 化 — Gap 跟踪
 
+> **状态**：已归档（A–F 已闭环，行为规格见 `shared/features/backend-tls.md`）。
 > 关联文档：[CERTIFICATES.md](../shared/CERTIFICATES.md)（证书 / secret 契约权威，§3 已含 `hub-tls` / `hub-keycloak-tls`）、[KEYCLOAK.md](../shared/KEYCLOAK.md)（keycloak HTTPS 部署权威）、`env/local-kind-dev/deploy/gateway-sdp.yaml`（网关级资源，留在 env 不进三仓 chart）；**行为规格（已实现部分）见 [shared/features/backend-tls.md](../shared/features/backend-tls.md)**。
 > 适用范围：hub / runner / env 三仓 + docs。
 >

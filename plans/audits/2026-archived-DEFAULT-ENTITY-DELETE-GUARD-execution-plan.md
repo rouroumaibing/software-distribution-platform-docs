@@ -1,6 +1,7 @@
 # 执行方案 — 三类默认实体删除保护
 
-> 事实来源：`DEFAULT-ENTITY-DELETE-GUARD-exploration.md`。本方案不重复探索结论，只引用。
+> **状态**：已归档（设计结论已迁 `shared/features/default-entity-delete-guard.md`）。
+> 事实来源：`plans/audits/2026-archived-DEFAULT-ENTITY-DELETE-GUARD-exploration.md`。本方案不重复探索结论，只引用。
 
 ## 0. 核心结论（结论先行）
 

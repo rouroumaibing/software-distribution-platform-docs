@@ -1,7 +1,7 @@
 # PERMISSION-ACTION-VOCABULARY — 权限点词表（服务 → 资源 → 动作）
 
 > 状态：现行规范。本文是平台权限点的唯一命名权威：新增/修改任何权限点必须先改本文，再动代码。
-> 交叉引用：`shared/ACCOUNT-PERMISSION-MODEL.md`（权限模型与绑定语义）、`plans/ORG-ALL-SCOPE.md`（组织维度全量作用域）。
+> 交叉引用：`shared/ACCOUNT-PERMISSION-MODEL.md`（权限模型与绑定语义）、`shared/features/org-all-scope.md`（组织维度全量作用域）。
 
 ## 1. 决策记录
 

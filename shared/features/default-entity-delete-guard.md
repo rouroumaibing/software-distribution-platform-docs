@@ -1,5 +1,6 @@
-# 缺口分析 — 三类默认实体删除保护
+# 三类默认实体删除保护（设计事实）
 
+> **状态**：已落地（hub 拦截 + console 置灰；探索/执行方案已归档至 `plans/audits/2026-archived-DEFAULT-ENTITY-DELETE-GUARD-{exploration,execution-plan}.md`）。
 > 四类流向：A = AI 可自取 | B = 只能人提供（不允许假设）| C = 只能运行时发现 | D = 可假设并标注
 > 本文件独立成文件，不合并进 exploration / execution-plan。
 

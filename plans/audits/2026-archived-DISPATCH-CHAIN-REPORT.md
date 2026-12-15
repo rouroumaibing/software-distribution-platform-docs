@@ -1,7 +1,8 @@
 # 调用链梳理报告 — 流水线任务下发全链路
 
+> **状态**：已归档（RUN-RETRY-GENERATION-DESIGN 已落地为 `shared/features/run-retry-generation.md`，本文件仅保留历史证据）。
 > 生成方式：`how-code-chain-work` 完整协议 Phase 0–2（只读梳理，未改任何代码）
-> 用途：为 `RUN-RETRY-GENERATION-DESIGN.md` 提供现状证据，并检出设计遗漏点
+> 用途：为 `shared/features/run-retry-generation.md` 提供现状证据，并检出设计遗漏点
 > 证据基线：hub / runner 两仓 working tree（2026-12-15）
 
 ## Phase 0 任务边界

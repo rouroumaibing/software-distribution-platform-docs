@@ -1,6 +1,6 @@
 # 任务重跑可见性设计（TaskRun UID 代际）
 
-> 本文待批准，批准前不改代码。范围：Failed run 的任务级重跑（console「重跑任务（含下游）」入口）在控制面的可见性、历史保留，以及重跑代际的 per-run token 换发。run 级 redispatch 已有正常工作的 Failed→Pending CAS，不在本次改造范围；自动重试、阶段级重试不在范围内。
+> **状态**：已批准并落地（hub issue #30；runner/hub/console/docs 四仓 CI 绿 + 本机 kind e2e 绿）。范围：Failed run 的任务级重跑（console「重跑任务（含下游）」入口）在控制面的可见性、历史保留，以及重跑代际的 per-run token 换发。run 级 redispatch 已有正常工作的 Failed→Pending CAS，不在本次改造范围；自动重试、阶段级重试不在范围内。
 
 ## 1. 问题陈述
 

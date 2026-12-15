@@ -1,5 +1,7 @@
 # ORG-ALL-SCOPE：组织"All 级别"作用域设计
 
+> **状态**：已落地（hub `org_members.org_id` 可空 + 授权期展开，console 同款判定）。
+
 ## 0. 结论
 
 组织维度的"全部组织权限"采用 **all-org 通配作用域行 + 授权期展开**：`org_members.org_id`

@@ -24,6 +24,7 @@ git 不跟踪空目录，且按「无内容不建壳」原则：首份内容落�
 - 执行模型与协议权威：[shared/DATA-MODEL.md §6](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/DATA-MODEL.md)（**权威在 hub**）
 - 授权边界：runner 只消费 hub 已鉴权下发的 spec，自身无授权逻辑（见 Story §4.4；权威模型在 [shared/ACCOUNT-PERMISSION-MODEL.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/ACCOUNT-PERMISSION-MODEL.md)）
 - runner→hub 执行态回流协议（灰度权重/产物/身份帧）：[shared/runner-reflux-spec.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/runner-reflux-spec.md)（runner 为发送端权威）
+- 任务重跑代际可见性 + per-run token 换发（`RerunTaskPayload.RunToken` / `TaskRunStatusSummary.uid`）：[shared/features/run-retry-generation.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/run-retry-generation.md)
 - install/upgrade 执行器（自升级 Job 执行体）：[shared/install-upgrade-executor-design.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/install-upgrade-executor-design.md)
 - runner 回流通道（`/gateway`）的网关侧说明（WS 长连超时入口、健康检查、部署顺序）：[shared/NETWORKING-GATEWAY.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/NETWORKING-GATEWAY.md)
 - 版本号与制品包命名规范（`agent_version` 取值格式、制品包命名，时间戳为北京时间 UTC+8）：[shared/VERSIONING.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/VERSIONING.md)

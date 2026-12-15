@@ -42,6 +42,10 @@
 - 删除入口契约：[shared/DELETE-CONTRACT.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/DELETE-CONTRACT.md)（`409 + {reasons}`，**权威在 hub**）
 - 端点契约：[shared/API-REFERENCE.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/API-REFERENCE.md)
 - 平台设置页的对象存储切换 UI 消费端：[shared/features/object-storage-switch.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/object-storage-switch.md)
+- 任务重跑代际可见性（执行历史视图 / rerun / redispatch 语义）：[shared/features/run-retry-generation.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/run-retry-generation.md)
+- 三类默认实体删除保护（删除入口置灰 + hub 403）：[shared/features/default-entity-delete-guard.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/default-entity-delete-guard.md)
+- 组织"All 级别"作用域（All 归属显示 / 通配行展开）：[shared/features/org-all-scope.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/org-all-scope.md)
+- 权限点词表（服务 → 资源 → 动作）：[shared/features/permission-action-vocabulary.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/permission-action-vocabulary.md)
 - runner→hub 回流协议消费端（灰度快照/服务端已读游标/agent_version）：[shared/runner-reflux-spec.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/runner-reflux-spec.md)
 
 - 左栏导航基线（方案 A：3 组 7 项，S5 条目数与资源解耦；取代各分章的「恒 5 / 恒 12」历史表述）：[CONSOLE-UI-DESIGN.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/CONSOLE-UI-DESIGN.md) §0「左栏导航基线」

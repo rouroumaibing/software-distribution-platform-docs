@@ -272,7 +272,7 @@ CREATE TABLE stage_runs (
 
 > 直接对应 ArgoCD 两层模型：`ArgoCDRole`（全局角色定义）+ `ArgoCDProjectRoleBinding`（绑定到具体 AppProject）。我们换成 `ComponentRole`（全局定义）+ `ComponentRoleBinding`（绑定到具体 Component）。
 
-- **`component_roles`**：`(id, org_id, name, description, actions[])`，`org_id` 为 NULL 表示内置角色（`component-viewer`/`component-editor`/`component-approver`/`component-admin`），非 NULL 表示某 org 自定义角色。action 枚举（三段式 `服务:资源:动作`，见 `plans/PERMISSION-ACTION-VOCABULARY.md`）：
+- **`component_roles`**：`(id, org_id, name, description, actions[])`，`org_id` 为 NULL 表示内置角色（`component-viewer`/`component-editor`/`component-approver`/`component-admin`），非 NULL 表示某 org 自定义角色。action 枚举（三段式 `服务:资源:动作`，见 `shared/features/permission-action-vocabulary.md`）：
   - `component:component:read` / `component:component:update` / `component:component:delete`
   - `pipeline:pipeline:read` / `pipeline:pipeline:create` / `pipeline:pipeline:update` / `pipeline:pipeline:delete` / `pipeline:pipeline:trigger`
   - `config:config:read` / `config:config:update`

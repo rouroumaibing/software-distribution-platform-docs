@@ -40,7 +40,7 @@
 | P0-2 | 网关与 DNS/证书链 | Gateway Programmed，8443→443 listener，harbor/www 内网 DNS 解析正确，自签 CA 已分发全节点 | `FIDELITY` §6 行 60-67；`shared/NETWORKING-GATEWAY.md` |
 | P0-3 | pytest 验收集可运行 | 四步 E2E 转译用例 + 协调/运维用例 collect 全过；契约冒烟用例能跑出 `RESULT` 行 | pytest 仓 `pytest TestCase/ --collect-only`；env 仓 `gate-cloud.sh` 已随 env 退役，编排职责由 pytest 全量收集取代 |
 | P0-4 | 令牌与访问参数 | TOKEN 留空时动态换取可用；BASE/KC_ISSUER/KC_* 与云上实际一致（云上 issuer 无 8443 端口） | pytest `config.yaml`/`.env` 变量入口；`KC_ISSUER=https://www.sdpworkflow.com/keycloak/realms/sdp` |
-| P0-5 | 新 hub 镜像是否上云 | 若本次验收要覆盖 P0-1（OIDC 冷启动重试）修复，需确认云上 hub 镜像为含修复版本 | 本地已升 `v0.0.2`，证据见 `LOCAL-RUNTIME-ISSUES.md` §10；云上镜像另行决策（见 §3 P2-8） |
+| P0-5 | 新 hub 镜像是否上云 | 若本次验收要覆盖 P0-1（OIDC 冷启动重试）修复，需确认云上 hub 镜像为含修复版本 | 本地已升 `v0.0.2`，证据见 `plans/audits/2026-archived-LOCAL-RUNTIME-ISSUES.md` §10；云上镜像另行决策（见 §3 P2-8） |
 
 > 执行策略：先跑 pytest 契约冒烟打通前置，再跑全量验收集。前者是后者的前置，不可换序。
 
@@ -110,7 +110,7 @@
 
 > **不归档**（仍是活跃权威落点，尽管文件名带历史日期）：`FIDELITY-KIND-VS-CLOUD-2026-10-09.md`（云上 gate 清单，
 > 被 NETWORKING-GATEWAY / ui-12 引用）、`GAP-GATEWAY-POLICY-2026-10-26.md`（O-42 活跃缺口，G2 随云上执行）、
-> `E2E-THREE-PIPELINES-2026-09-26.md`（G-1~G-14 权威定义 + 修复证据）、`GAP-BACKEND-TLS-2026-10-22.md`
+> `E2E-THREE-PIPELINES-2026-09-26.md`（G-1~G-14 权威定义 + 修复证据）、`plans/audits/2026-archived-GAP-BACKEND-TLS-2026-10-22.md`
 > （验收证据仍被 PLANS.md/backend-tls.md 引用）、`HARBOR-*-2026-*.md`（O-22② 留守登记）。
 
 ### 5.2 就地修正的失效表述（保留文件，只改错误结论/数字）
@@ -120,7 +120,7 @@
 | `README.md` §4 行 98 | 称 PLANS.md「未完成 10 项」，实际 25 项 | 更新数字 |
 | `PLANS.md` §2 行 82 | 「真阻塞项见 O-4」，但 §2 无 O-4 行 | 改指实际阻塞项（O-31~O-33 / #1） |
 | `PLANS.md` §2 行 104/107-111 | #34/#37-#41 性质列仍写「登记/待落地」，同表结论与变更史已标「已落地」 | 性质列改「已落地」 |
-| `GAP-BACKEND-TLS-2026-10-22.md` §2 行 18、§1 行 13-14 | 「运行层未验证 / 真集群未回归」与文首行 6「A-F 已闭环」冲突 | 标注为历史初稿结论 |
+| `plans/audits/2026-archived-GAP-BACKEND-TLS-2026-10-22.md` §2 行 18、§1 行 13-14 | 「运行层未验证 / 真集群未回归」与文首行 6「A-F 已闭环」冲突 | 标注为历史初稿结论 |
 | `console-ui-verification-testcases.md` 行 342 vs 344 | 行 342「26/38 全绿」口径失真，行 344 已更正为 18+4+16 | 行 342 标「历史口径，已被 344 取代」 |
 | `GAP-CONSOLE-UI-VERIFICATION-2026-11-21.md` §1 行 10 | 12+8=20 ≠「16 条未展开」 | 核对更正数字 |
 | 三份交付报告（工作区根） | `ONBOARDING` §8 称 check-crds「尚未接入流水线」，实际已接入 runner CI；`QUALITY-GATE` §5 仍列 rollout 48.2%/tree 63.8% 为现状 | 报告尾已加补测指针的保留原数值作基线，本次在指针处明确「历史基线」 |
