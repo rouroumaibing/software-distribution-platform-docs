@@ -158,14 +158,13 @@ PVC 没挂载成功时，程序可能静默写进容器本地盘，重启后制�
 | 调用方 | upload-url | storage-url |
 | --- | --- | --- |
 | run token（目标形态，`sdp_run_<JWT>`） | key ∈ 本 run produces | key ∈ 本 run produces ∪ consumes（跨任务 consume 是平台明确场景，consumes 声明即授权） |
-| legacy bearer + runId（过渡） | key ∈ 该 run 声明集 | 同左 |
-| legacy bearer 无 runId（桥接，弃用中） | key ∈ 全体任务模板声明集（`${PARAM}` 占位符按段通配匹配）；签发成功的 200 响应体带弃用信号 | 同左；记 deprecation 警告日志，P4 移除 |
-| 用户 JWT（console 人流） | 过渡期与 legacy bearer 同桥接路径（弃用中）；P4 桥移除后 `403` —— 引导走 `GET /artifacts/:id/download`（行级 + RBAC 面） | 同左 |
+| bearer + runId（P2 过渡） | key ∈ 该 run 声明集 | 同左 |
+| 无 run 身份（无 token / 无 runId / 用户 JWT） | **403** —— 引导走 `GET /artifacts/:id/download`（行级 + RBAC 面）；机器流改用 per-run token | 同左 |
 
-桥接路径签发成功的 200 响应体带弃用信号（`deprecated: true` + `errorCode: ERR.11200001` +
-迁移指引 message，字段纯增量），细节与演进见 `shared/runner-auth.md` §4。
+#29-D 桥移除（fail-closed）：P1 全局声明集桥与 200 弃用信号（`ERR.11200001`）已删除。
+无运行身份签发一律 403 `ERR.11403006`，带 reasons 迁移指引；细节见 `shared/runner-auth.md` §4。
 
-`403` 语义统一为 **key 不在调用方声明集**（越权 key 拒签）。请求体契约见 `shared/API-REFERENCE.md` 制品小节。
+`403` 语义：无 run 身份（seq 6）或 key 不在该 run 声明集（seq 5）均拒签。请求体契约见 `shared/API-REFERENCE.md` 制品小节。
 
 ## 10. 元数据
 
@@ -313,3 +312,4 @@ artifact:
 | 2026-12-07 | 形态 A 产品化 + `.store-id` DB 比对收口：chart 增 `artifact.source: pvc\|nfs` 与 `artifact.nfs.{server,path,storage,pvName,mountOptions}`——nfs 走预置静态 PV/PVC（volumeName 绑定、RWX、Retain + `helm.sh/resource-policy: keep`、不做动态供给、不按副本建卷、多副本共享同一 PVC），RWO×多副本 fail-fast 只挂 source=pvc；部署用例删用例内 PV apply，补 nfs-utils 预检（自举安装，缺失 fail 不 SKIP）与真实 mount 探针（PV 同款 mountOptions）；Go 不新增 driver、不动 Store 接口，`ensureStoreID` 改 O_EXCL 原子创建（败者重读收敛、空标记先等后重写），wiring 层新增 `ensureFsStoreIdentity`（platform_settings 键 `artifact_fs_identity` 受限 CAS 读写 + 集群租约串行首启登记，四状态 fail-closed），运行时切换仍限 S3。风险口径：UID/root_squash、单 NFS 单点、迁移不自动搬字节（§16）。裁定与探索证据见 `plans/ARTIFACT-NFS-SOURCE-{exploration,gap-analysis,execution-plan}.md`。 |
 | 2026-12-15 | runner-auth 落地（#28）：签发端点（upload-url / storage-url）key∈声明集校验 + per-run `SDP_RUN_TOKEN`（`ApplyPipelineRunPayload.RunToken` → `PipelineRun.Spec.HubRunToken` → `TaskRun.Spec.HubRunToken` → Job env，详见 `shared/runner-auth.md`）；storage-url 支持 runId 请求体；runner consume 脚本同批带 runId 与 token（bearer 优先 `SDP_RUN_TOKEN`，回退共享 `SDP_HUB_TOKEN`）。 |
 | 2026-12-15 | runner-auth 收口 W+R1（#29）：桥接路径签发成功的 200 响应体带弃用信号（`deprecated` + `errorCode ERR.11200001` + 迁移指引 message，字段纯增量）；runner 删 main/consume 两处 `SDP_HUB_TOKEN` Job env 注入与 `JobBuilder.HubAPIToken`（consume 脚本 bearer 只取 `SDP_RUN_TOKEN`），runner chart `hub.apiToken` 标注 deprecated（env 无消费方，R2/D 随 chart 窗口摘除）。普查（census）确认零存量模板，真空快线。 |
+| 2026-12-15 | #29-D 桥移除（终点）：`authorizeKey` 删 `DeclaredKeyPatterns` 全局回退与 `GlobalKeyScope` 装配，无 run 身份一律 403 `ERR.11403006`（seq 6，带 reasons 迁移指引）；W 的 200 弃用信号 `ERR.11200001` 与 `stampDeprecatedSigning` 退役。pytest 桥接正例改 403 断言；授权矩阵按 fail-closed 收敛为单一不变量「一次执行 = 一个精确身份」。 |

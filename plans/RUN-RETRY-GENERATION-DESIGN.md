@@ -95,7 +95,7 @@
 
 ### 4.4 runner 行为
 
-- **rerun handler（D6）**：删目标与下游 TaskRun 后，把 payload 中的新 `RunToken` 写回 `pr.Spec.HubRunToken`（与现有 PR 注解 patch 合并为同一次 `MergeFrom` patch；token 只入 Spec 字段，不进注解、不进日志）。这样 reconciler 重建 TaskRun 时 `buildTaskRun` 从 Spec 读到的就是新 token（`pipelinerun_controller.go:474`）。payload 无 token（老 hub / 铸造失败降级）时不写 Spec，TaskRun 继承旧 token。
+- **rerun handler（D6）**：删目标与下游 TaskRun 后，把 payload 中的新 `RunToken` 写回 `pr.Spec.HubRunToken`（与现有 PR 注解 patch 合并为同一次 `MergeFrom` patch；token 只入 Spec 字段，不进注解、不进日志）。这样 reconciler 重建 TaskRun 时 `buildTaskRun` 从 Spec 读到的就是新 token（`pipelinerun_controller.go:474`）。~~payload 无 token 时不写 Spec，TaskRun 继承旧 token~~ **【已废止，见变更历史】**：现为无条件写回（空 token 不继承旧值），且 hub 侧铸造失败直接 fail-fast 不下发。
 - **删 TaskRun 的既有语义保留**：删目标是 `hasFailedTask()==false` 的成立前提（`rerun_handler.go:63-64` + `pipelinerun_controller.go:188`），也是让 rerun 取 `list.Items[0]` 不产生多代歧义的保证——本设计不保留旧代 TaskRun CR，历史只存 hub 侧 `task_run_attempts`，故既有问题 3/4（多代共存、失败现场与 DAG 推进冲突）在本方案下不成立。
 - controller 构造 `TaskRunStatusSummary` 时附带 UID；自动重试计数 `RetryCount` 行为不变。
 
@@ -127,7 +127,7 @@
 | 新 token 写入 `pr.Spec.HubRunToken` | D6 新增写入点 | Spec 字段非注解、非日志；沿用 apply handler 已有写入模式（`apply_handler.go:78-80`）；不在 Spec snapshot annotation 中出现 |
 | 新 token 走 rerun job payload（落 `dispatch_jobs`） | 既有 apply 也把 token 落 payload | token 已在 apply payload 落过库，安全边界不变；可见性限于有 `dispatch_jobs` 读权限者；TTL 24h + 终态作废兜底 |
 | 老 runner + 新 hub：不识别 `runToken` 字段 | 混版边界 | JSON 未知字段宽容，runner 继承旧 token + D4 phase 翻转可解终态拒绝，但旧 token exp 问题仍在——升级纪律 hub 先行、runner 紧随 |
-| rerun 铸造失败的降级 | best-effort（与 apply `enqueueDispatch` 同策略） | token 留空 + warn；runner 继承旧 token；制品上传可能仍失败，但可见性修复不受影响 |
+| ~~rerun 铸造失败的降级~~ | ~~best-effort（与 apply `enqueueDispatch` 同策略）~~ **【已废止，见变更历史】** | ~~token 留空 + warn；runner 继承旧 token~~ → 现为 fail-fast：铸造失败即报错、不重投，无定稿 release 无需兼容老 runner |
 
 ## 6. 实施顺序与验收
 
@@ -145,7 +145,7 @@
 
 - migration 0024 只加列/新表，可 `DROP` 回滚；老 hub 忽略新 wire 字段（JSON 未知字段宽容）。
 - 若 UID 比对在 e2e 中出现不可收敛问题，降级预案：保留历史表与展示，reflux 退回「rerun 端点 CAS + 终态吸收」最小修复，控制面可见性仍优于现状。
-- token 换发为 best-effort：铸造失败不影响 rerun 主流程，降级到继承旧 token；若 e2e 发现新 token 未生效，先查 payload 双定义一致性与 runner 写回 Spec 的 patch 是否命中，再决定是否改铸造策略。
+- ~~token 换发为 best-effort：铸造失败不影响 rerun 主流程，降级到继承旧 token~~ **【已废止，见变更历史】**：现为铸造失败即 fail-fast（不继承旧 token）。若 e2e 发现新 token 未生效，先查 payload 双定义一致性与 runner 写回 Spec 的 patch 是否命中，再决定是否改铸造策略。
 
 ## 8. 裁决结果：redispatch 换发（已纳入）
 
@@ -170,3 +170,4 @@
 | 2026-12-15 | 第一性审视后重写：否决 attempt 计数器，改用 TaskRun CR UID 代际 + 当前态/历史分离；redispatch 不在范围（同名 CR 幂等、已有 CAS） |
 | 2026-12-15 | 全链路梳理后修正：代际门前移到 `ApplyStatusFrame` 之前；补 D6 rerun 换发新 token（hub 铸造 → payload → runner 写回 Spec）；补协议双定义同步与降级路径 |
 | 2026-12-15 | 用户裁决 redispatch 一并换发（§8）；实施期自洽化 D4 措辞：引入 hub 单边 `awaiting_generation` 代际边界标志区分新代首帧与旧代尾帧（§9） |
+| 2026-12-15 | **推翻本文档多处 best-effort/降级约定**（§4.4 / §5 风险表 / §7 的"铸造失败继承旧 token"）：用户裁决五仓无定稿 release、无需兼容老 runner，删除 D6 空 token 继承分支改为 fail-fast——hub `RerunTask`/`Redispatch` 铸造失败即报错不重投，runner 无条件写回 spec（空 token 不继承旧值）。正文旧约定保留删除线+「已废止」标注以存决策历史，实现以 runner `1da496b` / hub `5fc907c` 为准。同源治理：#29-D 删除签发端点全局声明集桥（runner-auth.md §4） |

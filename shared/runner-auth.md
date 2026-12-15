@@ -48,18 +48,17 @@
 | 调用方 | upload-url | storage-url |
 |--------|-----------|-------------|
 | run token（目标形态） | key ∈ 本 run produces | key ∈ 本 run produces ∪ consumes（跨任务 consume 是平台明确场景，consumes 声明即授权） |
-| legacy bearer + runId（过渡） | key ∈ 该 run 声明集 | 同左 |
-| legacy bearer 无 runId（桥接，弃用中） | key ∈ 全体任务模板声明集（`${PARAM}` 占位符按段通配匹配）；签发成功的 200 响应体带弃用信号（见下） | 同左；记 deprecation 警告日志，P4 移除 |
-| 用户 JWT（console 人流） | 过渡期与 legacy bearer 同桥接路径（弃用中）；P4 桥移除后 403 —— 引导走 `GET /artifacts/:id/download`（行级 + RBAC 面） | 同左 |
+| bearer + runId（P2 过渡） | key ∈ 该 run 声明集 | 同左 |
+| 无 run 身份（无 token / 无 runId / 用户 JWT） | **403** —— 引导走 `GET /artifacts/:id/download`（行级 + RBAC 面）；机器流改用 per-run token | 同左 |
 
-弃用信号（响应级，#29-W）：桥接路径签发成功的 200 响应体追加 `deprecated: true` +
-`errorCode: ERR.11200001`（module 11 + HTTP 200 桶 + seq 1，自描述「成功态弃用」）+
-迁移指引 message（指向 `$SDP_RUN_TOKEN` + `runId: $SDP_RUN_ID`）——调用方在响应里
-直接看到迁移压力，不依赖日志观测。字段纯增量，读 `url` / `expiresInSeconds` 的
-既有调用方不受影响。
+#29-D 桥移除（fail-closed）：P1 全局声明集桥（`DeclaredKeyPatterns` + 200 弃用信号
+`ERR.11200001`）已删除。无运行身份的签发一律 403 `ERR.11403006`（module 11 + HTTP 403
+桶 + seq 6），响应带 reasons 自描述迁移指引（`$SDP_RUN_TOKEN` + `$SDP_RUN_ID` 或
+`GET /artifacts/:id/download`）。授权谓词收敛为单一不变量：**一次执行 = 一个精确身份
+（run + 代 + 声明集）**；任何"证明不了身份就放行"的旁路都不存在。
 
-实现注记：过渡期无法区分「用户 JWT」与「机器 PAT」（机器流用的正是用户属主的 PAT，见 §1 成因 3），
-所以 P4 之前两者走同一桥接路径；P3 per-run token 全量落地后，机器流应全部切换 token，桥接路径即失去正当调用方。
+实现注记：console 人流下载制品走 `GET /artifacts/:id/download`（行级 + RBAC），从不调用
+签发端点，故桥移除不打断任何真实调用方；census 普查零存量模板，无迁移对象。
 
 归属校验（run → pipeline → component）沿用既有 `RunSource` 解析面。
 
@@ -70,15 +69,16 @@
 | P1 桥 | 两端点 key∈声明集校验（全局声明集回退），调用方契约零变更 | pytest 越权 key 403 用例绿 |
 | P2 | storage-url runId 化（runner 自产 consume 脚本同批带 runId） | runner CI + pytest 双仓绿；API-REFERENCE 同步 |
 | P3 | per-run token 铸造/下发/校验全量落地；upload-url 支持 token 路径 | dispatch 链路 contract test；SDP_RUN_TOKEN 注入断言 |
-| P4 | 共享 `SDP_HUB_API_TOKEN` 机器用途退役；RunnerFlowWhitelist 两行注释改为「已自守收口」 | #28 关闭；census fail-fast 保持绿 |
+| P4 | 共享 `SDP_HUB_API_TOKEN` 机器用途退役；RunnerFlowWhitelist 两行注释改为「已自守收口」；**D 桥移除**：`authorizeKey` 删全局声明集回退，无 run 身份一律 403 | #28/#29 关闭；census fail-fast 保持绿；pytest 无身份签发 403 用例绿；四仓 CI 绿 |
 
 **必须保留的资产**：①bytes 绕过 hub（presigned 直传，§9 唯一例外原则）；②声明 key 作任务间契约
-（`${VERSION}` 参数化命名灵活性，过渡期声明集内自由命名）；③fail-open ratchet 机制本身。
+（`${VERSION}` 参数化命名灵活性，声明集内自由命名）。fail-open ratchet 作为**迁移期历史机制已退役**——
+授权边界一律 fail-closed（D 桥移除、token 换发失败即报错，见 §6）。
 
 ## 6. 泄漏半径与残余风险
 
 - per-run token 泄漏：半径 = 单 run 声明集 × exp 时限；run 终态即失效。
-- **重跑/重投的 token 换发**（#30）：终态 run 被 rerun（任务级）或 redispatch（run 级）复活时，首代 token 已接近或超过 `exp`，直接复用会在重跑任务上传制品时 401。hub 在这两条路径上 best-effort 重新 `Mint` token：rerun 通过 `RerunTaskPayload.RunToken` 下发、runner 写回 `pr.Spec.HubRunToken`；redispatch 在复制的 apply payload 上换发。铸造失败时保留旧 token（降级，不阻断重跑），与 fail-open ratchet 的既有取向一致。
+- **重跑/重投的 token 换发**（#30）：终态 run 被 rerun（任务级）或 redispatch（run 级）复活时，首代 token 已接近或超过 `exp`，直接复用会在重跑任务上传制品时 401。hub 在这两条路径上重新 `Mint` token：rerun 通过 `RerunTaskPayload.RunToken` 下发、runner 写回 `pr.Spec.HubRunToken`；redispatch 在复制的 apply payload 上换发。**铸造失败即 fail-fast 报错、不重投**（2026-12-15 裁决，五仓无定稿 release 无需兼容老 runner）：不再继承首代已死 token，避免"重跑看似成功但制品上传 401 且无告警"。
   - rerun 还会产生新 TaskRun CR（新 Kubernetes UID = 代际身份），换发的 token 与代际绑定；历史代归档见 `GET /runs/:id/tasks/:name/attempts`。
 - legacy 共享 credential 过渡期泄漏：半径从「整个桶」缩至「全体声明过的 key」（P1 后）；
   UUID 枚举成本 + AuditMiddleware 全量留痕。
@@ -91,3 +91,5 @@
 |------|------|
 | 2026-12-15 | 初版裁定：GitLab 同构双层身份模型 + 四阶段迁移路线（#28 修复依据） |
 | 2026-12-15 | #30：rerun / redispatch 复活终态 run 时换发 per-run token，绑定 TaskRun 代际 |
+| 2026-12-15 | #30 收口：删除"铸造失败继承旧 token"降级，改 fail-fast（无定稿 release，无需兼容老 runner） |
+| 2026-12-15 | #29-D：删除 P1 全局声明集桥，`authorizeKey` 无 run 身份一律 403 `ERR.11403006`；W 的 200 弃用信号退役；§4 矩阵与残留风险按 fail-closed 重写 |
