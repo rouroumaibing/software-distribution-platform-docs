@@ -247,7 +247,7 @@ chmod +x kubebuilder && sudo mv kubebuilder /usr/local/bin/
 Runner 在制品链路中只做**透传**，不做授权判断（延续 §4.4 边界）。凭据链与 hub 签发端点授权矩阵的权威规格见 `shared/runner-auth.md` §3/§4。
 
 - **透传链**：hub dispatch 时在 `ApplyPipelineRunPayload.RunToken`（已鉴权 WS 帧顶层新字段，线格式 `sdp_run_<JWT>`，与 `RunID` 同批携带）携带 per-run 短时效 token → runner `PipelineRun.Spec.HubRunToken`（`apply_handler.go` 落 CR，CRD bases 同步 `hubRunToken` 字段）→ `TaskRun.Spec.HubRunToken`（`buildTaskRun` 拷贝）→ Job pod env `SDP_RUN_TOKEN`（main 容器 + fetch-artifacts（consume init）容器，`pkg/executor/job_builder.go`）。
-- **consume 脚本（fetch-artifacts init 容器）**：bearer 优先取 `SDP_RUN_TOKEN`，为空回退共享 `SDP_HUB_TOKEN`（过渡期，P4 退役）；调 `POST /artifacts/storage-url` 时在请求体带 `{"key": ..., "runId": $SDP_RUN_ID}`（与 `hubRunID` 透传链同源）。授权谓词（key ∈ 本 run 声明集）由 hub 签发端点服务端解析，runner 不参与。
+- **consume 脚本（fetch-artifacts init 容器）**：bearer 取 `SDP_RUN_TOKEN`（per-run 机器 token；共享 `SDP_HUB_TOKEN` 已随 #29-R1 退役，不再注入任务容器）；调 `POST /artifacts/storage-url` 时在请求体带 `{"key": ..., "runId": $SDP_RUN_ID}`（与 `hubRunID` 透传链同源）。授权谓词（key ∈ 本 run 声明集）由 hub 签发端点服务端解析，runner 不参与。
 - Runner 不解析 token claims、不落盘凭据（延续 §3「目标凭证安全」约定：`HubRunToken` 仅落 CR spec（etcd，与既有 `HubRunID` 同型）并经 pod env 注入，不进其他持久化存储）。
 
 ---
