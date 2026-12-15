@@ -78,6 +78,8 @@
 ## 6. 泄漏半径与残余风险
 
 - per-run token 泄漏：半径 = 单 run 声明集 × exp 时限；run 终态即失效。
+- **重跑/重投的 token 换发**（#30）：终态 run 被 rerun（任务级）或 redispatch（run 级）复活时，首代 token 已接近或超过 `exp`，直接复用会在重跑任务上传制品时 401。hub 在这两条路径上 best-effort 重新 `Mint` token：rerun 通过 `RerunTaskPayload.RunToken` 下发、runner 写回 `pr.Spec.HubRunToken`；redispatch 在复制的 apply payload 上换发。铸造失败时保留旧 token（降级，不阻断重跑），与 fail-open ratchet 的既有取向一致。
+  - rerun 还会产生新 TaskRun CR（新 Kubernetes UID = 代际身份），换发的 token 与代际绑定；历史代归档见 `GET /runs/:id/tasks/:name/attempts`。
 - legacy 共享 credential 过渡期泄漏：半径从「整个桶」缩至「全体声明过的 key」（P1 后）；
   UUID 枚举成本 + AuditMiddleware 全量留痕。
 - 目标集群内横向渗透（拿到 pod env）：与 GitLab「docker privileged / shell executor 共机」同级风险，
@@ -88,3 +90,4 @@
 | 日期 | 变更 |
 |------|------|
 | 2026-12-15 | 初版裁定：GitLab 同构双层身份模型 + 四阶段迁移路线（#28 修复依据） |
+| 2026-12-15 | #30：rerun / redispatch 复活终态 run 时换发 per-run token，绑定 TaskRun 代际 |

@@ -188,11 +188,14 @@ console 编排器「保存」时生成的标准请求体，统一映射：
 - `POST /pipelines/:id/runs`（触发）· `GET /pipelines/:id/runs`
   - 触发体可选 `timeoutSeconds`（O-39 运行级超时，迁移 0021 落 `pipeline_runs.timeout_seconds`）：run 开始后超过该秒数仍非终态，hub 清扫作业（`RUN_SWEEP_INTERVAL`，默认 0=关闭）将其置 `Failed`（Message=`PipelineRunTimeout`）。0/缺省 = 不限。
   - 并发守卫（O-41）：pipeline `concurrencyPolicy=forbid` 且存在活跃 run 时触发 `409 + {reasons}`；`queue` 超上限时触发成功但 run 落 `PendingQueue` 阶段（新增运行阶段），前序 run 终态后由清扫作业唤醒回 `Pending` 并释放 held dispatch job。`PendingQueue` 不占并发容量；排队 run 可直接 `POST /runs/:id/cancel`（hub 侧本地终态 + 退役 held job，无需 runner 在线）。
-- `GET /runs` · `GET /runs/:id` · `GET /runs/:id/tasks` · `GET /runs/:id/progress` · `GET /runs/:id/stage-progress` · `GET /runs/:id/log` · `GET /runs/:id/tasks/:name/log`
+- `GET /runs` · `GET /runs/:id` · `GET /runs/:id/tasks` · `GET /runs/:id/progress` · `GET /runs/:id/stage-progress` · `GET /runs/:id/log` · `GET /runs/:id/tasks/:name/log` · `GET /runs/:id/tasks/:name/attempts`
+  - `GET /runs/:id/tasks/:name/attempts`（**任务执行历史代际**）：返回该任务重跑前被归档的旧代快照数组（`{attempts:[{id,taskRunId,uid,phase,exitCode,retryCount,startTime,completionTime,message,operator,createdAt}]}`，按 `created_at asc`）。**只含历史代**；当前代仍在 `GET /runs/:id/tasks` 的 TaskRun 行里（当前态 / 历史分离）。`uid` 是 TaskRun CR 的 Kubernetes UID，作为代际身份；编号「第 N 次」由数组顺序派生，不作为权威字段存储。老 hub 无此路由时 console 静默降级为空列表。
   - `GET /runs` 支持过滤：`phase`（精确匹配）、`componentId`、`createdAfter`（RFC3339，**新增**，#15 运行时间窗；非法格式 → 400）。
 - `POST /runs/:id/redispatch` · `POST /runs/:id/tasks/:name/rollout`
 - `POST /runs/:id/cancel`（**取消运行**：Runner 把 PipelineRun 置 `Cancelled` 并清掉在途 TaskRun；仅 `Pending`/`Running`/`WaitingApproval` 可取消，终态 → `409` + `{reasons}` `ERR.09409001`）
-- `POST /runs/:id/tasks/:name/rerun`（**单任务重跑**：只重跑该任务及其下游，不重投整个 run。**会把 `Failed` 的运行拉回 `Running`** —— 否则 reconciler 对终态短路，重跑静默无效；`Cancelled` 的运行不会复活）
+- `POST /runs/:id/tasks/:name/rerun`（**单任务重跑**：只重跑该任务及其下游，不重投整个 run。**会把 `Failed`/`Succeeded` 的运行拉回 `Running`** —— 否则 reconciler 对终态短路，重跑静默无效；`Cancelled` 的运行不会复活）
+  - **代际与 token**：hub 受理时 CAS 翻转 run phase、best-effort 铸造**新的 per-run token** 放入 `RerunTaskPayload.RunToken`，并把目标 TaskRun 行归档+置 `awaiting_generation`（供状态回流挡掉携带旧 UID 的尾帧）。runner 把 token 写回 `pr.Spec.HubRunToken`，重建的 TaskRun 因此继承新 token 而非已失效的首代 token。铸造失败时 payload 不带 token、runner 保持 Spec 不变（降级为旧 token）。历史代可用上面的 attempts 端点查询。
+- `POST /runs/:id/redispatch`（**整 run 重投**：复用同名 PipelineRun CR 幂等，不产生新 TaskRun 代际）与单任务 rerun 是两个颗粒度。redispatch 复制上次 apply payload 时同样**重新铸造 per-run token**，避免长 run 重投撞上首代 token 的 `exp`。
 - `POST /pipelines/:id/runs/:runId/tasks/:taskName/decision`（审批）
 
 ### 通知中心（新增，#7）
