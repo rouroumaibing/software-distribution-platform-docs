@@ -49,8 +49,14 @@
 |--------|-----------|-------------|
 | run token（目标形态） | key ∈ 本 run produces | key ∈ 本 run produces ∪ consumes（跨任务 consume 是平台明确场景，consumes 声明即授权） |
 | legacy bearer + runId（过渡） | key ∈ 该 run 声明集 | 同左 |
-| legacy bearer 无 runId（桥接，弃用中） | key ∈ 全体任务模板声明集（`${PARAM}` 占位符按段通配匹配） | 同左；记 deprecation 警告日志，P4 移除 |
+| legacy bearer 无 runId（桥接，弃用中） | key ∈ 全体任务模板声明集（`${PARAM}` 占位符按段通配匹配）；签发成功的 200 响应体带弃用信号（见下） | 同左；记 deprecation 警告日志，P4 移除 |
 | 用户 JWT（console 人流） | 过渡期与 legacy bearer 同桥接路径（弃用中）；P4 桥移除后 403 —— 引导走 `GET /artifacts/:id/download`（行级 + RBAC 面） | 同左 |
+
+弃用信号（响应级，#29-W）：桥接路径签发成功的 200 响应体追加 `deprecated: true` +
+`errorCode: ERR.11200001`（module 11 + HTTP 200 桶 + seq 1，自描述「成功态弃用」）+
+迁移指引 message（指向 `$SDP_RUN_TOKEN` + `runId: $SDP_RUN_ID`）——调用方在响应里
+直接看到迁移压力，不依赖日志观测。字段纯增量，读 `url` / `expiresInSeconds` 的
+既有调用方不受影响。
 
 实现注记：过渡期无法区分「用户 JWT」与「机器 PAT」（机器流用的正是用户属主的 PAT，见 §1 成因 3），
 所以 P4 之前两者走同一桥接路径；P3 per-run token 全量落地后，机器流应全部切换 token，桥接路径即失去正当调用方。

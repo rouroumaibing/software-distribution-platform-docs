@@ -159,8 +159,11 @@ PVC 没挂载成功时，程序可能静默写进容器本地盘，重启后制�
 | --- | --- | --- |
 | run token（目标形态，`sdp_run_<JWT>`） | key ∈ 本 run produces | key ∈ 本 run produces ∪ consumes（跨任务 consume 是平台明确场景，consumes 声明即授权） |
 | legacy bearer + runId（过渡） | key ∈ 该 run 声明集 | 同左 |
-| legacy bearer 无 runId（桥接，弃用中） | key ∈ 全体任务模板声明集（`${PARAM}` 占位符按段通配匹配） | 同左；记 deprecation 警告日志，P4 移除 |
+| legacy bearer 无 runId（桥接，弃用中） | key ∈ 全体任务模板声明集（`${PARAM}` 占位符按段通配匹配）；签发成功的 200 响应体带弃用信号 | 同左；记 deprecation 警告日志，P4 移除 |
 | 用户 JWT（console 人流） | 过渡期与 legacy bearer 同桥接路径（弃用中）；P4 桥移除后 `403` —— 引导走 `GET /artifacts/:id/download`（行级 + RBAC 面） | 同左 |
+
+桥接路径签发成功的 200 响应体带弃用信号（`deprecated: true` + `errorCode: ERR.11200001` +
+迁移指引 message，字段纯增量），细节与演进见 `shared/runner-auth.md` §4。
 
 `403` 语义统一为 **key 不在调用方声明集**（越权 key 拒签）。请求体契约见 `shared/API-REFERENCE.md` 制品小节。
 
