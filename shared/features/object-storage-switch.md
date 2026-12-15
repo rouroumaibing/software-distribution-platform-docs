@@ -138,6 +138,7 @@ PVC 没挂载成功时，程序可能静默写进容器本地盘，重启后制�
 - multipart 场景用 `r.MultipartReader()` 流式解析，**不用** `ParseMultipartForm`（后者整表单缓存到内存或磁盘）。
 - **流水线 Pod 不挂载共享 PVC**：runner 统一经 hub API 用短期 token 上传，权限隔离清晰。
 - 大量小文件由 runner 先打包 tar.gz 再上传（NFS 小文件性能 + 请求数双重考虑）。
+- **per-run 机器 token（runner-auth.md §3，#28）**：hub dispatch 时铸造短时效 `SDP_RUN_TOKEN`（线格式 `sdp_run_<JWT>`，claims `sub=run:<runID>` / `runID` / `jti` / `exp`，签名密钥复用 `ARTIFACT_STORE_SIGN_SECRET`，未配置启动期 fail-fast），经 `ApplyPipelineRunPayload.RunToken` 随已鉴权 WS 帧下发 → runner `PipelineRun.Spec.HubRunToken` → `TaskRun.Spec.HubRunToken` → Job pod env `SDP_RUN_TOKEN`（main + consume/fetch-artifacts 容器）；任务脚本 upload-url 时以它作 bearer。授权谓词 = key ∈ 本 run 声明集（§9 矩阵）。
 - 对象存储后端的 presign multipart 直传是后续增强，不改变本节的状态机。
 
 ## 9. 下载设计
@@ -149,6 +150,19 @@ PVC 没挂载成功时，程序可能静默写进容器本地盘，重启后制�
 - **产物一律 attachment + octet-stream**：不让浏览器内联渲染，防止产物内 HTML 变成存储型 XSS。
 - "下载整个流水线全部产物"：`archive/zip` 直接写入 `ResponseWriter` 流式打包，不生成临时 zip 文件。
 - **不开放存储直链**：文件系统后端不存在绕过 hub 的下载 URL；S3 预签名 URL 由 hub 短时效签发，是唯一的"直连存储"例外。任何形态的存储服务都不提供裸下载端点。
+
+### 签发端点授权矩阵（upload-url / storage-url；runner-auth.md §4，#28）
+
+签发授权谓词是「对 key 有权」而非「持任意有效 bearer」。run → pipeline → component 归属校验沿用既有 `RunSource` 解析面。
+
+| 调用方 | upload-url | storage-url |
+| --- | --- | --- |
+| run token（目标形态，`sdp_run_<JWT>`） | key ∈ 本 run produces | key ∈ 本 run produces ∪ consumes（跨任务 consume 是平台明确场景，consumes 声明即授权） |
+| legacy bearer + runId（过渡） | key ∈ 该 run 声明集 | 同左 |
+| legacy bearer 无 runId（桥接，弃用中） | key ∈ 全体任务模板声明集（`${PARAM}` 占位符按段通配匹配） | 同左；记 deprecation 警告日志，P4 移除 |
+| 用户 JWT（console 人流） | 过渡期与 legacy bearer 同桥接路径（弃用中）；P4 桥移除后 `403` —— 引导走 `GET /artifacts/:id/download`（行级 + RBAC 面） | 同左 |
+
+`403` 语义统一为 **key 不在调用方声明集**（越权 key 拒签）。请求体契约见 `shared/API-REFERENCE.md` 制品小节。
 
 ## 10. 元数据
 
@@ -294,3 +308,4 @@ artifact:
 | 2026-12-02 | 多实例收尾：对账（Reconciler）与 GC 的 `Run` 增加 leader 门控参数（`wireArtifactBackground` 传 `coordGate(coord)`，与 `wireAgentOpReconciliation` 同型）——设计 §11"多副本锁"自此接线闭环，此前每个副本都在全量扫描共享对象存储；单实例（无 Coordinator）不门控行为不变。legacy 签名 PUT 路由暂存文件由数据目录确定性 `<key>.part` 改为 `.tmp/legacy-<uuid>`：失败残留归 CleanTmp 统一回收（此前 `.part` 无任何清扫路径、ListObjects 又排除之，静默累积），并消除并发同键上传互相覆写同一暂存文件的竞态。 |
 | 2026-12-02 | §17 增补验证矩阵（形态 × 环境能力分派，对标 conformance profiles）：默认形态验证场=本地 kind（RWO 单副本 / 形态 B 多副本）；RWO-only 云上显式 `pvcEnabled=false`；S3 形态验证两级（协议级任意兼容端点先行，生产级真 OBS 验权限边界）——S3 接入验证不阻塞在云资源到位前。 |
 | 2026-12-07 | 形态 A 产品化 + `.store-id` DB 比对收口：chart 增 `artifact.source: pvc\|nfs` 与 `artifact.nfs.{server,path,storage,pvName,mountOptions}`——nfs 走预置静态 PV/PVC（volumeName 绑定、RWX、Retain + `helm.sh/resource-policy: keep`、不做动态供给、不按副本建卷、多副本共享同一 PVC），RWO×多副本 fail-fast 只挂 source=pvc；部署用例删用例内 PV apply，补 nfs-utils 预检（自举安装，缺失 fail 不 SKIP）与真实 mount 探针（PV 同款 mountOptions）；Go 不新增 driver、不动 Store 接口，`ensureStoreID` 改 O_EXCL 原子创建（败者重读收敛、空标记先等后重写），wiring 层新增 `ensureFsStoreIdentity`（platform_settings 键 `artifact_fs_identity` 受限 CAS 读写 + 集群租约串行首启登记，四状态 fail-closed），运行时切换仍限 S3。风险口径：UID/root_squash、单 NFS 单点、迁移不自动搬字节（§16）。裁定与探索证据见 `plans/ARTIFACT-NFS-SOURCE-{exploration,gap-analysis,execution-plan}.md`。 |
+| 2026-12-15 | runner-auth 落地（#28）：签发端点（upload-url / storage-url）key∈声明集校验 + per-run `SDP_RUN_TOKEN`（`ApplyPipelineRunPayload.RunToken` → `PipelineRun.Spec.HubRunToken` → `TaskRun.Spec.HubRunToken` → Job env，详见 `shared/runner-auth.md`）；storage-url 支持 runId 请求体；runner consume 脚本同批带 runId 与 token（bearer 优先 `SDP_RUN_TOKEN`，回退共享 `SDP_HUB_TOKEN`）。 |
