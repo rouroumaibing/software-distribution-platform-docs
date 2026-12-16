@@ -100,4 +100,6 @@ NFS server 跑在 **kind 集群内的 ganesha Pod**（用户态 NFS，无需 pri
 ## 变更历史
 
 - 2026-12-16：初版。身份分层论证 + runner 原子写加固 + 共享凭据卷 + hub artifact NFS + 验证判据。基于本地 kind 集群（1cp+3worker）与最新代码复核落盘。
+- 2026-12-16：边界裁定修订——本机 NFS 不进产品 chart，仅 hub chart 保留通用 NFS 对接。
+- 2026-12-16：用户拍板根治——runner 身份模型改 1:N（`RUNNER-IDENTITY-1N-2026-12-16.md` 为决策真源）。runner 每副本持本地独立凭据，**共享凭据卷需求消失**；NFS 仅剩 hub artifact RWX 用途。本文档保留为多副本背景与 NFS 环境结论（kind ganesha 四层根因链）参考。
 - 2026-12-16：边界裁定——本机 NFS 服务对接属开发测试，不上产品代码库；runner chart 的 NFS 凭据卷改动已回退（runner 仓 `c7abe9f`），产品侧仅 hub chart 保留通用 NFS 对接能力。§2.2 / §4 / §5 / §6 同步该裁定。
