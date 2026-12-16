@@ -83,3 +83,9 @@ runner 多副本暴露的根因：hub 把 runner 身份建成 target 的 **1:1 �
 ## 变更历史
 
 - 2026-12-16：初版。拍板（根治 1:N / cluster-id 注册 / token TTL 多次消费）+ 数据模型 + 影响面 + 验证判据。NFS spike 验收记录见工作区探索文档。
+
+- 2026-12-16：实现落地完成（§8 全判据过验）。
+  - 代码：hub `844f0a1`（1:N 核心：runner_instances 模型/仓储/服务、gateway 多槽位 conns、per-instance 轮换、宽限反查）+ `b9809c0`（revoke 路由 census 登记）+ `28d8fc9`（gofmt）；runner `f578c0c`（cluster-id 启动派生 + 本地持久化 + X-Cluster-Id enroll）；chart `16d216f`/`6c01dba`/`e74af37`/`5ea2859`（ganesha 四连修：CAP 补齐、不覆盖入口、Pseudo=/、**补 FSAL VFS + Enable_NLM——缺 FSAL 行是挂载 EROFS 的最终根因**）。
+  - 真集群（kind，attempt 9）：hub 2 副本跨节点 Ready（NFS artifacts + identity DB 登记）、runner 2 副本各自 cluster-id enroll 成功（`c0410c1b…` / `34eb5369…`）、runner-instances API 双实例 + 心跳独立更新、target online。部署期两坑已修入脚本：跨拓扑滚动更新引导死锁（stage 5 先缩 0 再升级）与 ns 终结等待不足。
+  - API 通路裁定（kind 特有）：LB ExternalIP（kindccm 代理）与 nodePort 路径 TLS 不可靠（0/8~25%），ClusterIP 100%——pytest 本地跑经 `SDP_API_BASE_URL`（config.yaml 占位符化）+ port-forward→envoy pod:443 绕行。
+  - pytest：`test_api_target_runner_instances_1n.py` 4/4 过验（多消费异实例、归属面、双 WS 心跳连续、token 生命周期无扰动）；commit `e4ed587`。宽限窗/轮换原语由 hub Go 单测覆盖（credential_test.go）。
