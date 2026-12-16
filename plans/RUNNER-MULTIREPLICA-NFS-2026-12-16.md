@@ -84,6 +84,7 @@ NFS server 跑在 **kind 集群内的 ganesha Pod**（用户态 NFS，无需 pri
 - 本机开发测试的 runner 凭据共享卷是单点（部署期临时挂载，不进产品 chart）：NFS 服务端不可用时两副本都读旧凭据继续跑，轮换帧写盘失败会 loud warning；服务端恢复后下一轮换收敛。与 hub artifact NFS 单点同语义。
 - hub 轮换无跨副本选主（#35）：非持连 pod 的 ticker 会白做一次 DB swap，帧投递延迟至多一个轮换周期，宽限列自愈——多副本下此观察不变，保持 OPEN 待拍板。
 - 凭据文件丢失（NFS 导出清空）不自恢复：operator 重新走 console join-bundle 注册，与 `RUNNER-ENROLL-ONLY` §1 同语义。
+- 产品缺口（待拍板）：runner chart 回退后，产品侧没有任何通用 RWX 凭据卷通道，生产环境开 runner 多副本仍无法 bootstrap。共享凭据文件是真需求（单 target 单凭据 + enroll token 一次性消费 ⇒ 第二个副本只能读第一个副本落盘的 credential；轮换帧只推单槽位连接 ⇒ 新值写一份共享文件才对全体生效），NFS 只是一种 RWX 实现，且只承载几十字节文本，与 hub artifact NFS 承载制品数据不同质。三条路：① 多副本仅本机开发测试、产品保持单副本；② 抽象 `credential.rwx.*` 通用通道（存类 + PV/PVC，不绑 NFS server 参数）；③ 改 hub 身份模型为 per-instance 多凭据（GitLab `system_id` 路线）。倾向先 ① 完成验证，产品真要横向扩展再走 ②。推翻判据：若 hub 改为 per-instance 多凭据，共享文件需求归零，runner 不再需要任何 RWX 卷。
 
 ## 变更历史
 
