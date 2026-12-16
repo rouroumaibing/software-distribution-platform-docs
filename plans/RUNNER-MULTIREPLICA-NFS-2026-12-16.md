@@ -84,7 +84,18 @@ NFS server 跑在 **kind 集群内的 ganesha Pod**（用户态 NFS，无需 pri
 - 本机开发测试的 runner 凭据共享卷是单点（部署期临时挂载，不进产品 chart）：NFS 服务端不可用时两副本都读旧凭据继续跑，轮换帧写盘失败会 loud warning；服务端恢复后下一轮换收敛。与 hub artifact NFS 单点同语义。
 - hub 轮换无跨副本选主（#35）：非持连 pod 的 ticker 会白做一次 DB swap，帧投递延迟至多一个轮换周期，宽限列自愈——多副本下此观察不变，保持 OPEN 待拍板。
 - 凭据文件丢失（NFS 导出清空）不自恢复：operator 重新走 console join-bundle 注册，与 `RUNNER-ENROLL-ONLY` §1 同语义。
-- 产品缺口（待拍板）：runner chart 回退后，产品侧没有任何通用 RWX 凭据卷通道，生产环境开 runner 多副本仍无法 bootstrap。共享凭据文件是真需求（单 target 单凭据 + enroll token 一次性消费 ⇒ 第二个副本只能读第一个副本落盘的 credential；轮换帧只推单槽位连接 ⇒ 新值写一份共享文件才对全体生效），NFS 只是一种 RWX 实现，且只承载几十字节文本，与 hub artifact NFS 承载制品数据不同质。三条路：① 多副本仅本机开发测试、产品保持单副本；② 抽象 `credential.rwx.*` 通用通道（存类 + PV/PVC，不绑 NFS server 参数）；③ 改 hub 身份模型为 per-instance 多凭据（GitLab `system_id` 路线）。倾向先 ① 完成验证，产品真要横向扩展再走 ②。推翻判据：若 hub 改为 per-instance 多凭据，共享文件需求归零，runner 不再需要任何 RWX 卷。
+- 产品缺口（待拍板）：runner chart 回退后，产品侧没有任何通用 RWX 凭据卷通道，生产环境开 runner 多副本仍无法 bootstrap。共享凭据文件是真需求（单 target 单凭据 + enroll token 一次性消费 ⇒ 凭据必须在 hub 之外留存副本；轮换帧只推单槽位连接 ⇒ 新值写一份共享文件才对全体生效），NFS 只是一种 RWX 实现，且只承载几十字节文本，与 hub artifact NFS 承载制品数据不同质。三条路：① 多副本仅本机开发测试、产品保持单副本；② 抽象 `credential.rwx.*` 通用通道（存类 + PV/PVC，不绑 NFS server 参数）；③ 改 hub 身份模型为 per-instance 多凭据（GitLab `system_id` 路线）。倾向先 ① 完成验证；产品真要横向扩展时再在 ② 与 ③ 之间做选型（③ 的一个更优雅子集是把 `needsRotation` 的握手回推推广为「每个 WS 连接无条件回推当前凭据」，但需先把单槽位 `conns` 改为多连接集合）。
+
+### 最强反对者复核（第一性原理）
+
+对「产品保持单副本 + 凭据落盘 + 当前模型下多副本必须共享同一凭据值」做反例搜索，结论：
+
+- **攻击「每副本各用独立 enroll token，无需共享文件」**：`GenerateEnrollToken` 每次生成新 token（`target.go:146-164`）、`ConsumeEnrollToken` 每次生成新凭据并覆盖 `runner_credential`（`credential.go:26`、`repository/target.go:44-67`），确实存在独立 bootstrap 路径。但 `GetByCredential` 只查 `runner_credential` 单列、`conns` 单槽位、轮换帧只投给登记连接（`gateway.go:250,436`），两副本不同凭据时必有一个 401。要成立必须做方案 ③ 的全套改造。**部分命中**：推翻了「读同伴落盘文件是唯一 bootstrap 路径」这一表述；未推翻「单凭据模型下多副本必须共享同一凭据值」。
+- **攻击「凭据不必落盘，重启重走 enroll」**：`BurnEnrollToken` 消费后置 `enroll_token=nil`，重启后 env 里的 token 已失效。**未推翻**落盘必要性，原子写随之成立。
+- **攻击「WS 握手回推凭据即可，无需共享文件」**：现有 `needsRotation` 已证明机制可行（`gateway.go:232-235`），但单槽位连接使第二副本收不到任何推送；推广需改 `conns` 为多连接集合，仍属方案 ③。**未推翻**，但指出 ③ 的更优雅子集。
+
+**未被推翻**：产品保持 runner 单副本；凭据必须在 hub 之外留存副本；当前 hub 单凭据列 + 单槽位连接模型下多副本必须共享同一凭据值；`persistCredential` 原子写。
+**已修正**：② 不再是产品化的唯一解，与 ③ 的选型留到产品真要横向扩展时再做。
 
 ## 变更历史
 
