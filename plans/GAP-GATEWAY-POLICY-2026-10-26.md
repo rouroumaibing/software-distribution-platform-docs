@@ -8,7 +8,7 @@
 | # | 缺口 | 现状 | 影响 |
 | --- | --- | --- | --- |
 | G1 | hub HTTPRoute `/gateway`（runner 回流 WS 长连）无显式超时 Policy → **已落**：hub chart `httproute.yaml` 以 BackendTrafficPolicy `timeout.http.streamIdleTimeout`（默认 `3600s`，values `gatewayRoute.streamIdleTimeout` 可覆盖）按 rule name `gateway` 精确挂 `/gateway` 规则（sectionName 规则级，`/api` 不受影响）；EG v1.6 字段面已核对（官方 concepts + API spec 双源确认） | kind 长 idle WS 实测待环境（见 §4）；EG 默认（未升级 chart 前）= listener 继承 5m |
-| G2 | 云上 CCE EG 插件自动建 ELB 的健康检查探针参数未盘点归因 | 2026-10-19 云上端到端 4×200 属**结果性通过**，探针协议/路径/端口/Host 是「配置正确」还是「未启用主动探活」未归因（`plans/audits/2026-archived-FIDELITY-KIND-VS-CLOUD-2026-10-09.md` §6 #4） | 探针若以业务路径 + 无匹配 HTTPRoute 的 Host 探活，Envoy 返回 404，健康后端被误判不健康 → 整入口摘流放大为平台不可用 |
+| G2 | 云上 CCE EG 插件自动建 ELB 的健康检查探针参数未盘点归因 | 2026-10-19 云上端到端 4×200 属**结果性通过**，探针协议/路径/端口/Host 是「配置正确」还是「未启用主动探活」未归因（`audits/2026-archived-FIDELITY-KIND-VS-CLOUD-2026-10-09.md（audits 已清理，git 历史可查）` §6 #4） | 探针若以业务路径 + 无匹配 HTTPRoute 的 Host 探活，Envoy 返回 404，健康后端被误判不健康 → 整入口摘流放大为平台不可用 |
 
 ## 2. 方案候选（G1）
 

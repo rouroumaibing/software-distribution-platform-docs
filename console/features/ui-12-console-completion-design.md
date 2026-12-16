@@ -75,7 +75,7 @@
 
 ### §5.1 审批配置与历史
 
-- **入口**：运行中心下第三视图「审批」（待我审批/我发起的/已处理，已接后端 `GET /approvals?view=`；「待我审批」身份谓词见 `plans/ASSIGNEE-ME-PENDING-APPROVAL-2026-12-09.md`，「我发起的」身份归属见 `plans/INITIATED-BY-ME-2026-12-09.md`）；流水线编辑器「人工审核阶段」审批人改从策略选；运行详情审批时间线。
+- **入口**：运行中心下第三视图「审批」（待我审批/我发起的/已处理，已接后端 `GET /approvals?view=`；「待我审批」身份谓词见 `shared/features/approval-assignee-identity.md`，「我发起的」身份归属见 `shared/features/run-initiator-identity.md`）；流水线编辑器「人工审核阶段」审批人改从策略选；运行详情审批时间线。
 - **关键交互**：审批策略配置（环境级默认 + 组件级覆盖，决策 #4）；通过规则（任一/全部/N 人）、超时 + 超时动作（提醒/升级/自动驳回）、转交委托；变更窗口（环境级禁发布时段 + 例外审批）。
 - **权限矩阵**：查看审批中心 `pipeline:approval:approve`（approver）；配置策略 `org:org:manage`/`component:component:manage`（组件级覆盖，net-new `approval:configure` 或复用 manage）；通过/驳回/转交 `pipeline:approval:approve`。
 - **五态**：引用共享规范 §2（审批中心三视图、策略列表、时间线覆盖五态）。特殊态：待我审批空 → 空态引导；超时自动驳回 → 时间线标记。
@@ -304,7 +304,7 @@ R3 的四项 B 类留守中，**#3 环境覆盖档执行**与 **#4 组件级审�
 ### 变更历史 · B2 / B3 最终决策（历史遗留两项）
 
 1. **B2 Build→Harbor** → 维持登记（用户拍板）：等首个真实构建推送需求出现再拍板 scope（registry 配置入口 + `REGISTRY_*` 注入 + docker login 凭据 + image 制品命名约定）。裁定写入 PLANS.md `O-22②`，设计仍存 [../plans/HARBOR-REGISTRY-INTEGRATION-2026-09-28.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/HARBOR-REGISTRY-INTEGRATION-2026-09-28.md) 作为待启动 spec。
-2. **B3 canary 真流量 E2E** → 留**云上验收 gate**（用户拍板，与 FIDELITY 清单口径一致）：canary 权重回传代码侧已落地完成，剩余纯验证；不本地 kind 实跑（本地维持代码侧已验证状态）。PLANS.md `#10` 按 FIDELITY 收敛，设计仍存 [../plans/audits/2026-archived-FIDELITY-KIND-VS-CLOUD-2026-10-09.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/audits/2026-archived-FIDELITY-KIND-VS-CLOUD-2026-10-09.md) 作为云上验收 gate 清单。
+2. **B3 canary 真流量 E2E** → 留**云上验收 gate**（用户拍板，与 FIDELITY 清单口径一致）：canary 权重回传代码侧已落地完成，剩余纯验证；不本地 kind 实跑（本地维持代码侧已验证状态）。PLANS.md `#10` 按 FIDELITY 收敛，设计仍存 [../audits/2026-archived-FIDELITY-KIND-VS-CLOUD-2026-10-09.md（audits 已清理，git 历史可查）](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/audits/2026-archived-FIDELITY-KIND-VS-CLOUD-2026-10-09.md（audits 已清理，git 历史可查）) 作为云上验收 gate 清单。
 
 ### 变更历史 · 平台遗留项全口径（R4 后无 open 的实现缺口）
 

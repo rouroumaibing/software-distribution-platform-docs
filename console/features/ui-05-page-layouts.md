@@ -125,7 +125,7 @@
   > ⚠️ **发布视图不渲染 createdAfter / componentId / triggeredBy**：`/releases` 端点不支持这三个参数，深链携带时在 `canonicalRunQuery` 里丢弃，避免"点了没反应"的死控件。
   > ⚠️ **两处不对称（待拍板，非缺陷）**：运行视图无「成功」、发布视图无「失败」/「待审批」，系原型现行形态（`全部` 已覆盖）。若要放开成状态全集，改 `RUN_VIEWS` 一处即可（纯前端、可逆）；非法值由 `pnpm test:runcenter`「筛选值只落在各视图真实枚举内」断言兜住。
 
-  > **「待我审批」的命名与身份语义**：筛选标签用「待我审批」（原型），状态徽章用「待审批」（原型 `PH.waiting`）。二者指同一 `WaitingApproval` 状态；**N-2 已落地**——`phase=WaitingApproval` 时运行视图自动下推 `assignee=me`（身份谓词与审批中心 `ListCenter("pending")` 共用，空指派 = 任意审批人），"待我"已名符其实；URL 契约不变（身份由登录态解析，不进 URL）——见附 A N-2 与 `plans/ASSIGNEE-ME-PENDING-APPROVAL-2026-12-09.md`。
+  > **「待我审批」的命名与身份语义**：筛选标签用「待我审批」（原型），状态徽章用「待审批」（原型 `PH.waiting`）。二者指同一 `WaitingApproval` 状态；**N-2 已落地**——`phase=WaitingApproval` 时运行视图自动下推 `assignee=me`（身份谓词与审批中心 `ListCenter("pending")` 共用，空指派 = 任意审批人），"待我"已名符其实；URL 契约不变（身份由登录态解析，不进 URL）——见附 A N-2 与 `shared/features/approval-assignee-identity.md`。
 - 面包屑体现到视图级：`SDP / 运行中心 / 发布`（第二段与 `RUN_VIEWS` 常量同源，附 B 硬约束 ②）；左栏点「运行中心」= 回到**默认"运行"视图、筛选重置**（菜单点击语义 = 回默认态）。
 - **运行视图以「流水线名称」为主标识 + 附「流水线ID(uuid)」**（v4.4）：名称是链接（`data-act="open-pl-runs"`），点开看该流水线的运行历史；ID 以 mono 字体并排展示，供精确定位。
 

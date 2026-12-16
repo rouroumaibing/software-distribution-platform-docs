@@ -2,7 +2,7 @@
 
 > 定位：可执行的 UI 验证用例清单，逐条给出步骤与判据，补齐现有 E2E 只覆盖「5 页导航 + DOM 关键字」的验证空白。
 > 范围：`software-distribution-platform-console`（Vue3 + Vite）。本文件是**待执行计划**，不是执行报告；进度与判定以 `plans/PLANS.md` 为准。
-> 权威来源：`console/features/ui-08-testing-acceptance.md` §10.2 验收 A/B + 附 F、`console/features/CONSOLE-FRONTEND-FIVES-STATES-2026-10-11.md`、`plans/audits/2026-11-18-console-verification-system.md`（建议 5）、`plans/audits/2026-11-19-verification-article-alignment-gap.md`（T1 / V2 / V7 / E1）。
+> 权威来源：`console/features/ui-08-testing-acceptance.md` §10.2 验收 A/B + 附 F、`console/features/CONSOLE-FRONTEND-FIVES-STATES-2026-10-11.md`、`audits/2026-11-18-console-verification-system.md（audits 已清理，git 历史可查）`（建议 5）、`audits/2026-11-19-verification-article-alignment-gap.md（audits 已清理，git 历史可查）`（T1 / V2 / V7 / E1）。
 > 执行入口：扩展现有 `scripts/e2e-verify.mjs`（CDP 驱动，零外部依赖），不新增 playwright 依赖；逐用例把 `feature_map` 从「页面级」细化到「选择器 / 快捷键级」。
 
 ---
@@ -152,7 +152,7 @@
 - **步骤**：对五态规范 §2 的 16 组视图（配置版本、审批中心、通知、变量组、审计、服务树、制品、Runner、PAT 等）逐项登记触发方式、截图点、断言、对应基线 id。
 - **判据**：每组四态 + 无权限态均有可执行触发方式；截图 ↔ 用例一一映射；无「只写不做」项。
 - **证据**：`UI-S00.json`（映射表，作为 `REVIEW.md` C6 的 feature map 附件）。
-- **关联**：五态规范 §2、`plans/audits` 建议 5 ③。
+- **关联**：五态规范 §2、`audits（已清理，git 历史可查）` 建议 5 ③。
 
 ### UI-S01 加载态
 - **步骤**：注入 1.5s 延迟 → 观察首屏骨架 / spinner → 注入 9s 延迟 → 观察降级。
@@ -218,31 +218,31 @@
 - **步骤**：对 L3 关键页面（总览、服务树、运行中心两视图、运行监控、组件详情概览、审批弹窗、403 页）在固定视口 + 固定驱动版本下各截一帧；定义稳定时刻 = `document.fonts.ready` + 网络静止 500ms + 2 个 animation frame 后。
 - **判据**：每基线记录场景 id / 视口 / 浏览器版本 / 稳定时刻定义 / `sha256`，**首版由人确认**，不由 agent 当次截图转正；基线入 `evidence/baseline/` 并列入 `protected_paths`。
 - **证据**：`baseline/manifest.json` 含逐场景 `baseline_sha256/confirmedBy/viewport/driverVersion`。
-- **关联**：`plans/audits` 建议 5 ①；拍板项③（容差阈值）。
+- **关联**：`audits（已清理，git 历史可查）` 建议 5 ①；拍板项③（容差阈值）。
 
 ### UI-V02 比对协议
 - **步骤**：每次 E2E 对同场景截图 → 算 `actual_sha256` 与 `diff_metric`（像素差比例 / 感知阈值）→ 与容差阈值比对。
 - **判据**：机器可判定；超阈值 = fail 不重试；字段对齐 `schemas.md` 的 `screenshot` 类型；容差作为参数写在 `governance/redlines.yaml`，阈值未定时不阻塞比对脚本落地。
 - **证据**：`UI-V02.json` 含 `sceneId/baseline_sha256/actual_sha256/diff_metric/tolerance/verdict`。
-- **关联**：`plans/audits` 建议 5 ②。
+- **关联**：`audits（已清理，git 历史可查）` 建议 5 ②。
 
 ### UI-V03 漂移处置分岔
 - **步骤**：比对失败时先归因：代码回归 / 有意 UI 变更 → 前者修代码重跑，后者人审后更新基线并附新旧对比与理由。
 - **判据**：任何基线更新都有人审记录与理由；禁止把「更新基线」当修测试的捷径（`RT-18`）。
 - **证据**：`UI-V03.json` 含 `cause/decision/reviewer/beforeAfterSha`。
-- **关联**：`plans/audits` 建议 5 ②对抗推演。
+- **关联**：`audits（已清理，git 历史可查）` 建议 5 ②对抗推演。
 
 ### UI-V04 截图一等证据
 - **步骤**：把每步截图按 `screenshot` 类型写入证据包（带 `sha256`、基线引用、场景 id、比对指标），由 harness 收集。
 - **判据**：证据包缺截图项或字段不全则该步按未通过处理；运行时证据不入库，基线例外入库受保护（E1）。
 - **证据**：`manifest.json` 的 `files[].screenshot` 段。
-- **关联**：`plans/audits` 建议 5 ④；11-19 对齐 E1。
+- **关联**：`audits（已清理，git 历史可查）` 建议 5 ④；11-19 对齐 E1。
 
 ### UI-V05 基线与容差受保护
 - **步骤**：验证 `evidence/baseline/**` 与容差配置在 `protected_paths` 内；CI 从 base 分支取基线与规则，评审绑 commit。
 - **判据**：同 PR 改基线 / 容差不改代码无法自审通过；推新提交作废旧评审。
 - **证据**：`UI-V05.json` 含 `protectedPaths[]/baseRef/commitBinding`。
-- **关联**：`plans/audits` 建议 8 ①；11-19 对齐 V7。
+- **关联**：`audits（已清理，git 历史可查）` 建议 8 ①；11-19 对齐 V7。
 
 ---
 
@@ -305,7 +305,7 @@
 | 五：业务链路 | UI-F01~F06 | 四批 | 六条链路纯 UI 达成；runner 回流缺口按现状标注 | 无 |
 | 六：稳定性压测 | 全量重跑 ≥3 轮 | 五批 | 多轮结果一致、无 flaky；E2E 入 CI 提交边界 | observe→enforce 切换时机 |
 
-- 与 `plans/audits/2026-11-18-console-verification-system.landing-plan.md` 的批次对应关系：本计划第一批 = 落地计划第二批「跑通 verify 循环」的深化；第三 / 四批 = 落地计划第三批「建前端视觉判据」的用例展开；第六批对应 V2「harness 压测」。
+- 与 `audits/2026-11-18-console-verification-system.landing-plan.md（audits 已清理，git 历史可查）` 的批次对应关系：本计划第一批 = 落地计划第二批「跑通 verify 循环」的深化；第三 / 四批 = 落地计划第三批「建前端视觉判据」的用例展开；第六批对应 V2「harness 压测」。
 
 ---
 

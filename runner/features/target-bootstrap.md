@@ -78,7 +78,7 @@ flowchart LR
 - **单元（hub）**：`go test ./internal/target/...` 覆盖——`publicUrl` 未配置 → `ErrJoinBundleUnavailable`、CA 文件缺失 → 同错误、`ca.crt` 兄弟文件推导、RFC7469 SPKI 指纹与 kubeadm 口径一致、非 PEM 拒绝。
 - **console**：`pnpm test` 含 `target-smoke` 6/6（envFile 五要素、CA 路径一致、指纹自校验、heredoc 防展开、verifyCommand、copyText 降级）。
 - **模板**：占位符按缩进契约替换后 `yaml.safe_load` 解析通过（3 `write_files` + 4 `runcmd`）。
-- **真集群 E2E**（外部主机 join → WS 回连、console 弹窗实测、cloud-init 实装）属部署验收 gate，随 `plans/audits/2026-archived-GAP-BACKEND-TLS-2026-10-22.md` B–E 项一并回归。
+- **真集群 E2E**（外部主机 join → WS 回连、console 弹窗实测、cloud-init 实装）属部署验收 gate，随 `audits/2026-archived-GAP-BACKEND-TLS-2026-10-22.md（audits 已清理，git 历史可查）` B–E 项一并回归。
 
 ## 7. 决策记录（指针）
 

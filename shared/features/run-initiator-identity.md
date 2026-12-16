@@ -1,6 +1,6 @@
 # 「我发起的」身份归属设计（发起主体与展示名分离）
 
-> **来源**：`plans/ASSIGNEE-ME-PENDING-APPROVAL-2026-12-09.md` §7 登记的同型风险；`console/features/ui-12-console-completion-design.md` §5.1 审批中心第三视图；`plans/PLANS.md` #38 指针。
+> **来源**：`shared/features/approval-assignee-identity.md` §7 登记的同型风险；`console/features/ui-12-console-completion-design.md` §5.1 审批中心第三视图；`plans/PLANS.md` #38 指针。
 > **权威关系**：行为规格以本文档为准；状态（未落地 / 已落地）只由 `plans/PLANS.md` #38 维护；身份主键语义以 `shared/ACCOUNT-PERMISSION-MODEL.md` §5.3 为准。
 > **范围**：审批中心「我发起的」视图的身份归属 + 同根因的自审判定。运行视图「待我审批」与 Dashboard 三卡属 #36，不在本文改造范围；两文共用同一身份口径。
 
@@ -49,7 +49,7 @@
 | `middleware/user_context.go` | `CurrentSubject`（sub）与 `CurrentPreferredUsername`（审计展示）已分离 | 直接复用，不新建身份解析 |
 | `permission/service/bootstrap.go` | 内置角色 `admin` / `component-admin`（含 `component:manage`）/ `component-approver`（含 `approval:approve`） | 角色豁免复用现有 `BindingService.HasPermission` / `HasPlatformPermission`，不新建角色体系 |
 | `notification/service.go:155` | 注释称「RequestedBy 是 token sub，可能带 issuer 后缀」 | 与代码事实不符，属过时注释；随本文改正为"展示名或来源串" |
-| `plans/ASSIGNEE-ME-PENDING-APPROVAL-2026-12-09.md` §7 | 建议把 `TriggeredBy` 与 `RequestedBy` 拆成两列 | 采纳方向但更彻底：身份在**运行创建时**注入并向下继承，审批行只复制，不在审批侧单独补洞 |
+| `shared/features/approval-assignee-identity.md` §7 | 建议把 `TriggeredBy` 与 `RequestedBy` 拆成两列 | 采纳方向但更彻底：身份在**运行创建时**注入并向下继承，审批行只复制，不在审批侧单独补洞 |
 
 ## 3. 身份口径契约（关键裁定）
 

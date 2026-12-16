@@ -96,12 +96,12 @@
 | 策略配置 UI（填 sub） | 不在本设计 | console 只有 API 封装；待 assignees 口径落稳后随审批配置 UI 一并实现 |
 | `phase=WaitingApproval` 旧语义 | 不删除 | `assignee` 是可选参数，不传时行为不变，避免破坏其他调用方 |
 | Dashboard 三卡数字 | 用真实 total，不写死 | 原型的 3/2/1 是示意值；实现版写死会立刻失真 |
-| 审批中心「我发起的」视图 | **已另案成文，见 `plans/INITIATED-BY-ME-2026-12-09.md`（#38）** | `PipelineApproval.RequestedBy = run.TriggeredBy`（`pipeline_run.go:681`），而 console 手动触发根本不传 `triggeredBy`、定时触发写 `cron:<name>`；`ListCenter("initiated")` 却按 `requested_by = subject` 匹配。同型风险已独立设计：身份列与展示列分离、服务端注入、自审按角色豁免。本设计范围只含「待我审批」，不夹带修复 |
+| 审批中心「我发起的」视图 | **已另案成文，见 `shared/features/run-initiator-identity.md`（#38）** | `PipelineApproval.RequestedBy = run.TriggeredBy`（`pipeline_run.go:681`），而 console 手动触发根本不传 `triggeredBy`、定时触发写 `cron:<name>`；`ListCenter("initiated")` 却按 `requested_by = subject` 匹配。同型风险已独立设计：身份列与展示列分离、服务端注入、自审按角色豁免。本设计范围只含「待我审批」，不夹带修复 |
 
 ## 8. 变更历史
 
 | 日期 | 变更 |
 | --- | --- |
 | 2026-12-09 | 首次成文：N-2 从"后端依赖未落地"重诊断为真源已具备、运行视图入口缺失；裁定 `GET /runs?assignee=me` 复用审批中心身份谓词；sub 作为 assignees 唯一口径；Dashboard 三卡纳入设计；`plans/PLANS.md` #36 登记指针。 |
-| 2026-12-09 | §7「我发起的」由"另案登记"改为指向 `plans/INITIATED-BY-ME-2026-12-09.md`（#38）；经代码复核，其归因从"用户名 vs sub 不同源"修正为"手动触发不写触发人、展示字段被当身份主键"。 |
+| 2026-12-09 | §7「我发起的」由"另案登记"改为指向 `shared/features/run-initiator-identity.md`（#38）；经代码复核，其归因从"用户名 vs sub 不同源"修正为"手动触发不写触发人、展示字段被当身份主键"。 |
 | 2026-12-09 | **已实施**：hub `GET /runs?assignee=me`（谓词抽 `assigneePendingClause` 公共函数与审批中心共用、`EXISTS` 防重复行、非法值 400、swagger 注解）+ console `listAll` 增 `assignee` 并在 `WaitingApproval` 时自动下推 + Dashboard 三卡 net-new（真实 total / 深链 / 五态 / 403 就地呈现）+ `runcenter-url-smoke` 增 6 项断言（26/26）。gate 全绿：hub build/vet/test 38 包/gofmt；console vue-tsc + vite build + 全量 12 套冒烟。PLANS #36 改「代码侧完成」。 |

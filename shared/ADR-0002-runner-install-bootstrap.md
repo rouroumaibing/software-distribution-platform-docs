@@ -1,7 +1,7 @@
 # ADR-0002：Runner 安装引导（join-bundle API，安装数据收编为 hub 能力）
 
 - 状态：已采纳（2026-10-22 钢人论证 + 用户裁定存在无人值守安装诉求）
-- 关联：`ADR-0001-runner-first-connect-enrollment.md`（首连自注册）、`DATA-MODEL.md` §9.9（enroll-token / agent_ops 接入编排）、`plans/audits/2026-archived-plans/audits/2026-archived-GAP-BACKEND-TLS-2026-10-22.md` §6（业界方案对比与选型）、`CERTIFICATES.md` §3（`hub-tls` secret 契约）
+- 关联：`ADR-0001-runner-first-connect-enrollment.md`（首连自注册）、`DATA-MODEL.md` §9.9（enroll-token / agent_ops 接入编排）、`GAP-BACKEND-TLS-2026-10-22` §6（audits 已清理，git 历史可查）（业界方案对比与选型）、`CERTIFICATES.md` §3（`hub-tls` secret 契约）
 - 落码：hub `internal/target/service/joinbundle.go` + `internal/target/handler/target.go`（`POST /targets/:id/join-bundle`）；console 目标页安装命令展示；runner 仓 `deploy/cloud-init-runner.yaml.tpl`
 
 ## 1. 背景与问题
@@ -73,7 +73,7 @@ runner **二进制升级不走安装 API**：走既有 WS 通道下发（`agent_
 - hub：`go build ./...` + `go vet` 全绿；`go test ./internal/target/...` 全绿（join-bundle 单测覆盖：PublicURL 未配置 → `ErrJoinBundleUnavailable`、CA 文件缺失 → 同错误、`ca.crt` 兄弟文件推导、RFC7469 SPKI SHA256 指纹与 kubeadm 口径一致、非 PEM 拒绝；enrollToken 复用 §9.9 路径依赖 DB，单测不覆盖，由真集群 E2E 兜底）。chart 渲染：无 `publicUrl` 不出 `HUB_PUBLIC_URL`、`gatewayRoute.enabled` 下 `HUB_TLS_CA_FILE` 恒在；`--set publicUrl=…` 正确渲染。
 - console：`pnpm test` 8 个 smoke 全绿（新增 `target-smoke` 6/6：envFile 五要素、CA 路径一致、指纹自校验、heredoc 防展开、verifyCommand、copyText 降级）+ `pnpm build`（vue-tsc）绿。
 - runner：`deploy/cloud-init-runner.yaml.tpl` 占位符按缩进契约替换后 `yaml.safe_load` 解析通过（3 write_files + 4 runcmd）。
-- 真集群 E2E（外部主机 join → WS 回连、console 弹窗实测、cloud-init 实装）属部署验收 gate，随 `plans/audits/2026-archived-GAP-BACKEND-TLS-2026-10-22.md` B–E 项一并回归。
+- 真集群 E2E（外部主机 join → WS 回连、console 弹窗实测、cloud-init 实装）属部署验收 gate，随 `audits/2026-archived-GAP-BACKEND-TLS-2026-10-22.md（audits 已清理，git 历史可查）` B–E 项一并回归。
 
 ## 6. 遗留
 

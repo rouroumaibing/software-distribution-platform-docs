@@ -13,7 +13,7 @@
 
 > 裁定语义：目录位置表达的是**文档的治理范围主张**（这份内容属于整个平台），不是变更流程的镜像。防腐不靠位置，靠本 README 的维护纪律 + PLANS.md / DONE.md 指针协议 + 各域 index 交叉引用。
 
-## 当前住户（27）
+## 当前住户（30）
 
 | 文件 | 横跨范围 |
 | --- | --- |
@@ -38,6 +38,9 @@
 | [FUNCTION-NAMING.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/FUNCTION-NAMING.md) | 函数命名规则：动词开头/准确具体/揭示意图/业务语言/副作用/布尔判断句 + 一个概念一个词 + 三仓语言格式映射（Go/TypeScript/Python），跨三仓编码约定 |
 | [features/object-storage-switch.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/object-storage-switch.md) | 制品存储抽象：文件系统默认（PVC/RWX）+ 客户自备 S3 兼容存储可插拔 + 管理员 UI/API 切换；不捆绑任何对象存储产品；凭据加密、热切换与跨副本收敛（跨 hub/console/chart/runner） |
 | [features/run-retry-generation.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/run-retry-generation.md) | 任务重跑代际可见性 + per-run token 换发（hub issue #30）：UID 代际门、`task_run_attempts` 历史表、rerun/redispatch token 换发（跨 hub/runner/console） |
+| [features/approval-assignee-identity.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/approval-assignee-identity.md) | 待我审批身份过滤 + Dashboard 三卡（PLANS #36）：运行视图身份谓词与审批中心共用、三卡真实 total + 深链 |
+| [features/run-initiator-identity.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/run-initiator-identity.md) | 「我发起的」身份归属 + 自审豁免（PLANS #38）：`*_sub` 身份快照列、认证层注入、服务主体 |
+| [features/user-group-delete.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/user-group-delete.md) | hub 用户/用户组删除能力（PLANS #37）：目录代理 DELETE 路由、级联清理装配、console 删除入口 |
 | [features/default-entity-delete-guard.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/default-entity-delete-guard.md) | 三类默认实体删除保护：hub 403 拦截 + console 删除入口置灰（跨 hub/console） |
 | [features/org-all-scope.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/org-all-scope.md) | 组织"All 级别"作用域：`org_members.org_id` NULL 通配行 + 授权期展开（跨 hub/console） |
 | [features/permission-action-vocabulary.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/permission-action-vocabulary.md) | 权限点词表（服务 → 资源 → 动作）：三段式命名、通配能力、内置角色显式枚举（跨 hub/console/pytest） |
