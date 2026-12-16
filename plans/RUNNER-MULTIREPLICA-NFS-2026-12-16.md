@@ -37,20 +37,15 @@ SDP 已有的关键事实让这件事比 GitLab 更简单（hub `gateway.go` Not
 
 一个函数承担一类职责：仍只改 `persistCredential`，不改 `currentToken` 的读取形态（读取侧每次 ReadFile 天然读到 rename 后的完整文件）。
 
-### 2.2 runner chart 共享凭据卷通道
+### 2.2 runner 凭据卷：仅本机开发测试，不进产品 chart
 
-`build/runner/charts/software-distribution-platform-runner/`：
+**边界裁定**：产品侧只有 hub chart 带通用 NFS 对接能力（`artifact.source=nfs` / `artifact.nfsServer`）。runner 凭据的 NFS 共享卷仅用于本机 kind 开发测试，不进产品 chart——runner chart 保持通用，不改 `values.yaml` / `deployment-runner.yaml`，不新增 PV/PVC 模板。构建与运行镜像也不含任何本机 NFS 路径。
 
-- `values.yaml` 新增 `credential.nfs` 段（复用 hub chart `artifact.nfs` 的取值形态）：`enabled` / `server` / `path` / `mountOptions` / `pvName` / `storage`。
-- `templates/` 新增静态 PV + PVC（与 hub `artifacts-pvc.yaml` 同型；NFS 静态供给，不依赖 storageClass）。
-- `deployment-runner.yaml` 在 `SDP_RUNNER_CREDENTIAL_FILE` 指向的目录挂该 PVC；`basic.replicaCount` 设为 2。
-- 挂载参数走 NFSv4.1：`vers=4.1,tcp,hard,timeo=600,retrans=2`（与 hub chart 默认 `artifact.nfs.mountOptions` 同款）。NFSv4 只走 2049，不依赖 rpcbind/mountd 动态端口。
+本机验证多副本时，凭据共享通过**部署期临时手段**实现（部署脚本或 kubectl patch 挂一个临时卷到 `SDP_RUNNER_CREDENTIAL_FILE` 指向的目录），与产品 chart 解耦。`LeaderElection` 在 `replicaCount>1` 时由 chart 自动开启（`values.yaml:15`），只门控 reconcile，不门控 `conn.Run`——这是 runner 侧唯一进入产品的多副本相关行为（既有能力，非本次新增）。
 
-`LeaderElection` 在 `replicaCount>1` 时自动开启（`values.yaml:15` 注释已声明），只门控 reconcile，不门控 `conn.Run`——多副本都会拨号，这正是共享凭据文件要自愈的场景。
+### 2.3 hub artifact 共享卷（产品通用对接）
 
-### 2.3 hub artifact 共享卷
-
-hub chart 已内置 `artifact.source=nfs` + `artifact.nfs.*` 静态 PV 通道（`values.yaml:118-160`），不需改 chart；部署时用 values 把 `source` 设为 `nfs`、`server/path` 指向 NFS 导出、挂 NFSv4.1 参数即可。
+hub chart 已内置 `artifact.source=nfs` + `artifact.nfs.*` 静态 PV 通道（`values.yaml:118-160`），是产品侧唯一的 NFS 对接面，不改 chart；本机或生产部署时用 values 把 `source` 设为 `nfs`、`server/path` 指向 NFS 导出、挂 NFSv4.1 参数即可。
 
 ## 3. NFS 服务端（本地 kind 环境）
 
@@ -70,9 +65,9 @@ NFS server 跑在 **kind 集群内的 ganesha Pod**（用户态 NFS，无需 pri
 | 对象 | 改动 | 联动义务 |
 |---|---|---|
 | `runner/pkg/connector/client.go` | `persistCredential` 原子写 | `credential_test.go` / `credential_rotate_test.go` 的落盘断言继续成立；go build/vet/test |
-| `runner/build/runner/charts/*` | values + 静态 PV/PVC + deployment 卷挂载 | `helm lint` + `helm template` 两态渲染（enabled 有卷 / 无 enabled 零残留） |
-| `hub/build/hub/charts/*` | 无代码改动，仅部署 values | 部署编排传 `artifact.source=nfs` + v3 mountOptions |
-| pytest 部署用例 | 传 runner/hub NFS values + replicaCount=2 + 多副本断言 | 配置冒烟 + 设计文档同步（生成用例同步产设计文档） |
+| `runner/build/runner/charts/*` | **无改动**（本机 NFS 不进产品 chart） | 保持通用，无联动义务 |
+| `hub/build/hub/charts/*` | 无代码改动，仅部署 values | 部署编排传 `artifact.source=nfs` + NFSv4.1 mountOptions |
+| pytest 部署用例 | 本机验证用临时手段挂 runner 凭据卷 + hub NFS values + replicaCount=2 | 配置冒烟 + 设计文档同步；产品用例不引入本机 NFS 路径 |
 | 本文档 | 新增 | PLAN 索引登记（如项目约定要求） |
 
 不改 hub 业务代码、不改 wire 协议、不改 swagger——凭据轮换协议在多副本下形态不变。
@@ -80,16 +75,17 @@ NFS server 跑在 **kind 集群内的 ganesha Pod**（用户态 NFS，无需 pri
 ## 5. 验证判据
 
 1. **原子写**：`persistCredential` 单测覆盖「同目录临时文件 + rename」，并发读写无空窗；go test 全绿。
-2. **chart**：helm template 渲染出静态 PV/PVC 与 deployment volumeMount；replicaCount=2；关闭 NFS 时零残留。
+2. **chart 边界**：runner chart 无改动——helm template 产物与回退前一致，无 PV/PVC、volumeMount、`SDP_RUNNER_CREDENTIAL_FILE` 残留；hub chart 保持通用 NFS 对接，部署 values 传 `artifact.source=nfs` + NFSv4.1 mountOptions；本机验证的共享凭据卷走部署期临时手段，replicaCount=2。
 3. **真集群多副本闭环**：runner 2 副本分布在不同 worker（`kubectl get pods -o wide`）；两副本都 online；触发一次凭据轮换后两副本的 claim 都在宽限窗内 200；hub artifact 两副本挂同一 RWX PVC 且 `.store-id` 一致不触发启动 fail-fast。
 4. **收尾对账**：原型 / 设计文档 / 实际代码 / CI 状态 / sdp-pytest 用例五层同源；相关 issue 关联提交后关闭。
 
 ## 6. 已知边界
 
-- runner 凭据文件 NFS 是单点：NFS 服务端不可用时两副本都读旧凭据继续跑，轮换帧写盘失败会 loud warning；服务端恢复后下一轮换收敛。与 hub artifact NFS 单点同语义。
+- 本机开发测试的 runner 凭据共享卷是单点（部署期临时挂载，不进产品 chart）：NFS 服务端不可用时两副本都读旧凭据继续跑，轮换帧写盘失败会 loud warning；服务端恢复后下一轮换收敛。与 hub artifact NFS 单点同语义。
 - hub 轮换无跨副本选主（#35）：非持连 pod 的 ticker 会白做一次 DB swap，帧投递延迟至多一个轮换周期，宽限列自愈——多副本下此观察不变，保持 OPEN 待拍板。
 - 凭据文件丢失（NFS 导出清空）不自恢复：operator 重新走 console join-bundle 注册，与 `RUNNER-ENROLL-ONLY` §1 同语义。
 
 ## 变更历史
 
 - 2026-12-16：初版。身份分层论证 + runner 原子写加固 + 共享凭据卷 + hub artifact NFS + 验证判据。基于本地 kind 集群（1cp+3worker）与最新代码复核落盘。
+- 2026-12-16：边界裁定——本机 NFS 服务对接属开发测试，不上产品代码库；runner chart 的 NFS 凭据卷改动已回退（runner 仓 `c7abe9f`），产品侧仅 hub chart 保留通用 NFS 对接能力。§2.2 / §4 / §5 / §6 同步该裁定。
