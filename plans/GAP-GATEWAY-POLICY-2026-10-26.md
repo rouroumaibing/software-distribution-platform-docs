@@ -7,7 +7,7 @@
 
 | # | 缺口 | 现状 | 影响 |
 | --- | --- | --- | --- |
-| G1 | hub HTTPRoute `/gateway`（runner 回流 WS 长连）无显式超时 Policy → **已落**：hub chart `httproute.yaml` 以 BackendTrafficPolicy `timeout.http.streamIdleTimeout`（默认 `3600s`，values `gatewayRoute.streamIdleTimeout` 可覆盖）按 rule name `gateway` 精确挂 `/gateway` 规则（sectionName 规则级，`/api` 不受影响）；EG v1.6 字段面已核对（官方 concepts + API spec 双源确认） | kind 长 idle WS 实测待环境（见 §4）；EG 默认（未升级 chart 前）= listener 继承 5m |
+| G1 | hub HTTPRoute `/gateway`（runner 回流 WS 长连）无显式超时 Policy → **已落，且已按云上负发现演进为双模式**：hub chart `httproute.yaml` 以 `gatewayRoute.wsIdlePolicy` 分模式声明——默认 `client`（ClientTrafficPolicy 挂 Gateway，网关级，`streamIdleTimeout` 自 EG v1.0 即实现于 `timeout.http.*`）；EG v1.8+ 可 `--set wsIdlePolicy=backend` 切回 BackendTrafficPolicy 路由级精确挂 `/gateway` 规则（sectionName 规则级，`/api` 不受影响）。**演进原因**：2026-11-24 云上负发现——CCE EG 插件（v1.6/v1.7 代）CRD 剥离 BackendTrafficPolicy 的 `streamIdleTimeout` 字段（Go 类型声明了、CRD 未收录，apply 报 field not declared），方案 A 原形态在云上配置层失效，故 chart 落 client 兜底、backend 留升级后切换。默认 `3600s`（values `gatewayRoute.streamIdleTimeout` 可覆盖） | kind 长 idle WS 实测待环境（见 §4）；EG 默认（未升级 chart 前）= listener 继承 5m |
 | G2 | 云上 CCE EG 插件自动建 ELB 的健康检查探针参数未盘点归因 | 2026-10-19 云上端到端 4×200 属**结果性通过**，探针协议/路径/端口/Host 是「配置正确」还是「未启用主动探活」未归因（`audits/2026-archived-FIDELITY-KIND-VS-CLOUD-2026-10-09.md（audits 已清理，git 历史可查）` §6 #4） | 探针若以业务路径 + 无匹配 HTTPRoute 的 Host 探活，Envoy 返回 404，健康后端被误判不健康 → 整入口摘流放大为平台不可用 |
 
 ## 2. 方案候选（G1）
@@ -31,7 +31,7 @@
 
 ## 4. 验证 gate
 
-- **G1**：~~静态 gate~~ `helm lint`/`helm template` 已绿（Policy 渲染正确、sectionName 挂 rule `gateway`）；**kind 实测待环境**——本地 kind 起 `/gateway` WS 长连接，idle 超过 listener 5m（< 3600s 阈值）后连接仍存活；网关→hub 全链（BackendTLSPolicy 不受影响）`response_flags` 为 `-`；runner 断连重连对账回归绿。
+- **G1**：~~静态 gate~~ `helm lint`/`helm template` 已绿（双模式 Policy 渲染正确：`client` 默认渲染 ClientTrafficPolicy 挂 Gateway，`backend` 渲染 BackendTrafficPolicy 挂 rule `gateway`）；**kind 实测待环境**——本地 kind 起 `/gateway` WS 长连接，idle 超过 listener 5m（< 3600s 阈值）后连接仍存活；网关→hub 全链（BackendTLSPolicy 不受影响）`response_flags` 为 `-`；runner 断连重连对账回归绿。云上 EG 升级 v1.8+ 后切 `wsIdlePolicy=backend` 再回归一次。
 - **G2**：云上重建后 Gateway `Programmed` + ELB 后端健康态 100%；（若实施 B）手工停掉 hub 后端验证探针只摘对应后端、不放大到整入口。
 - 静态 gate：`helm template` 三仓全绿；新增 Policy 落 hub chart 时 hub `go build/vet/test` 全绿（chart 改动不触 Go 代码则只跑 template）。
 
@@ -41,3 +41,4 @@
 | --- | --- |
 | 2026-10-26 | 首次成文：自 `shared/NETWORKING-GATEWAY.md` 落地时登记的两项遗留观察项升格；PLANS.md 登记 O-42。 |
 | 2026-10-26 | G1 按方案 A 落地：hub chart 加 BackendTrafficPolicy（`streamIdleTimeout` 默认 1h，sectionName 挂 `/gateway` rule）；EG v1.6 字段面核对完成；helm lint/template 绿；kind 长 idle 实测与 runner 回归随下次本地部署执行。G2 维持云上重建随行（归因先行）。 |
+| 2026-12-16 | 按最新代码复核并更新 G1 现状：chart 已演进为 `gatewayRoute.wsIdlePolicy` 双模式（默认 `client` = ClientTrafficPolicy 网关级，兜底 CCE EG 插件 CRD 剥离 BackendTrafficPolicy 字段的配置层失效；EG v1.8+ 可切 `backend` 路由级），§4 gate 同步。G2 维持云上归因。 | 例行「计划适用性审视」（how-code-chain-work 协议） |

@@ -26,8 +26,8 @@
 
 | # | 事实 | 证据 |
 | --- | --- | --- |
-| F-1 | 下发链路已是耐久队列 + WS 推送；在线路径事件驱动，离线重投由 sweep goroutine 定时器驱动 | ADR-002（`shared/ADR-dispatch-durable-queue.md`）；hub `internal/run/service/pipeline_run.go:1264` `sweepInterval` ticker |
-| F-2 | console 感知延迟 = 轮询间隔：RunMonitor 3s 轮询 progress；MainLayout 30s 轮询通知；ReleaseDetailView 轮询灰度快照；日志流已有 SSE 基建 | console `src/views/RunMonitorTab.vue:40`、`src/layout/MainLayout.vue:79`、`src/api/run.ts:103/170` |
+| F-1 | 下发链路已是耐久队列 + WS 推送；在线路径事件驱动，离线重投由 sweep goroutine 定时器驱动 | ADR-002（`shared/ADR-dispatch-durable-queue.md`）；hub `internal/run/service/pipeline_run.go:329,441` `sweepInterval`（2026-12-16 行号校准） |
+| F-2 | console 感知延迟：RunMonitor 3s 轮询 progress（仍在）；**通知已演进为 SSE 推送为主 + 30s 轮询兜底**（T-2 通知侧部分实现）；ReleaseDetailView 轮询灰度快照；日志流已有 SSE 基建 | console `src/views/RunMonitorTab.vue:54`、`src/layout/MainLayout.vue:97-110`（notifTimer 30s 兜底 + streamNotifications SSE 主通道，2026-12-16 复核） |
 | F-3 | 运行级日志 SSE 后端已存在（2s ticker 增量推送） | hub `internal/run/handler/run_stream.go:84` |
 | F-4 | 构建为单节点 buildkitd（`tcp://127.0.0.1:1234`），无跨构建共享缓存层；三仓 `build/<comp>/build.sh` 同型 | `shared/BUILD-TOOLCHAIN.md` §2 |
 | F-5 | 制品上传/下载为 hub 中转或 presign 直传（local/S3/switchable 三后端）；下载入口 `GET /artifacts/{id}/download` | hub `internal/artifact/storage/`（`store.go`/`switchable.go`）、`service/artifact.go` |

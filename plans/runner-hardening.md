@@ -47,7 +47,7 @@
 
 **目标**：消除「所有 runner 共享同一 `TARGET_AUTH_TOKEN`、可冒名未注册 / 他人 target」的横向移动风险；先做**缩窄版**（强制 enroll token + 自动注册仅限可信 vendor/region），全量 per-target 密码学身份留后续。**已实现的三态鉴权部分见 [runner/features/per-target-auth.md](../runner/features/per-target-auth.md)**。
 
-**现状 / 证据**：`gateway.go:129` `ServeWS` **三态鉴权已落地**（详见 [runner/features/per-target-auth.md](../runner/features/per-target-auth.md)）：① 共享 `GATEWAY_TOKEN` legacy 路径（`:133`）② 一次性 enroll token `ConsumeEnrollToken`（`:135`）③ per-target 凭据 `GetByCredential`（`:137`）。本项「缩窄版」为**加法**：`deployment-runner.yaml:31` `TARGET_AUTH_TOKEN` 仍为 chart 单值跨所有 runner 共享（未做 per-target 随机化），ADR-0001 的 per-target enroll-token **绑定仅部分落地**（消费侧已就，签发/强制 + vendor/region 白名单未做）。
+**现状 / 证据**（2026-12-16 复核）：三态鉴权已落地，evidence 现移至 runner `cmd/runner/main.go:76-106`（legacy 共享 token 兜底 / `SDP_ENROLL_TOKEN` 一次性 enroll bootstrap / `WithEnrollInfo(vendor, region)`）+ `pkg/connector/client.go:51-55`（enroll 换凭据落盘，此后 legacy token）+ hub `internal/target/`（`EnrollToken` 签发 `handler/target.go:64`、一次性消费 `BurnEnrollToken`）。本项「缩窄版」仍为**加法未落地**：`deployment-runner.yaml:62` `TARGET_AUTH_TOKEN` 仍为 chart 单值跨所有 runner 共享（已支持 `target.authTokenRef` Secret 引用变体，但仍非 per-target 随机化），ADR-0001 的 per-target enroll-token **绑定仅部分落地**（消费侧已就；**签发侧强制 + vendor/region 白名单未做**——hub `target/service/target.go:98 Enroll` 对 vendor/region 无白名单校验，直接落库）。
 
 **代码改动点（缩窄版）**：
 1. hub 侧 bootstrap 分支除 `vendor`/`region` 外，要求 `X-Enroll-Token` 头匹配配置值（配置项 `EnrollToken`）；缺失/不匹配 → 404（沿用严格模式）。

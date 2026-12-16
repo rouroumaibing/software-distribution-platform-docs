@@ -3,7 +3,7 @@
 > 定位：可执行的 UI 验证用例清单，逐条给出步骤与判据，补齐现有 E2E 只覆盖「5 页导航 + DOM 关键字」的验证空白。
 > 范围：`software-distribution-platform-console`（Vue3 + Vite）。本文件是**待执行计划**，不是执行报告；进度与判定以 `plans/PLANS.md` 为准。
 > 权威来源：`console/features/ui-08-testing-acceptance.md` §10.2 验收 A/B + 附 F、`console/features/CONSOLE-FRONTEND-FIVES-STATES-2026-10-11.md`、`audits/2026-11-18-console-verification-system.md（audits 已清理，git 历史可查）`（建议 5）、`audits/2026-11-19-verification-article-alignment-gap.md（audits 已清理，git 历史可查）`（T1 / V2 / V7 / E1）。
-> 执行入口：扩展现有 `scripts/e2e-verify.mjs`（CDP 驱动，零外部依赖），不新增 playwright 依赖；逐用例把 `feature_map` 从「页面级」细化到「选择器 / 快捷键级」。
+> 执行入口：扩展现有 `scripts/e2e-verify.mjs`（CDP 驱动，零外部依赖；现为 `FLOW`/`CLUSTER_FLOW`/`E2E_CASES` 用例清单结构，断言为页面级 `expect` 关键字，另含 cluster 模式登录 + API 调用采集），不新增 playwright 依赖；逐用例把 `verify.yaml` 的 `feature_map`（当前为页面级 FLOW 五页 rubric 描述）从「页面级」细化到「选择器 / 快捷键级」。
 
 ---
 
