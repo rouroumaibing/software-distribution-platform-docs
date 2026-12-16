@@ -129,3 +129,16 @@ B-3 答复后产出 execution-plan.md（含鉴权语义变更清单、影响面�
 - `gatewayToken`/`cfg.GatewayToken` 消费点：gateway.go 构造+shared 分支——S4/S6 同批摘除；hub chart tokenRef 仅注入此 env（已核 values 注释）。
 - `authToken`/`WithEnrollInfo` runner 消费点：main.go:81/105——S5 摘除 env 后 vendor/region 逻辑保留代码或同删（随 S5，倾向保留代码摘 chart 值，S4 已断 auto-enroll 链路，头部透传成 no-op）——**倾向同删**，泄漏面最小。
 - 联动义务：swagger（hub 无 REST 变更，不触发）；console smoke 数量即契约（S7 仅注释不触）；docs 三源合并扫描（ADR-0001/0002/join-bundle/enroll/GATEWAY_TOKEN/auto-enroll）。
+
+---
+## 7. 后续轮（2026-12-16）：console 同款链路部署验证（A-runner-online）
+
+用户拍板补部署验收段：console 同款 API 全链路（① join-bundle 取凭证/注册地址 → ② runner helm 部署消费 → ③ GET /targets 查状态）。落点经对抗分析裁定并入 post_verify（runner 是 COMPONENTS 之一，pod ready ≠ 链路活；「幂等放行 × 一次性 token 串行必挂」攻击被证伪——ensure 无条件重签 token，hub GenerateEnrollToken 每次替换 EnrollToken 字段）。
+
+落地内容（pytest 仓 test_ssh_deploy_sdp.py）：
+- `ensure_runner_enroll_secret` 增强 join-bundle 响应字段校验（gatewayUrl/caFingerprint/apiBaseUrl 非空 + expiresIn=="24h"，失败标记 FIELD-FAIL:<field>，不打值）。
+- 新增 `probe_runner_online` 探针：console 同款 GET /targets（KC Bearer JWT），解析 status + lastHeartbeatAt；post_verify 轮询 8 轮 × 15s（总窗 120s = runner 心跳 15s × e2e-verify.sh:55 先例窗口），断言 `status=="online"` 且心跳 ≤120s；认证类失败 fail-fast。
+- 修复 `pick_id` 的 targets 列表解析：GET /targets 响应为 `{data:{items:[...]}}`（hub common OKPaged），原实现把 data 当 list 迭代——真集群首跑必挂，由契约矛盾检索暴露（e2e-verify.sh 用 data.items vs ensure 用 data=list）。
+- 设计文档 docs/design/ssh/test_ssh_deploy_sdp.md：断言清单 A-runner-online 行 + 变更历史。
+
+验证状态：宿主门禁（py_compile/ruff/collect 6 条）+ 内嵌脚本 stub 七分支 + 探针解析契约七用例全过；真集群 E2E（实际转 online 时延、时钟偏差对 age 影响）标【未运行验证】，归部署验收 gate。
