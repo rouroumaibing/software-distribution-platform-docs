@@ -142,3 +142,20 @@ B-3 答复后产出 execution-plan.md（含鉴权语义变更清单、影响面�
 - 设计文档 docs/design/ssh/test_ssh_deploy_sdp.md：断言清单 A-runner-online 行 + 变更历史。
 
 验证状态：宿主门禁（py_compile/ruff/collect 6 条）+ 内嵌脚本 stub 七分支 + 探针解析契约七用例全过；真集群 E2E（实际转 online 时延、时钟偏差对 age 影响）标【未运行验证】，归部署验收 gate。
+
+---
+## 8. 本地整链实测（2026-12-16 下午）：E2E 闭环 + 两处缺口修复（hub f7b52fc / pytest 6b1b118）
+
+用户本地 Docker Desktop k8s 按最新代码部署（hub 26.12.0.20261216105053 + runner 26.12.0.20261216105054），§5/§7 的【未运行验证】项全部真跑采证：
+
+**链路证实**：① join-bundle 首拨换发——runner 启动日志 `per-target credential stored`，targets 行 enroll_token 清空、cred_len=64；② WS 心跳转 online——status=online 心跳 15s 节奏，且跨 hub 滚动重启自动重连；③ console 同款 API 探针——BFF 登录 + GET /targets 断言 online + 心跳 <120s 实测 PASS（heartbeatAge=8s）；④ 轮换帧→落盘→ack→宽限清除——缩短 credentialRotation=1m 后观测：凭据指纹翻转、prev 满格→一个采样间隔内清零、全程心跳连续不掉线；⑤ 宽限回查放行——park prev 后 claim 200（live/prev 双态）。
+
+**实测暴露两处 hub 缺口（修复于 f7b52fc，热修镜像 26.12.0.hotfix150714 已滚动上线）**：
+- `ClearPrevCredential` 配对谓词反了：runner ack 回显**新凭据**指纹，原实现与**宽限值**比对恒不等 → 宽限永不清除（实测 prev 滞留跨两次轮换）。修正为与 live 凭据配对：runner 确认最新值才清；陈旧 ack 对不上 live 值同样不清，防过早关窗语义保留。
+- `resolveClaimTarget` 只查 live 凭据：claim 轮询是并行 HTTP 认证通道，轮换帧未投递窗口内（双副本竞态下可长达一个轮换周期——每 pod 独立 ticker、无跨副本选主）runner 持宽限值会被 401 锁出。修正为 `GetByCredentialGrace`（与 WS 拨号同款回查）。
+
+**实测暴露 pytest 缺口（修复于 6b1b118）**：hub `/api/v1` Bearer 通道只认 `azp=sdp-backend`（KeycloakResourceClientID），KC sdp-console 直发 JWT 一律 401 errWrongClient——§7 的 `ensure_runner_enroll_secret`/`probe_runner_online` 真集群首跑必挂。console 真实链路 = `POST /api/v1/auth/login` 建 `sdp_sess` 会话（cookie jar）；两个函数改为 BFF 登录 + cookie（jar 0600 trap 清理），标记 `HUB-TOKEN-FAIL`→`HUB-LOGIN-FAIL`。stub 七分支实跑通过。
+
+**遗留观察（非阻塞）**：hub 双副本下轮换无跨副本选主——非 runner 连接 pod 的 ticker 会白转一次 DB swap（事务安全、宽限列自愈），服务 pod 下一 tick 推帧闭环。帧投递时延 = 至多一个轮换周期，可接受；若要消除，后续可给 `RunCredentialRotation` 挂 coordination 集群锁（登记面多活语义不变）。
+
+**部署状态注意**：本地 helm release revision 8 已对齐热修镜像 tag + credentialRotation=24h；下次正式构建交付新版本后应重装回正式 tag。
