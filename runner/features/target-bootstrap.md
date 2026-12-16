@@ -96,3 +96,8 @@ flowchart LR
 | 日期 | 变更 |
 | --- | --- |
 | 2026-12-04 | 文档优化：§3 补双路径任务流图（人工在场 / 无人值守）。 |
+| 2026-12-16 | §10 修订轮次追加：enrollToken 消费端已接（join-bundle 成为唯一注册入口），共享 token / auto-enroll 摘除。 |
+
+## 10. 修订轮次（2026-12-16）：join-bundle 成为唯一注册入口
+
+> §1–§9 保留为历史轮次记录；本轮后 enrollToken 消费端（原 §2.2 Out-of-scope 遗留）已落地：runner 首拨消费一次性 token 换发 per-target 凭据落盘，并由 hub 经 WS 凭据轮换帧自续期（宽限列兜底）。共享 `GATEWAY_TOKEN` 与 ADR-0001 首连自注册整体摘除——本特性的两条消费路径（人工在场 / 无人值守）即 runner 注册的唯一入口。helm 集群内部署形态同步接线（runner chart `target.enrollToken`/`enrollTokenRef` → env `SDP_ENROLL_TOKEN`）。行为规格详情见 `runner/features/per-target-auth.md` §11；设计见 `plans/RUNNER-ENROLL-ONLY-2026-12-16.md`。

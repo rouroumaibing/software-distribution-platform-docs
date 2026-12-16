@@ -91,3 +91,47 @@ console / cloud-init 装机物料无需修改——join 命令 env 已含 `SDP_E
 | 日期 | 变更 |
 | --- | --- |
 | 2026-12-04 | 文档优化：§3 补三态握手时序图；§9 与 §6 重复的落点清单去重；正文状态叙述收口。 |
+| 2026-12-16 | §11 修订轮次追加：shared-token/auto-enroll 摘除，三态收敛为双态 + 凭据轮换自续期。 |
+
+## 11. 修订轮次（2026-12-16）：双态鉴权 + 凭据自续期
+
+> 本轮把 §3/§4 的「三态」收敛为「双态」：共享 `GATEWAY_TOKEN` 与 ADR-0001 auto-enroll（vendor/region 首连自建行）整体摘除，per-target 凭据成为唯一机器身份（用户裁定，`plans/RUNNER-ENROLL-ONLY-2026-12-16.md`）。§1–§10 保留为历史轮次记录。
+
+### 11.1 hub 握手双态鉴权（`internal/gateway/gateway.go` ServeWS）
+
+1. 命中未消费、未过期的一次性 enroll token → 原子消费、换发 per-target 凭据落库、101 响应头 `X-SDP-Runner-Credential` 返回。
+2. 命中某 target 的 `runner_credential` → 服务端反查 target；命中轮换宽限列 `credential_prev` 同样放行，但握手后立即补推最新凭据（`serveTarget` needsRotation 分支）。
+
+无效凭据一律 401；匿名通道（`SDP_GATEWAY_ALLOW_ANONYMOUS`）随 shared 分支删除。
+
+### 11.2 凭据自续期（新能力）
+
+- hub 周期轮换（`GATEWAY_CREDENTIAL_ROTATION`，默认 24h，≤0 关闭）：`RotateCredential` 事务内 `runner_credential ← 新`、`credential_prev ← 旧`，经新帧 `credential_rotate` 下发（payload 含凭据 + sha256 前 16 位指纹）。
+- runner `credential_rotate` handler：指纹自洽校验 → 凭据落盘 0600 → 回 `credential_ack`（指纹原样回显）。
+- hub 收 ack：指纹与宽限列驻留值配对成功才清列——乱序/伪造旧 ack 不误清新宽限。
+- 兜底闭环：runner 丢帧/落盘失败 → 下次拨号命中 `credential_prev` 宽限放行 + 立即补推，不失联。凭据文件丢失不可自恢复（enroll token 已烧），operator 重新走 console join-bundle 注册。
+- HTTP claim 端点（`ServeClaim`）同步收敛：仅接受 per-target 凭据反查，shared-token 路径删除。
+
+### 11.3 物料与 chart
+
+- runner chart：`target.enrollToken`（明文 dev）/ `target.enrollTokenRef`（secretRef 生产）→ env `SDP_ENROLL_TOKEN`；`authToken`/`authTokenRef`/`vendor`/`region` 键摘除（渲染零残留）。
+- hub chart：`gateway.token`/`tokenRef` 摘除，`gateway.credentialRotation`（默认 24h）注入 `GATEWAY_CREDENTIAL_ROTATION`。
+- console join-bundle 物料不变（`SDP_ENROLL_TOKEN` 本就在 env 片段中），注释同步为已实现现状。
+
+### 11.4 代码证据
+
+| 行为 | 位置 |
+|------|------|
+| 宽限列 | `hub/internal/target/models/target.go`（`CredentialPrev`） |
+| 轮换事务 / 条件清列 | `hub/internal/target/repository/target.go`（`RotateCredential` / `ClearCredentialPrev` / `GetByCredentialGrace`） |
+| 指纹契约 + 轮换服务 | `hub/internal/target/service/credential.go`（`CredentialFingerprint` / `RotateCredential` / `ClearPrevCredential`） |
+| 双态鉴权 + 宽限补推 + ack | `hub/internal/gateway/gateway.go`（`ServeWS` / `serveTarget` needsRotation / readLoop `credential_ack` 分支 / `RunCredentialRotation`） |
+| 轮换 sweep 装配 | `hub/internal/config/config.go`（`GatewayCredentialRotation`）+ `cmd/hub/main.go` |
+| runner 轮换 handler | `runner/pkg/connector/client.go`（`CredentialRotateHandler` / `credentialFingerprint`） |
+| runner 两态凭据 | `runner/pkg/connector/client.go`（`currentToken` 两级解析）+ `cmd/runner/main.go`（摘 `TARGET_AUTH_TOKEN`/`TARGET_VENDOR`/`TARGET_REGION`） |
+| wire 契约 | 双侧镜像同步：`runner/api/v1alpha1` + `hub/internal/runnerproto`（contract test + testdata JSON） |
+
+### 11.5 验收状态
+
+- 本地 gate 全绿：hub/runner `go build`/`vet`/`test` + `gofmt`；双 chart `helm lint` + `helm template` 两态渲染断言（ref 态 secretKeyRef、旧键零残留）；console `pnpm build` + smoke 10/10。
+- 真集群 E2E（join 换发 → 轮换帧 → ack 清宽限 → 宽限回查放行）【未运行验证】，归部署验收 gate（`plans/PLANS.md` #33）。

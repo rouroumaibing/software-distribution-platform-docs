@@ -45,7 +45,7 @@
 - `POST /targets` · `GET /targets`（列表）· `GET /targets/:id` · `PUT /targets/:id` · `DELETE /targets/:id`
 - **语义见 `DATA-MODEL.md` §9**：`targets` 一行 = 一个部署在被管集群内、出站回连 hub 的 Runner Agent（**目标侧**注册表，**不含任何凭据列**）；`environments.target_id` 为 **NOT NULL** 引用本表，故"注册目标"是建环境的前置步骤。
 - ⚠️ **删被环境引用的目标**现为 **FK 报错（500）**，非 `409`（`DELETE-CONTRACT.md` §6 已登记、未修）。
-- ⚠️ **网关鉴权偏弱**：`GATEWAY_TOKEN` 为**全局共享** bearer token，目标身份由 Runner 自报 `X-Target-Name` 决定，**无 per-target enroll token**（`DATA-MODEL.md` §9.1）。**增量**（ADR-0001）：持有共享 token 且拨号携带 `X-Target-Vendor`/`X-Target-Region` 的 Runner 可对未注册 target **首连自动建行**（GitLab-Runner 式安装即注册，`TargetService.Enroll`）；缺头仍 404。注册自动化已解决，per-target 身份仍未实现（§9.9 消费端留守 queued）。
+- ✅ **网关鉴权（已收口）**：per-target 凭据是唯一机器身份——一次性 enroll token 首拨换发（101 响应头 `X-SDP-Runner-Credential`）+ WS 凭据轮换帧自续期（宽限列兜底），目标身份由服务端按凭据反查，自报 `X-Target-Name` 仅一致性断言；共享 `GATEWAY_TOKEN` 与首连自动建行（原 ADR-0001）已整体摘除（`DATA-MODEL.md` §9.1、`runner/features/per-target-auth.md` §11）。
 - **单机版**（平台与目标同集群）下那一行目标指向的集群**恰好也是平台自身所在集群**，仍是**一行**、不新增对象；**但 runner 的组件身份不因此改变**（二次裁定，`DATA-MODEL.md` §9.3）。Gen0 安装时 console / hub / runner **同批装齐**，故**平台自身集群那一行在接入管理里天然呈"已装 runner"**、动作是**升级**（`DATA-MODEL.md` §9.3 / §9.9）。
 - **runner 的安装 / 升级是 ① 能力层动作**（二次裁定）：**逻辑全部落在 hub**，console 只调用 API；runner 是接入侧代理组件、**不属"平台自身"**，故不触发 §5.4 的自升级禁令。目标版本取自**版本矩阵 CM**（`DATA-MODEL.md` §9.9 / §9.10）。
 - `access_mode` **已落地（O-40，迁移 0022）**：`targets.access_mode` = `agent`（默认）/ `kubeconfig` / `ssh` + `credential_ref` 凭据引用，统一纳管面覆盖三类目标；创建/更新时校验一致性（kubeconfig/ssh 必带 `credentialRef`，agent 留空）。`agent` 通道行为不变（`RunnerCredential` 仅 agent 路径使用）；`credential_ref` 当前为引用字符串，`credentials` 表存在性校验与 runner 直连执行器待后续立项。

@@ -135,7 +135,7 @@ Pipeline  ──1:N──▶  PipelineRun    (pipeline_runs.pipeline_id + target
 - 与你最初设想"任务先落 DB、runner 按 DB 执行"一字不差。
 
 **反方（保留 hub 推送 spec + runner CRD 执行）** —— 现状采用
-- **安全边界**：runner 是部署在各业务集群的 agent，不应持有 hub Postgres 凭据；推送模型 runner 只持 `TARGET_AUTH_TOKEN` 连 hub 网关，凭证/权限留在 hub（G7 在 hub 侧统一落实）；
+- **安全边界**：runner 是部署在各业务集群的 agent，不应持有 hub Postgres 凭据；推送模型 runner 只持 per-target 网关凭据（§9.1 生命周期）连 hub 网关，凭证/权限留在 hub（G7 在 hub 侧统一落实）；
 - **离线容忍已内建**：`dispatch_jobs` 状态机让"集群暂时离线"不丢工作、不失败触发，重连即补投，比 DB 轮询更易保证"至少一次"投递；
 - **执行态本就在集群内**：runner 是 K8s Operator，任务实际跑成 Job/CRD/etcd；让 runner 回头查 hub DB 是绕回控制面，违背"执行平面自治"；
 - **实时回流**：WS 让状态秒级回写（进度轮询 2~3s 足够），DB 轮询要么高频打库、要么延迟大；
@@ -532,6 +532,7 @@ environment_groups ──1:N──▶ environments  (environments.group_id，可
 | `agent_version` / `last_heartbeat_at` | | Runner 版本与心跳 |
 | `target_kind` | varchar(16) not null default `k8s` | 目标类型判别列：`k8s` / `host`（§9.5 / §9.7，落地；`target/models/target.go:17`） |
 | `enroll_token` / `enroll_token_expire_at` | 可空 | 一次性引导令牌及其过期时间（`POST /targets/:id/enroll-token` 签发，24h；json 序列化恒为 `-`，**永不回显给客户端**，`target.go:23-26`） |
+| `runner_credential` / `credential_prev` | 可空 | per-target 网关凭据（enroll token 首拨换发，json 恒 `-`）+ 凭据轮换宽限列（旧值驻留至 runner ack，指纹配对清列；RUNNER-ENROLL-ONLY-2026-12-16 §1） |
 | （其余列） | | 除上列外**本表不含任何连接凭据列**：无 kubeconfig、无 kube-apiserver 地址、无 SSH（直连凭据落 `credentials` 表，§9.7；`enroll_token` 是一次性引导令牌，非连接凭据） |
 
 **为什么没有凭据列——执行方向决定的**：在 `agent` 通道下，平台**从不入站访问目标**（⚠️ **直连通道 `kubeconfig` / `ssh` 例外** —— hub 侧发起连接并持有目标凭据，见 §9.5）。
@@ -540,10 +541,13 @@ environment_groups ──1:N──▶ environments  (environments.group_id，可
 - **回流**：状态 / 日志由 Runner 出站推回（`status_update` / `MessageLogChunk`），hub 落 `task_runs` 后 `GET /runs/:id/log` **只读 hub 自己持久化的日志分片**，不连集群；
 - **制品**：落在平台的制品存储后端——默认文件系统（制品 PVC 挂载，单副本 RWO / 多副本 RWX），可选客户自备 S3 兼容对象存储（presigned URL）；不捆绑任何对象存储产品。平台管理员可切换 S3 后端，配置存平台设置、凭据加密落库；上传走两阶段状态机、下载统一入口分治，详见 `shared/features/object-storage-switch.md`。
 
-因此**唯一存在的凭据是反向的**：Runner 持 `GATEWAY_TOKEN`（bearer）连 hub 网关。⚠️ 两点须知道：
+因此**唯一存在的凭据是反向的**：Runner 持 **per-target 凭据**（bearer）连 hub 网关。凭据生命周期（RUNNER-ENROLL-ONLY-2026-12-16）：
 
-1. 该 token 是**全局共享**的（`internal/config/config.go`：*"shared secret Runners present as a Bearer token"*），**不是 per-target**；目标身份由 Runner **自报的 `name`** 决定（`internal/gateway/gateway.go`）。
-2. 故"身份认证"在这一层**偏弱，不是安全性的来源**。现有安全性来自两处：① **平台无入站路径**（对目标零攻击面）；② **集群侧 k8s RBAC 最小权限**（[runner 实现 Story §4.4](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/runner/STORY-runner-implementation.md)：hub 为每个"组件 × 环境"签发 `RoleBinding`，Runner SA 只碰该组件命名空间）。
+1. **签发**：console 注册 target 后经 `POST /targets/:id/join-bundle` 取一次性 enroll token（24h 单次）→ 随 helm 部署注入 `SDP_ENROLL_TOKEN`。
+2. **首拨换发**：runner 首拨消费 enroll token，hub 原子换发 per-target 凭据（101 响应头 `X-SDP-Runner-Credential`）落库 `runner_credential`；runner 落盘 0600。
+3. **自续期**：hub 周期轮换（`GATEWAY_CREDENTIAL_ROTATION`，默认 24h）经 WS 帧 `credential_rotate` 下发新凭据，旧值驻留宽限列 `credential_prev`；runner 落盘后回 `credential_ack`（指纹配对）清宽限——丢帧/落盘失败不失联（宽限回查放行 + 补推）。
+4. **身份源**：目标身份 = 服务端按凭据反查（`GetByCredential`），自报 `X-Target-Name` 仅一致性断言；共享 `GATEWAY_TOKEN` 与首连自注册已摘除。
+5. 现有安全性另来自两处：① **平台无入站路径**（对目标零攻击面）；② **集群侧 k8s RBAC 最小权限**（[runner 实现 Story §4.4](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/runner/STORY-runner-implementation.md)：hub 为每个"组件 × 环境"签发 `RoleBinding`，Runner SA 只碰该组件命名空间）。
 
 ### 9.2 关系与不变式
 
@@ -584,7 +588,7 @@ targets ──1:N──▶ environments   (environments.target_id，NOT NULL)
 
 | 通道 `access` | 目标类型 | 发起方 | 凭据归属 | 今天是否存在 |
 | --- | --- | --- | --- | --- |
-| `agent` | `k8s` | 目标集群内 Runner **出站回连** | 目标侧（Runner 持 `GATEWAY_TOKEN`）；**hub 零凭据** | ✅ 已实现（§9.1） |
+| `agent` | `k8s` | 目标集群内 Runner **出站回连** | 目标侧（Runner 持 per-target 凭据，§9.1）；**hub 零凭据** | ✅ 已实现（§9.1） |
 | `kubeconfig` | `k8s` | **hub 出站**直连 apiserver | **hub 侧** | ⚠️ **模型与凭据层已落地**：`targets.target_kind`、`credentials` 表（AES-GCM 信封加密）、`environments.access=kubeconfig` 均入 AutoMigrate；hub 仍零 `client-go`，直连**执行**由 runner 承担（exec 路径，见上 `agent_ops` 一节） |
 | `ssh` | `host` | **hub 出站**直连主机 | **hub 侧** | ⚠️ **仅模型层落地**：`environments.access=ssh`、`credentials` 表与 `EnvAccessConfig.SSH*` 已落；**SSH 直连拨号未做** |
 
@@ -600,7 +604,7 @@ targets ──1:N──▶ environments   (environments.target_id，NOT NULL)
 | 执行命令 | Job 容器内 | hub 建 Job 容器内 | **远程命令 / 脚本** |
 | 工作区 | EmptyDir 卷 | EmptyDir 卷 | **目标主机上的临时目录** |
 | 隔离边界 | ns + SA + RoleBinding | ns + SA + RoleBinding | **无**（SSH 用户身份即边界） |
-| 凭据方向 | 目标 → 平台（`GATEWAY_TOKEN`） | **平台 → 目标** | **平台 → 目标** |
+| 凭据方向 | 目标 → 平台（per-target 网关凭据） | **平台 → 目标** | **平台 → 目标** |
 
 **三通道互补，不互相替代**：
 
@@ -691,7 +695,7 @@ exec 的两条执行路径（runner `internal/agentops`）：`agent` access 用 
 **落地前置（三个，缺一不可）**
 
 1. `Target.AgentVersion` 要有**写入点**（runner 在握手 / 心跳里上报版本）。
-2. **per-target 凭据 / 身份**：现网关 `GATEWAY_TOKEN` 是**全局共享**（§9.1），无法给新装 runner 单独发身份。✅ **`POST /targets/:id/enroll-token` 已落地**：`target/handler/target.go:36` 注册路由、`target/service/target.go` `GenerateEnrollToken`（:91-104）签发一次性令牌（24h 过期，落 `targets.enroll_token` / `enroll_token_expire_at`，明文仅回显一次）。
+2. **per-target 凭据 / 身份**：✅ **整链已落地**：签发 `POST /targets/:id/enroll-token`（一次性令牌，24h 过期，落 `targets.enroll_token` / `enroll_token_expire_at`，明文仅回显一次）→ 首拨 `ConsumeEnrollToken` 换发 per-target 凭据落 `runner_credential` → WS 凭据轮换帧自续期（宽限列 `credential_prev` 兜底）；共享 `GATEWAY_TOKEN` 已摘除（§9.1、RUNNER-ENROLL-ONLY-2026-12-16）。
 3. hub 需引入 **k8s 客户端能力**（现 `go.mod` 里 `k8s.io/*` 全是 `// indirect`、代码内零 `clientcmd` / `rest.Config`）——这是**控制面边界扩张**，已随本裁定一并批准。
 
 ### 9.10 版本矩阵（`package-versions` ConfigMap，**二次裁定**）

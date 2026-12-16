@@ -45,6 +45,10 @@
 
 ## O-33 网关共享 token + per-target 身份缩窄（F1.1 / §9.9）
 
+**状态（2026-12-16）：本项被超越缩窄版的整链执行收口**——用户裁定按唯一产品流程执行（`plans/RUNNER-ENROLL-ONLY-2026-12-16.md`）：共享 `GATEWAY_TOKEN` 与 auto-enroll 整体摘除（比缩窄版的「白名单限制自动注册」更进一步——自动注册不复存在），WS 鉴权收敛双态 + 凭据轮换自续期（宽限列 + 指纹 ack）。原「缩窄版代码改动点 1–3」（X-Enroll-Token 头 / per-target 随机 authToken / vendor 白名单）随 shared 分支摘除一并作废，无需实施。行为规格现状见 [runner/features/per-target-auth.md](../runner/features/per-target-auth.md) §11；真集群 E2E 回归留守 `plans/PLANS.md` #33。
+
+**以下为历史裁定记录（保留）**
+
 **目标**：消除「所有 runner 共享同一 `TARGET_AUTH_TOKEN`、可冒名未注册 / 他人 target」的横向移动风险；先做**缩窄版**（强制 enroll token + 自动注册仅限可信 vendor/region），全量 per-target 密码学身份留后续。**已实现的三态鉴权部分见 [runner/features/per-target-auth.md](../runner/features/per-target-auth.md)**。
 
 **现状 / 证据**（2026-12-16 复核）：三态鉴权已落地，evidence 现移至 runner `cmd/runner/main.go:76-106`（legacy 共享 token 兜底 / `SDP_ENROLL_TOKEN` 一次性 enroll bootstrap / `WithEnrollInfo(vendor, region)`）+ `pkg/connector/client.go:51-55`（enroll 换凭据落盘，此后 legacy token）+ hub `internal/target/`（`EnrollToken` 签发 `handler/target.go:64`、一次性消费 `BurnEnrollToken`）。本项「缩窄版」仍为**加法未落地**：`deployment-runner.yaml:62` `TARGET_AUTH_TOKEN` 仍为 chart 单值跨所有 runner 共享（已支持 `target.authTokenRef` Secret 引用变体，但仍非 per-target 随机化），ADR-0001 的 per-target enroll-token **绑定仅部分落地**（消费侧已就；**签发侧强制 + vendor/region 白名单未做**——hub `target/service/target.go:98 Enroll` 对 vendor/region 无白名单校验，直接落库）。

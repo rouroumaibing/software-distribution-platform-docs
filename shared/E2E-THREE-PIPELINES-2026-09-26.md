@@ -25,7 +25,7 @@
 | console | `http://localhost:8082`（NodePort 30081）/ `https://localhost:8443`（ingress 自签） |
 | runner | target `local-dev`，出站 WS 回连 hub `/gateway/ws` |
 | 本地 registry | `localhost:5000`（kind 节点 containerd mirror 指向它） |
-| 鉴权 | `SKIP_AUTH=1`（Keycloak API 鉴权旁路；**注意 GATEWAY_TOKEN 仍生效**，见 §7 gotcha） |
+| 鉴权 | `SKIP_AUTH=1`（Keycloak API 鉴权旁路；runner WS 走 per-target 凭据链，见 §7 gotcha） |
 | 版本 | v0.0.1（三仓镜像 + helm values） |
 | 测试素材 | `localhost:5000/sdp-builder:test`（alpine+git+tar，example 源码烧入）、`localhost:5000/kubectl:1.30`（宿主 kubectl 打包）、`localhost:5000/nginx:v0.0.1`（example make 出的镜像） |
 
@@ -121,7 +121,7 @@ G-9 修复前，部署场景用 **Build 任务 + kubectl 镜像 + 内嵌 manifes
 
 1. `nohup ./deploy-local.sh &` 会被会话回收杀死（log 0 字节）→ 必须以前台阻塞方式或托管后台任务跑。
 2. console 镜像构建：vite 清 `output/dist/assets`（63 文件）触发批量删除守卫（阈值 50）→ 部署前 `find <三仓>/output -depth -delete`。
-3. `SKIP_AUTH=1` 只旁路 Keycloak API 鉴权，**不旁路 gateway token**（hub `GATEWAY_TOKEN` 仍设置）→ runner 握手需 token 匹配；未知 target 的处理见 §3.0-2：ADR-0001 起携带 `X-Target-Vendor` / `X-Target-Region` 自动建行，缺头才 404（`gateway.go:154-178`）。
+3. `SKIP_AUTH=1` 只旁路 Keycloak API 鉴权，不旁路 runner 网关鉴权：runner 握手须持 per-target 凭据（enroll token 首拨换发，宽限列兜底；RUNNER-ENROLL-ONLY-2026-12-16）。历史行为（共享 `GATEWAY_TOKEN` + vendor/region 首连自动建行）已随 ADR-0001 Superseded 摘除——未知 target 一律 401，需先经 console/join-bundle 注册。
 4. hub 无 `/api/v1/health` 路由（404 正常）；探活用 `GET /api/v1/targets`。
 5. `docker.io/bitnami/kubectl:1.30` tag 不存在。
 6. kind 节点仅 mirror `localhost:5000`，裸名镜像（G-7）一律拉不动。

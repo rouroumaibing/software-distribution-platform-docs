@@ -23,7 +23,7 @@ hub 新增 `POST /api/v1/targets/:id/join-bundle`（用户 RBAC，与 target 管
 | `gatewayUrl` | hub 配置 `HUB_PUBLIC_URL` + `/gateway/ws` | 网关对外地址（URL 契约两态：集群外用网关地址 / 集群内用 svc 地址） |
 | `apiBaseUrl` | `HUB_PUBLIC_URL` | REST 下载/上传基址 |
 | `caPem` / `caFingerprint` | hub 进程读 `HUB_TLS_CA_FILE`（默认与 server 证书同目录 `ca.crt`） | fingerprint = RFC7469 SPKI SHA256（kubeadm 同款格式 `sha256:<hex>`），供目标机自校验完整性 |
-| `enrollToken` | 复用 §9.9 `GenerateEnrollToken`（24h 单次） | per-target 引导凭据；消费端 = per-target WS 鉴权链（演进中），当前 runner 侧仍走 ADR-0001 自注册 + 共享 `GATEWAY_TOKEN` |
+| `enrollToken` | 复用 §9.9 `GenerateEnrollToken`（24h 单次） | per-target 引导凭据；runner 首拨消费换发 per-target 凭据（101 响应头），此后 WS 轮换帧自续期 |
 | `runnerVersion` | 包版本矩阵（§9.10） | 与 `/targets/:id/install` 编排一致 |
 
 消费方与消费路径：
@@ -55,13 +55,13 @@ bootstrap 悖论直接否决：enroll 经网关 TLS，目标机连 enroll 前就
 
 ### 与 ADR-0001 / §9.9 的关系
 
-互补不冲突，且是 ADR-0001 §5 遗留的收口第一步：ADR-0001 解决"target 不存在时自动建行"（凭据 = 共享 `GATEWAY_TOKEN`）；本 ADR 解决"安装数据怎么可靠到达目标机"（凭据 = 用户 RBAC 铸发 per-target enrollToken）。演进路径：join-bundle v1（安装数据单源化）→ per-target WS 鉴权链落地后 enrollToken 被消费 → 共享 token 收敛为纯引导凭据（ADR-0001 §5 的终态）。
+互补不冲突：ADR-0001 曾解决"target 不存在时自动建行"（凭据 = 共享 `GATEWAY_TOKEN`，已随 per-target 收敛摘除）；本 ADR 解决"安装数据怎么可靠到达目标机"（凭据 = 用户 RBAC 铸发 per-target enrollToken）。演进路径已走完：join-bundle v1（安装数据单源化）→ per-target WS 鉴权链落地 → enrollToken 被消费 → per-target 凭据 + WS 轮换自续期成为唯一机器身份（RUNNER-ENROLL-ONLY-2026-12-16）。
 
 ## 3. 安全边界
 
 - join-bundle 走用户 RBAC（Keycloak → hub 权限权威），与 target 管理/`install` 编排同层；**不是**机器凭据通道。
 - `caPem` 是公开物（公钥证书），经鉴权 API 下发的意义是**完整性由已信任通道保证**，非保密；fingerprint 供目标机侧二次自校验（kubeadm 语义）。
-- `enrollToken` 沿用 §9.9 语义：单次、24h、明文只返回一次；在 per-target 鉴权落地前它只是预留凭据，不参与当前 WS 鉴权。
+- `enrollToken` 沿用 §9.9 语义：单次、24h、明文只返回一次；runner 首拨消费后换发 per-target 凭据（101 响应头 `X-SDP-Runner-Credential`），凭据由 hub 经 WS 凭据轮换帧周期自续期（宽限列兜底），是 runner 的唯一机器身份（RUNNER-ENROLL-ONLY-2026-12-16）。
 - `HUB_PUBLIC_URL` 未配置或 hub 明文部署（无 CA）时端点返回 501 + 明确原因，禁止静默降级。
 
 ## 4. 更新生命周期的边界
@@ -77,6 +77,12 @@ runner **二进制升级不走安装 API**：走既有 WS 通道下发（`agent_
 
 ## 6. 遗留
 
-- enrollToken 消费端仍未接（per-target WS 鉴权链，ADR-0001 §5 同款遗留）。
 - 云上网关公网证书（Web PKI 信任锚）未实施——本地 kind 仍自签，外部主机 join 验证走 caPem 内嵌路径。
 - join-bundle 未含 runner 二进制分发地址（下载源/镜像），装包仍由装机管线决定；如后续要平台托管安装包，扩 `runnerDownloadUrl` 字段。
+
+## 7. 变更历史
+
+| 日期 | 变更 |
+| --- | --- |
+| 2026-10-22 | 首次采纳：join-bundle API 落码（§1–§5）。 |
+| 2026-12-16 | §3/§6 按现状更新：enrollToken 消费端已落地（per-target WS 鉴权链 + 凭据轮换自续期）；共享 `GATEWAY_TOKEN` 与 ADR-0001 自注册摘除，join-bundle 成为唯一注册入口。详见 `plans/RUNNER-ENROLL-ONLY-2026-12-16.md`。 |

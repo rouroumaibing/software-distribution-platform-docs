@@ -1,6 +1,6 @@
 # ADR-0001：Runner 首连自注册（bootstrap-on-first-connect）
 
-- 状态：已采纳
+- 状态：Superseded（2026-12-16 用户裁定：per-target 凭据成为唯一机器身份，共享 `GATEWAY_TOKEN` 与首连自注册路径整体摘除，见 `plans/RUNNER-ENROLL-ONLY-2026-12-16.md`；行为规格现状见 `runner/features/per-target-auth.md` §11）
 - 关联：`DATA-MODEL.md` §9.9（enroll-token 引导，**消费端留守 queued**，§16.5 裁定）、`API-REFERENCE.md`「网关鉴权偏弱」⚠️ 标注、pytest 部署用例 target 注册段
 - 落码：hub `internal/gateway/gateway.go` ServeWS + `internal/target/service/target.go` Enroll；runner `pkg/connector/client.go` WithEnrollInfo + `cmd/runner/main.go` TARGET_VENDOR/TARGET_REGION
 
@@ -62,3 +62,10 @@
 
 - runner 卸载后 target 不自动 GC（保留：target 是运维可见资源，删被环境引用的目标本就有 FK 限制）。
 - API-REFERENCE「网关鉴权偏弱」⚠️ 仍成立：per-target 身份未实现，本次只解决"注册自动化"，目标身份仍是自报 `X-Target-Name` + 共享 token。
+
+## 6. 变更历史
+
+| 日期 | 变更 |
+| --- | --- |
+| 2026-10 | 首次采纳：bootstrap-on-first-connect（方案 A），共享 token + vendor/region 首连自注册落码。 |
+| 2026-12-16 | 状态改 Superseded：per-target 凭据成为唯一机器身份（enroll token 首拨换发 + WS 凭据轮换帧自续期），共享 `GATEWAY_TOKEN` 与 auto-enroll 分支从 hub/双 chart 整体摘除；§1–§5 保留为历史裁定记录。详见 `plans/RUNNER-ENROLL-ONLY-2026-12-16.md`。 |
