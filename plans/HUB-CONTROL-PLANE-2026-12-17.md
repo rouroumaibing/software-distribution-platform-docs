@@ -1,6 +1,6 @@
 # hub 唯一控制面设计（推翻裁决 1 / 作废 EXEC-CONTROL-CHANNEL）
 
-> 状态：**已裁决（2026-12-17），S1/S2-a/S2-b/S3/S4 已落地（S3 hub commit `3bc1f96`）；S5/S6 待续**。本文修订 `RUNNER-INHUB-EXECUTOR-2026-12-17.md` 的裁决 1（DAG/CR 归属），并作废 `EXEC-CONTROL-CHANNEL-2026-12-17.md`。设计措辞与结构依据 software-story-design。
+> 状态：**已裁决（2026-12-17），S1/S2-a/S2-b/S3/S4/S5-hub/S6 已落地；runner 侧 agent 资产待整体下线**。本文修订 `RUNNER-INHUB-EXECUTOR-2026-12-17.md` 的裁决 1（DAG/CR 归属），并作废 `EXEC-CONTROL-CHANNEL-2026-12-17.md`。设计措辞与结构依据 software-story-design。
 
 ## 1. 设计目的
 
@@ -215,3 +215,5 @@ stateDiagram-v2
 | 2026-12-17 | 裁决：vm 场景 `task.Image` 无语义，ssh + 脚本；目标缺工具导致脚本非 0 退出即 Failed，平台不补全不兜底。前端字段过滤另立 #42 / console#3 | 用户明确 vm 执行语义与失败边界；前端不应暴露无效配置项 |
 | 2026-12-17 | S2-b/S4 实施收口：段结束帧必须经 dispatch 行状态 CAS 才能推进；重复帧落不同 hub 副本时只有赢家删除底座 Job 并入队续跑段 | 多副本 gate 要求；本地 mutex 只防同进程重入，无法防跨副本双入队 |
 | 2026-12-17 | S3 落地（hub commit `3bc1f96`）：灰度归职责拆为"用户 release task 部署版本 / hub poller 观测+决策+patch 权重"；hub `internal/rollout` 以 client-go Get/Patch 替代 controller-runtime watch，`RolloutCoordinator` 把 canary 快照写回 `rollout_runs`、终态映射回 task_run 并 `Advance`；run 取消/重跑经 `StopRollouts` 停 poller | 用户要求从第一性原理定位灰度 workload 归属：旧 controller 把"部署版本"与"切流状态机"职责错配；新架构下平台不代造用户负载，只观测既有 canary/stable workload。S4 写死 `RolloutSpec: nil` 后灰度链路必须重接 |
+| 2026-12-17 | S5-hub 落地（用户边界：hub 侧单独处理、runner 后续直接下线、重点是闭环验证）：gateway 包/WS/claim 路由与 handlers/liveness/rotation 装配物理删除（`ef57db3`），executor 无条件启用且缺 EXEC_IMAGE/集群身份 Fatal，config 开关字段删除，noOpDispatcher 把 WS 通知降级为空操作；审批超时原走 `enqueueControlJob(Approve)` 的断链改 hub 本地 `advance`（`619a237`，orchestrator 读 `ApprovalDecided&&!Approved` → ActionReject → run Failed，含端到端单测）；rollout 控制缺 driver 由回落 legacy control job 改为明确报错（`5f4568f`）。闭环核对 7 项全通过（入队/消费/回灌/审批通过+拒绝/超时/取消/重跑/灰度/清理） | D-S5-1 exec 唯一通道 + 无存量兼容；闭环是用户本轮强调的核心。残留孤儿（ClaimForTarget/DrainTarget/ClaimedJob、enqueueControlJob legacy 分支、target enroll 资产、console agent 资产）随 runner 下线统一清理，当前不可达、不影响闭环 |
+| 2026-12-17 | S6 落地：pytest environment `envType:"dev"` → `type:"test"`（4 文件，hub 值域 test\|production），提交 `25452e5`；console 无 environment envType、contract:check PASS | 裁决6 `environments.env_type`→`type` + 值域收紧；console 侧 envType 均为 target 字段（kubernetes\|vm），保留不动 |
