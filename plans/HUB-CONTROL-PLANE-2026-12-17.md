@@ -1,6 +1,6 @@
 # hub 唯一控制面设计（推翻裁决 1 / 作废 EXEC-CONTROL-CHANNEL）
 
-> 状态：**已裁决（2026-12-17），待实施**。本文修订 `RUNNER-INHUB-EXECUTOR-2026-12-17.md` 的裁决 1（DAG/CR 归属），并作废 `EXEC-CONTROL-CHANNEL-2026-12-17.md`。设计措辞与结构依据 software-story-design。
+> 状态：**已裁决（2026-12-17），S1/S2-a/S2-b/S3/S4 已落地（S3 hub commit `3bc1f96`）；S5/S6 待续**。本文修订 `RUNNER-INHUB-EXECUTOR-2026-12-17.md` 的裁决 1（DAG/CR 归属），并作废 `EXEC-CONTROL-CHANNEL-2026-12-17.md`。设计措辞与结构依据 software-story-design。
 
 ## 1. 设计目的
 
@@ -214,3 +214,4 @@ stateDiagram-v2
 | 2026-12-17 | 修订：明确"底座协调 Job → 连目标 → 目标侧一次性执行体"三层模型；k8s 的构建/测试/部署 task 全部落目标集群 task Job，vm 全部场景走 ssh 脚本；零侵入定义收敛为"零 CRD/CR/常驻组件/agent/长连接"，一次性 task Job 不算侵入 | 用户指出底座不应运行构建/测试负载，且 k8s 目标不止部署场景；原"底座拓扑执行 task"与"目标零平台 Job"两处表述互相矛盾 |
 | 2026-12-17 | 裁决：vm 场景 `task.Image` 无语义，ssh + 脚本；目标缺工具导致脚本非 0 退出即 Failed，平台不补全不兜底。前端字段过滤另立 #42 / console#3 | 用户明确 vm 执行语义与失败边界；前端不应暴露无效配置项 |
 | 2026-12-17 | S2-b/S4 实施收口：段结束帧必须经 dispatch 行状态 CAS 才能推进；重复帧落不同 hub 副本时只有赢家删除底座 Job 并入队续跑段 | 多副本 gate 要求；本地 mutex 只防同进程重入，无法防跨副本双入队 |
+| 2026-12-17 | S3 落地（hub commit `3bc1f96`）：灰度归职责拆为"用户 release task 部署版本 / hub poller 观测+决策+patch 权重"；hub `internal/rollout` 以 client-go Get/Patch 替代 controller-runtime watch，`RolloutCoordinator` 把 canary 快照写回 `rollout_runs`、终态映射回 task_run 并 `Advance`；run 取消/重跑经 `StopRollouts` 停 poller | 用户要求从第一性原理定位灰度 workload 归属：旧 controller 把"部署版本"与"切流状态机"职责错配；新架构下平台不代造用户负载，只观测既有 canary/stable workload。S4 写死 `RolloutSpec: nil` 后灰度链路必须重接 |
