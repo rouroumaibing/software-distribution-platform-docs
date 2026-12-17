@@ -44,6 +44,26 @@ Job 与其 task-scoped Secret 同名 `sdp-exec-<jobID>`，清理路径恒为一�
 
 **Job 容器**：单容器 `executor`，镜像 = `EXEC_IMAGE`（hub 启动必填，缺失 Fatal），无 command/args——镜像 ENTRYPOINT 即执行体。`BackoffLimit=0`、`RestartPolicy=Never`、`TTLSecondsAfterFinished=3600`（兜底，正常路径由 executor 显式删除）。
 
+**Job 模板**（ConfigMap `sdp-exec-job-template`，chart 随装）：hub executor 每次拉起 exec Job 读取其 `template` 键，解析后只改写执行契约字段再提交。运维调整 pod 形态（resources / nodeSelector / tolerations / imagePullSecrets / `serviceAccountName` / 安全上下文 / 附加 env、卷）改模板即可（`kubectl edit` 或 helm `execJob.*` values），不改 hub 代码。
+
+executor 接管、模板不可覆盖的字段：
+
+| 字段 | 处理 |
+| --- | --- |
+| `metadata.name / namespace / labels` | 改写为 `sdp-exec-<jobID>` + 执行标签（Job/Secret 配对键 + 回收选择器） |
+| `spec.selector / manualSelector` | 出现即拒绝 launch |
+| `spec.completions / parallelism` | 强制 1/1，非 1 拒绝 |
+| `spec.backoffLimit` | 强制 0（重试归 hub，k8s 侧重跑会重复消费 per-run token） |
+| `spec.ttlSecondsAfterFinished` | 强制 3600 |
+| `spec.template.spec.restartPolicy` | 强制 Never |
+| `containers[0].name / image / imagePullPolicy` | 改写为 `executor` / `EXEC_IMAGE` / IfNotPresent |
+| `containers[0].env` 中 6 个 `SDP_*` 契约项 | 剥掉模板同名项后追加，保证唯一 |
+| 名为 `conn` 的卷与挂载 | 替换为任务级 Secret 挂载 |
+
+ConfigMap 不存在 → 用内置默认形状（与 chart 默认模板等价）；ConfigMap 存在但非法（非 Job / 无容器 / 含冲突契约字段）→ launch 失败并在 dispatch 行记录解析错误，不静默回退；读取 ConfigMap 的 API 错误（如 RBAC 回退）同样上抛。
+
+**hub 集群 RBAC**（chart `execRbac`，默认启用）：hub Deployment 挂 ServiceAccount `hub`，Role `hub-exec` 授予本命名空间内 `batch/jobs` 的 create/delete/get/list/watch、`secrets` 的 create/delete/get/list、ConfigMap `sdp-exec-job-template` 的 get。exec Job pod 自身身份由模板 `serviceAccountName` 决定（chart 默认 `sdp-executor`，与 hub SA 独立）。
+
 **注入 env**：`SDP_CALLBACK_BASE` / `SDP_RUN_TOKEN` / `SDP_RUN_ID` / `SDP_DISPATCH_JOB_ID` / `SDP_TARGET_ID` / `SDP_ENV_TYPE`。
 
 ### 2.4 目标侧执行
@@ -123,7 +143,8 @@ canary / stable 工作负载由用户的 release task Job 部署，hub **只观�
 
 - hub `go build / vet / test` + `gofmt`（含 `orchestrator_test.go` 决策矩阵、`callback_test.go` token 校验、`poller_test.go` 串行化）。
 - `go run ./hack/protocol-contract`：`runnerexec/api/v1alpha1` 与 `runnerproto` 快照对账 PASS。
-- helm template：`execImage` 为 required，缺失即渲染失败。
+- helm template：`execImage` 为 required，缺失即渲染失败；`execRbac.enabled=true` 渲染 SA/Role/RoleBinding 三件套且 hub Deployment 挂 `serviceAccountName`，关闭时三者均不渲染。
+- `executor` 包 `job_template_test.go`：无模板走内置默认、模板 pod 形态保留 + 契约字段改写、非法模板 / 缺 key / API 错误三种失败路径均不创建资源。
 - 真集群 E2E（kind / 云）：触发 → segment Job → 回调 → 终态；审批停车与通过；重试跳过；灰度 patch 权重。随部署窗口执行。
 
 ## 变更历史
@@ -132,3 +153,4 @@ canary / stable 工作负载由用户的 release task Job 部署，hub **只观�
 | --- | --- | --- |
 | 2026-12-17 | 初版：exec 执行模型 / 运行态状态机 / 灰度观测三主题合并落档，内容以 hub `7707860` 落码行为为准 | runner 仓退役（Archive），原 plans 草案（RUNNER-INHUB-EXECUTOR / HUB-CONTROL-PLANE）删除，既成事实迁入 feature |
 | 2026-12-17 | §2 执行通道成为 dispatch_jobs 唯一写入语义：消除 `execEnabled` 双轨开关与其寄生面（Dispatcher 接口 / `tryDeliver` / `DrainTarget` / `ClaimForTarget` / pending 投递泵 / lost-delivery reaper / `MarkPending` attempts 回滚 / `ListDueRetry` / `ListPendingByTarget`）；`ListPendingExec` 直领到期 `failed` 行（`pending OR (failed AND next_retry_at <= now)`），`failed` 不再是吸收态；`execKindFor` fail-fast，`enqueueDispatch` 成为唯一写入点（Trigger / Redispatch / enqueueSegment 三上游统一 stamp `exec_kind` + 重铸 token，mint 失败即拒绝入队）；approve / rollout / rerun / cancel / 审批超时五类控制指令不再入队，全部收口为 hub 本地 `advance()`；`EXEC_TIMEOUT` 1800s→120s（只覆盖 launch 两步 API 调用的崩溃窗口，`executor.New` 兜底同步 2m） | runner 仓退役后 WS 投递面无执行者：`execEnabled=false` 分支写控制行但无消费者，四个症状（控制行卡 pending / exec 行 failed 卡死 / 双 reaper 竞争 / `exec_kind=""` 孤儿行）同源于开关寄生 + 一表两语义，收口为消除开关而非逐个修补 |
+| 2026-12-17 | §2.3 exec Job 从代码直构改为 ConfigMap 模板渲染：chart 新增 `sdp-exec-job-template`（默认内容 = 内置形状），executor 解析后只改写契约字段；ConfigMap 缺失走内置默认、非法即 launch 失败不回退。同批补 hub 集群 exec RBAC（SA `hub` + Role `hub-exec` + RoleBinding，Deployment 挂 SA），chart 直装不再 403 | exec Job 形态（资源 / 调度 / 拉取凭据 / SA）此前全部硬编码，调整需改代码发版；hub chart 无任何 RBAC，直装环境 executor 创建 Job/Secret 被 default SA 拒绝（hub#43） |
