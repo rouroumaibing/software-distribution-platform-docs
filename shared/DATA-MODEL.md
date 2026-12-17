@@ -422,14 +422,14 @@ environment_groups ──1:N──▶ environments  (environments.group_id，可
 | 删环境 | 允许，但**删除前须告知**该环境上的配置覆盖行数 | `component_configs.environment_id` 现为 `ON DELETE CASCADE`，**会静默删**（见 DELETE-CONTRACT §6.3 ⑧） |
 | 删组件 | 分组应随之消失 | ⚠️ 组件是**软删**，`ON DELETE CASCADE` **不触发**（见 DELETE-CONTRACT §6.2 机制①）→ 须服务层显式级联软删 |
 
-### 8.5 与 `env_type` 的区别（勿混淆）
-| | `environments.env_type` | `environment_groups` |
+### 8.5 与 `type` 的区别（勿混淆）
+| | `environments.type` | `environment_groups` |
 | --- | --- | --- |
-| 语义 | **平台级策略标记**（`test` / `production`） | **用户自定义归类**（"类生产""预发"） |
-| 谁定义 | 平台（0002 追加，`check in ('test','production')`） | 用户 |
+| 语义 | **平台级策略标记**（`test` / `production`，create/update 值域校验强约束） | **用户自定义归类**（"类生产""预发"） |
+| 谁定义 | 平台 | 用户 |
 | 影响执行行为 | 是（如生产环境强审批） | 否（纯组织语义） |
 
-两者**正交**。原型里的"类生产 / 生产"是**分组**，不要与 `env_type` 合并；UI 文案应避免同名造成误读。
+两者**正交**。原型里的"类生产 / 生产"是**分组**，不要与 `type` 合并；UI 文案应避免同名造成误读。环境的目标类型判别在 `targets.env_type`（`kubernetes` / `vm`），与环境的 `type` 档位正交，console 文案须区分"目标类型"与"环境档位"。
 
 ### 8.6 折叠状态不落库
 分组的折叠/展开（原型 `S.collapsedGroups`）是**用户级 UI 偏好**，非组件级数据 → 不进入 `environment_groups`。落点：前端 localStorage（或未来的 per-user preference 表），避免组件数据被个人偏好污染。
@@ -456,7 +456,7 @@ environment_groups ──1:N──▶ environments  (environments.group_id，可
 **未变（仍然有效）**：
 - §8.2 的 DDL 方案（新表 `environment_groups` + `environments.group_id` **可空**）——⚠️ **仅方向有效**（修正）：落地模型为 `Name` / `Description` / `OrderIndex`（`internal/environmentgroup/models/environment_group.go:12-18`），**无** §8.2 DDL 中的 `key` 列、`(component_id, key)` 唯一约束与 `display_order`（排序列为 `order_index`），§8.2 DDL 仅作历史示意；
 - §8.4 的"组内有环境则 `409 + {reasons}` 拒绝 / 组内空则允许硬删"；
-- §8.5 的 `env_type`（平台策略标记）与分组**正交，不合并**；
+- §8.5 的 `type`（平台策略标记）与分组**正交，不合并**；
 - §8.6 的折叠状态**不落库**（用户级 UI 偏好）。
 
 **关联 backlog**：`STORY-BACKLOG.md` B-13（环境分组落库）、B-14（config_history 快照列）、B-15（stages/templates 标记与入口校验）、B-16（artifacts 治理）。

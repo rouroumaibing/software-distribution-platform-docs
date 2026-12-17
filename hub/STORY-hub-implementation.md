@@ -236,7 +236,7 @@ CREATE TABLE environments (
   component_id uuid NOT NULL REFERENCES components(id),
   key varchar(64) NOT NULL, name varchar(128) NOT NULL,
   target_id uuid NOT NULL REFERENCES targets(id),
-  env_type varchar(16) NOT NULL DEFAULT 'test',      -- test|production
+  type varchar(16) NOT NULL DEFAULT 'test',          -- test|production (create/update 校验)
   namespace varchar(128) NOT NULL,
   created_at timestamptz, updated_at timestamptz
 );
