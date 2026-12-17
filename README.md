@@ -10,7 +10,7 @@
 | ----------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------ | ------------- |
 | `software-distribution-platform-console`  | <https://github.com/rouroumaibing/software-distribution-platform-console> | 前端控制台（Vue3 + Pinia + Vue Router + OIDC/Keycloak） | 本库 `console/` |
 | `software-distribution-platform-hub`      | <https://github.com/rouroumaibing/software-distribution-platform-hub>     | 控制面 / 领域模型 / 数据模型 / API（Go）                      | 本库 `hub/`     |
-| `software-distribution-platform-runner`   | <https://github.com/rouroumaibing/software-distribution-platform-runner>  | 执行器（接收 hub 下发 → k8s CRD → 任务执行 → 状态回写）           | 本库 `runner/`  |
+| `software-distribution-platform-runner`（**已 Archive**） | <https://github.com/rouroumaibing/software-distribution-platform-runner> | 原执行器仓；exec 闭包已迁入 hub `internal/runnerexec/`，不再独立维护 |
 | `software-distribution-platform-docs`（本库） | <https://github.com/rouroumaibing/software-distribution-platform-docs>    | 设计文档单一真相源                                        | ——            |
 | `software-distribution-platform-example`   | <https://github.com/rouroumaibing/software-distribution-platform-example> | 案例库（示例软件构建与部署样例；可经平台发布，也可直接 k8s 部署）          | 独立仓库，本库不纳入    |
 
@@ -26,14 +26,13 @@
 | ---------------- | ------------------------------------------------------------------------- | ------------ |
 | `console/`       | <https://github.com/rouroumaibing/software-distribution-platform-console> | 前端代码仓库       |
 | `hub/`           | <https://github.com/rouroumaibing/software-distribution-platform-hub>     | 控制面代码仓库      |
-| `runner/`        | <https://github.com/rouroumaibing/software-distribution-platform-runner>  | 执行器代码仓库      |
 | （本库根 / `plans/`） | <https://github.com/rouroumaibing/software-distribution-platform-docs>    | 统一设计文档仓库（本库） |
 
 常用文档的 GitHub 链接：
 
 - console 设计文档：<https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/CONSOLE-UI-DESIGN.md>
 - hub 数据模型：<https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/DATA-MODEL.md>
-- runner 实现 Story：<https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/runner/STORY-runner-implementation.md>
+- hub 内置执行架构：<https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/features/exec-architecture.md>
 - hub 控制面 Story：<https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/STORY-hub-implementation.md>
 - hub Backlog：<https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/STORY-BACKLOG.md>
 - hub 下发队列 ADR：<https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/ADR-dispatch-durable-queue.md>
@@ -55,9 +54,6 @@ software-distribution-platform-docs/
 │   ├── index.md                   # hub 域入口索引
 │   ├── features/                  # hub 既成设计事实（一主题一文件）
 │   └── STORY-BACKLOG.md           # B-/C- 编号定义
-├── runner/
-│   ├── index.md                   # runner 域入口索引
-│   └── features/                  # runner 既成设计事实（一主题一文件）
 ├── shared/
 │   └── README.md                  # 跨组件文档目录（住户清单权威）
 └── plans/
@@ -71,7 +67,7 @@ software-distribution-platform-docs/
 
 > **已删档的历史计划文档**（设计信息已迁入各域文档，git 历史可查）：`UNIMPLEMENTED-MODULES-PLAN.md`（批次记录 → 钢人裁定迁 APM §12.1 / DATA-MODEL §6.6·§9.11 / DELETE-CONTRACT §6.6-5）、`PENDING-TASKS-AUDIT-2026-09-23.md`（净结论 → STATUS）、`E2E-VERIFY-PLAN.md`（P6 → DATA-MODEL §9.11）、`ACCOUNT-PERMISSION-DECISIONS.md`（D1–D6 结论 → APM §12）。旧引用中的 §x.y 编号均指删档文档章节；编号映射见 ID-INDEX.md。
 
-> **已删档的历史论证文档**（git 历史可查）：STEELMAN-ADR2-LEFTOVERS-2026-10-22（#1 已落码 → `runner/features/per-target-auth.md`；#2 → PLANS.md #29、#3 → PLANS.md #35）、UNIMPLEMENTED-ANALYSIS-2026-10-23（裁定被 2026-10-26 反转取代 → O-34~O-41 已全部落地，见 `plans/DONE.md` §1）。`old/` 目录与 `plans/STATUS.md` 均于 2026-12-08 删档：STATUS 拆分为 `PLANS.md`（未落地）+ `DONE.md`（已落地）。
+> **已删档的历史论证文档**（git 历史可查）：STEELMAN-ADR2-LEFTOVERS-2026-10-22（#1 per-target 鉴权已随 agent 通道退役；#2 → PLANS.md #29、#3 → hub#41）、UNIMPLEMENTED-ANALYSIS-2026-10-23（裁定被 2026-10-26 反转取代 → O-34~O-41 已全部落地，见 `plans/DONE.md` §1）。`old/` 目录与 `plans/STATUS.md` 均于 2026-12-08 删档：STATUS 拆分为 `PLANS.md`（未落地）+ `DONE.md`（已落地）。
 
 ## 4. 文档索引
 
@@ -103,20 +99,15 @@ software-distribution-platform-docs/
 | [hub/STORY-BACKLOG.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/STORY-BACKLOG.md)                                   | hub     | 实现 Backlog（B-01~B-21 + 补充 C-01~C-13；编号映射见 ID-INDEX.md） | ——                                                               |
 | [hub/STORY-TEMPLATE.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/STORY-TEMPLATE.md)                                 | hub     | Story 模板            | ——                                                               |
 | [hub/user-stories.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/user-stories.md)                                     | hub     | 用户故事                | ——                                                               |
-| [runner/index.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/runner/index.md) | runner  | **runner 域入口索引** | —— |
-| [runner/STORY-runner-implementation.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/runner/STORY-runner-implementation.md) | runner  | runner 实现 Story     | §4.2.3 kubebuilder 安装、§4.3 任务处理/DAG 推进、§4.4 授权边界                 |
 | [shared/BUILD-TOOLCHAIN.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/BUILD-TOOLCHAIN.md) | 跨组件 | **三组件镜像构建工具链版本要求**（containerd 路线） | §1 版本要求（nerdctl >= 2.x / buildkit >= v0.34）/ §2 build.sh 行为要点 / §3 buildkitd mirrors / §4 落地位置 |
 | [shared/README.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/README.md) | 跨组件 | **跨组件文档目录**（判据：横跨 ≥2 组件整体迁入，不拆分、不设主从；住户清单以 shared/README.md 为准） | 住户清单 / 维护纪律 / 不入住说明 |
 | [plans/PLANS.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/PLANS.md) | 跨组件 | **平台状态总览（唯一状态权威）**：已完成清单 / 未完成清单 / 刻意不做 | §1 已完成（hub/runner/console/跨组件验证）、§2 未完成（25 项，含性质与前置；云上验收专项执行清单见 `plans/CLOUD-GATE-CHECKLIST.md`）、§3 刻意不做 |
+| [hub/features/exec-architecture.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/features/exec-architecture.md) | hub | **hub 内置执行架构**：exec 执行模型 / 运行态状态机 / 灰度观测（runner 退役后现行架构） |
 | [plans/console-ui-verification-testcases.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/console-ui-verification-testcases.md) | console | **UI 验证测试用例计划**：行为交互 / 五态异常 / 视觉基线 / 业务链路 38 例，逐条步骤+判据+证据落点 | §1 覆盖与 DoD / §3~§7 用例 / §8 批次 gate / §10 已知降级点 |
-| [plans/GAP-GATEWAY-POLICY-2026-10-26.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/GAP-GATEWAY-POLICY-2026-10-26.md) | 跨组件 | 网关流量策略余量 Gap 跟踪（WS 长连 idle timeout 显式化 + 云上 ELB 健康检查探针核实；PLANS.md O-42） | §1 缺口清单 / §2·§3 方案候选 / §4 验证 gate |
-| [plans/HARBOR-REGISTRY-INTEGRATION-2026-09-28.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/HARBOR-REGISTRY-INTEGRATION-2026-09-28.md) | 跨组件 | Harbor 默认对接盘点（registry 可配置、harbor 非强制；①③收口；② Build→Harbor 留守 open） | §结论 默认 registry 全切 / §剩余 open 项 / §变更历史 |
 | [plans/HARBOR-DEPENDENCY-GAP-2026-10-20.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/HARBOR-DEPENDENCY-GAP-2026-10-20.md) | 跨组件 | 镜像仓库可替换 Gap 跟踪（设计已定；实现改点 A–D 待落实，E 已完成） | §1 Gap 定义 / §3 分层盘点 / §5 改点清单 / §7 gate 总表 |
 | [shared/ADR-0001-runner-first-connect-enrollment.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/ADR-0001-runner-first-connect-enrollment.md) | 跨组件 | Runner 首连自注册 ADR（跨 hub+runner 线协议） | —— |
 | [shared/E2E-THREE-PIPELINES-2026-09-26.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/E2E-THREE-PIPELINES-2026-09-26.md) | 跨组件 | 三流水线整体 E2E 权威记录（场景/流程/缺口 G-1~G-14） | §9 缺口修复 |
 | [shared/ADR-0002-runner-install-bootstrap.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/ADR-0002-runner-install-bootstrap.md) | 跨组件 | Runner 安装引导 ADR（join-bundle API：网关 URL + CA 信任根 + enroll token 一次性下发，安装数据收编为 hub 能力） | §2 备选方案与双向钢人 / §6 遗留项 |
-| [shared/runner-reflux-spec.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/runner-reflux-spec.md) | 跨组件 | runner→hub 执行态回流协议设计（灰度权重/产物/agent_version/通知已读）：runner 发、hub 落、console 消费 | §3–§6 各缺口设计 / §12 变更历史 |
-| [shared/install-upgrade-executor-design.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/install-upgrade-executor-design.md) | 跨组件 | agent_ops install/upgrade 执行器设计（runner 自升级 Job + hub enroll 对账，台账终态闭环） | §2 设计逻辑 / §7 变更历史 |
 | [shared/alerting-rules-design.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/alerting-rules-design.md) | 跨组件 | 集群离线告警规则设计（hub/runner 指标 → Prometheus rules → 通知流） | §3 核心数据结构/接口定义 / §5 变更历史 |
 | [shared/backup-restore.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/backup-restore.md) | 跨组件 | 备份与恢复（O-26）：制品（主）+ PG 元数据 + 证书 secrets，远端目标三形态（none/ssh/s3） | §2 备份对象与形态 / §3 远端目标 / §5 变更历史 |
 | [shared/certificate-lifecycle.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/certificate-lifecycle.md) | 跨组件 | 证书生命周期（O-27/O-29）：自签续期 + 正规 CA 替换权威步骤（公网入口替换、后端 svc 链保持自签） | §2 自签续期 / §3 正规 CA 替换 / §5 变更历史 |

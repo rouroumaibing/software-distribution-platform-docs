@@ -46,7 +46,7 @@
 - 三类默认实体删除保护（删除入口置灰 + hub 403）：[shared/features/default-entity-delete-guard.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/default-entity-delete-guard.md)
 - 组织"All 级别"作用域（All 归属显示 / 通配行展开）：[shared/features/org-all-scope.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/org-all-scope.md)
 - 权限点词表（服务 → 资源 → 动作）：[shared/features/permission-action-vocabulary.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/permission-action-vocabulary.md)
-- runner→hub 回流协议消费端（灰度快照/服务端已读游标/agent_version）：[shared/runner-reflux-spec.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/runner-reflux-spec.md)
+- 运行态消费端（运行监控 / 日志 SSE / 灰度快照）：[exec-architecture.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/features/exec-architecture.md)（hub 侧状态机与回调契约）
 
 - 左栏导航基线（方案 A：3 组 7 项，S5 条目数与资源解耦；取代各分章的「恒 5 / 恒 12」历史表述）：[CONSOLE-UI-DESIGN.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/CONSOLE-UI-DESIGN.md) §0「左栏导航基线」
 

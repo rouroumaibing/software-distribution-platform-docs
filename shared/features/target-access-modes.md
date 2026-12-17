@@ -35,3 +35,4 @@
 | 日期 | 变更 |
 | --- | --- |
 | 2026-10-26 | 首次成文：O-40 行为规格，随代码落地（迁移 0022 + service 校验，hub 31 包 gate 绿）。 |
+| 2026-12-17 | `agent` 模式退役说明：字段与三态枚举仍在（`targets.access_mode` 列、`TargetAccessModeAgent` 常量、Create/Update 校验均保留——AutoMigrate 只加不删），但 agent 模式已**无执行路径**：hub 不再接受 runner 出站回连，`EnrollToken` / `RunnerCredential` 等 agent 时代列不再被写入。现行执行路径：`env_type=kubernetes` 走 kubeconfig、`env_type=vm` 走 ssh，由 hub 拉起一次性 Job 执行（`hub/features/exec-architecture.md` §2.4）。§3「通道边界」描述的是退役前的共存形态。 | runner 仓 Archive，agent 接入模型整体退役 |

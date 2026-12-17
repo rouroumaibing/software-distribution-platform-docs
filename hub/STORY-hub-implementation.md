@@ -1,5 +1,7 @@
 # [SDP-HUB-001] [Tech Story] Hub 控制平面接线层实现（进程装配 + 长连接 + 触发/状态回写）
 
+> **退役注记**：本文件记录的是 agent 接入模型时期的实现叙事（gateway WS 长连、`GATEWAY_TOKEN`、runner 仓协议、agent_ops 等）。该模型已随 runner 仓 Archive 整体退役，相关代码路径不再存在；文件保留作历史记录，不代表现行架构。现行执行模型见 [hub 内置执行架构](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/features/exec-architecture.md)，协议类型真源 = hub `internal/runnerexec/api/v1alpha1`。
+
 > 格式依据：`docs/STORY-DESIGN/STORY-TEMPLATE.md`（融合版敏捷 Story 规范）
 > 代码位置：[software-distribution-platform-hub](https://github.com/rouroumaibing/software-distribution-platform-hub)（及 [software-distribution-platform-runner/api/v1alpha1](https://github.com/rouroumaibing/software-distribution-platform-runner/tree/main/api/v1alpha1) 共享协议）
 > 关联主规格：`design/user-stories.md` Epic 5 / Epic 7
@@ -470,7 +472,7 @@ components ─1:N─ component_role_bindings ─N:1─ component_roles（§7.3�
 
 ## 6. 后续待办（不在本 Story 范围）
 
-- ✅ **Runner 端 handler 注册**：`cmd/runner/main.go` 已注册 `MessageApplyPipelineRun`（`applyHandler.Handle`）、`MessageApproveTask`（`approveHandler.Handle`）与 `RolloutReconciler`——见 [STORY-runner-implementation.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/runner/STORY-runner-implementation.md)（SDP-RUNNER-001），本项已在本轮 Runner 实现中完成。
+- ✅ **Runner 端 handler 注册**：`cmd/runner/main.go` 已注册 `MessageApplyPipelineRun`（`applyHandler.Handle`）、`MessageApproveTask`（`approveHandler.Handle`）与 `RolloutReconciler`——见 STORY-runner-implementation.md（已删档，git 历史可查）（SDP-RUNNER-001），本项已在本轮 Runner 实现中完成。
 - ✅ **Console 页面**：服务树导航、流水线可视化编排、平台/组件权限页、**运行 DAG 监控可视化 / 灰度监控可视化均已落地**（后者见 `RunMonitorView.vue`「DAG 执行图」+ `ReleaseDetailView.vue` 金丝雀步骤器，B-01 已闭口）。（原文「仅 DAG/灰度可视化未做」系审计误判，复核更正）
 - ✅ **灰度发布补全**：`runner/pkg/canary/engine.go` 已实现金丝雀渐进发布引擎，`rollout_controller.go` 管理 stable/canary Deployment 并回填状态（含 `resolveTotalReplicas` 读取线上 stable Deployment 的 `spec.replicas`，B-06 同步落地）——见 SDP-RUNNER-001，本项已在本轮 Runner 实现中完成。
 - ✅ **实时日志流（B-02）**：`runner/pkg/logstream` 抓取 Pod 日志经 `MessageLogChunk`/`LogChunkPayload` 回流，Hub `TaskRunReconciler` 起 goroutine 落库（Epic 7 实时日志已闭环）。

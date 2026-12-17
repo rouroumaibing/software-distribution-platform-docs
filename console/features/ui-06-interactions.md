@@ -126,7 +126,7 @@
 
 - **下载**：`runApi.logs` 全量拉取 → Blob → `a[download]`，文件名 `pipelinerun-<runId>-<task>.log`。
 - **按 task 折叠**：日志面板按 task 分组折叠（默认展开失败任务、折叠成功任务；>8000 字符默认只渲染尾部 + 展开全部）。
-- **流式指示**：轮询期间 task 行显示 `● 实时` live-dot（运行活跃时显示）；「跟随刷新」开关（关闭即冻结视图便于复制）。真实权重/产物经 runner→hub 回流协议（`shared/runner-reflux-spec.md`）回流，前端不自行拼装流。
+- **流式指示**：轮询期间 task 行显示 `● 实时` live-dot（运行活跃时显示）；「跟随刷新」开关（关闭即冻结视图便于复制）。真实权重/产物经 runner→hub 回流协议（`shared/runner-reflux-spec.md`（已删档，git 历史可查））回流，前端不自行拼装流。
 
 ### 8.x.2 ⌘K 非组件资源直达
 

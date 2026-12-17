@@ -382,7 +382,7 @@
 | 连接测试 | `POST /api/v1/environments/:id/test` → 逐项 checklist | ✅ **已落地** —— `EnvironmentService.Test` / `TestReport`（配置完整性结构校验；连通性项如实返回 `skip`，hub 无出站能力），结果持久化到 env |
 | 凭据库 | `GET/POST/PUT/DELETE /api/v1/credentials`（只回 `valueSet`，不返明文） | ✅ **已落地** —— `internal/credentials`（AES-GCM 信封加密落库，列前缀 `enc:v1:`；API 仅回 `valueSet`）+ console `CredentialsView.vue`（平台管理第 3 个 Tab） |
 | kubeconfig 解析 | `POST /api/v1/credentials/parse-kubeconfig` | ✅ **已落地** —— 结构化回显 `server`/`caPresent`/`insecureSkipTLS`/`authMethod`/`currentContext`/`defaultNamespace` + `errors`（**拒绝 `exec:` 插件**） |
-| 目标注册 token | `POST /api/v1/targets/:id/enroll-token`（一次性） | ✅ **端点已落地** —— `TargetHandler.EnrollToken` / `TargetService.GenerateEnrollToken`（一次性 + 过期）。per-target 身份约束整链已落地（2026-12-16）：enroll token 首拨换发 per-target 凭据 + WS 轮换自续期，共享 `GATEWAY_TOKEN` 已摘除（`runner/features/per-target-auth.md` §11） |
+| 目标注册 token | `POST /api/v1/targets/:id/enroll-token`（一次性） | ✅ **端点已落地** —— `TargetHandler.EnrollToken` / `TargetService.GenerateEnrollToken`（一次性 + 过期）。per-target 身份约束整链已落地（2026-12-16）：enroll token 首拨换发 per-target 凭据 + WS 轮换自续期，共享 `GATEWAY_TOKEN` 已摘除（`runner/features/per-target-auth.md`（已删档，git 历史可查） §11） |
 
 > **SSH 直连仍未实现（更新）**：`POST /environments/:id/test`（逐项 checklist）与 `POST /environments/:id/exec`（校验并排队 agent 操作，执行归 runner）**端点均已注册**（hub `internal/environment/handler/environment.go:24,27`）；但 hub `go.mod` **无 `x/crypto/ssh` 依赖**，`ssh` 通道的出站直连拨号能力仍属净新增，hub 亦无 `client-go`。按层分写约定，列定义应落 `docs/shared/DATA-MODEL.md`、请求体与响应落 `docs/shared/API-REFERENCE.md`；本节只给 console 侧的消费形状。**凭据由 hub 侧持有**（§7.12.4）。
 

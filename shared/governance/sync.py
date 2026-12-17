@@ -28,7 +28,7 @@ except ImportError:
 
 BEGIN = "# @sdp-governance BEGIN (generated from docs/shared/governance/redlines.base.yaml; DO NOT EDIT)"
 END = "# @sdp-governance END"
-REPOS = ("console", "hub", "runner")
+REPOS = ("console", "hub")
 BASE_KEYS = (
     "schema_version",
     "forbidden_words",

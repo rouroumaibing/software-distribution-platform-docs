@@ -1,6 +1,6 @@
 # ADR-0002：Runner 安装引导（join-bundle API，安装数据收编为 hub 能力）
 
-- 状态：已采纳（2026-10-22 钢人论证 + 用户裁定存在无人值守安装诉求）
+- 状态：Superseded（2026-12-17：runner 仓 Archive，agent 接入模型整体退役；join-bundle API、console 安装命令弹窗、cloud-init 模板均已删除。本 ADR 保留作决策记录，不再描述现行行为。原采纳：2026-10-22 钢人论证 + 用户裁定存在无人值守安装诉求）
 - 关联：`ADR-0001-runner-first-connect-enrollment.md`（首连自注册）、`DATA-MODEL.md` §9.9（enroll-token / agent_ops 接入编排）、`GAP-BACKEND-TLS-2026-10-22` §6（audits 已清理，git 历史可查）（业界方案对比与选型）、`CERTIFICATES.md` §3（`hub-tls` secret 契约）
 - 落码：hub `internal/target/service/joinbundle.go` + `internal/target/handler/target.go`（`POST /targets/:id/join-bundle`）；console 目标页安装命令展示；runner 仓 `deploy/cloud-init-runner.yaml.tpl`
 

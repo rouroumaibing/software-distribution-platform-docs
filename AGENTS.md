@@ -13,7 +13,7 @@
 - wire 协议真源 = runner 仓 `api/v1alpha1`；hub 仓 `internal/runnerproto/` 是派生快照。对账工具 = hub 仓 `hack/protocol-contract/main.go`（设计允许的单向不对称在工具内白名单登记并写明理由）。
 - hub `docs/{docs.go,swagger.json,swagger.yaml}` 由源码注解生成且入库；freshness gate = hub `make swagger-check`。
 - runner CRD 副本一致性 = runner `make check-crds`。
-- 设计正文：`hub/index.md`、`runner/index.md`、`shared/DATA-MODEL.md`（执行模型 §6 权威在 hub）、`shared/runner-reflux-spec.md`（runner 为发送端权威）。本文件不复制规则。
+- 设计正文：`hub/index.md`、`runner/index.md`（已删档，git 历史可查）、`shared/DATA-MODEL.md`（执行模型 §6 权威在 hub）、`shared/runner-reflux-spec.md`（已删档，git 历史可查）（runner 为发送端权威）。本文件不复制规则。
 
 ## 治理权威目录（产品级）
 

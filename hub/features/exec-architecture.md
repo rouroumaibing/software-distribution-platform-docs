@@ -1,0 +1,133 @@
+# hub 内置执行架构（exec architecture）设计文档
+
+> 模块：hub `internal/executor`（执行协调）+ `internal/runnerexec`（执行体）+ `internal/run/service`（运行态状态机）+ `internal/rollout` / `internal/canary`（灰度）；代码基线：hub `main` @ `7707860`（exec 闭包迁入）。
+> 相关文档：[coordination-design.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/features/coordination-design.md)（多副本门控与选主）、[run-retry-generation.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/run-retry-generation.md)（重跑代际与 per-run token）、[target-access-modes.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/target-access-modes.md)（目标连接材料）。
+> 执行体源码真源：hub `internal/runnerexec/api/v1alpha1`（协议类型）；`internal/runnerproto` 为其快照，经 `go run ./hack/protocol-contract` 对账。
+
+## 1. 设计目的
+
+**现状**：hub 是运行态唯一状态源——流水线运行的推进、审批门、重试、取消、灰度全部以 hub 关系表（`pipeline_runs` / `task_runs` / `pipeline_approvals` / `dispatch_jobs` / `rollout_runs`）为准，不存在第二个状态持有者。执行体不常驻：hub 在自身集群内按需拉起一次性 Job，Job 容器以目标连接材料连到目标环境完成一段 DAG 后退出。目标环境零写入——不装 CRD、不建 CR、不留常驻组件。
+
+**问题**：运行态状态机需要同时满足四项约束：多副本下只有一个实例推进同一 run；审批门必须无 Job 在跑；重试必须跳过已成功任务；回调必须不可伪造。本文件描述这四项约束的落点。
+
+**目的**：定义 exec 执行模型、运行态状态机、灰度观测三者的行为契约。
+
+## 2. exec 执行模型
+
+### 2.1 角色
+
+| 角色 | 落点 | 职责 |
+| --- | --- | --- |
+| Executor | `internal/executor` | 领取 `dispatch_jobs` 行（`exec_kind` 非空的 apply 行）、拉起 Job、回收超时 |
+| JobDriver | `internal/executor/k8s_driver.go` | 把一行 `ExecutableJob` 物化为 Secret + Job |
+| 执行体 | `internal/runnerexec/execmode` | Job 容器入口（`cmd/runner/main.go` → `execmode.Run()`），按 `SDP_ENV_TYPE` 分派 kubernetes / vm |
+| CallbackHandler | `internal/executor/callback.go` | `POST /api/v1/runs/:id/exec-callback`，回灌状态、日志、段终结 |
+
+### 2.2 领取与多副本互斥
+
+`RunExecutionRound` 每轮 `ListPendingExec(batch)` 取候选行，逐行 `MarkDispatching` CAS 占坑（`RowsAffected == 0` 即他实例已赢，静默跳过）。领取后的每个终局都落标记：`MarkLaunched`（成功）/ `MarkFailed`（退避重试）/ `MarkDead`（预算耗尽）。退避从 5s 指数增长、上限 2m；`maxExecAttempts = 10`。
+
+Executor 受协调框架门控：`SetSweepGate` 使 standby 实例整轮静默跳过，接管后续跑。
+
+### 2.3 Job 物化
+
+Job 与其 task-scoped Secret 同名 `sdp-exec-<jobID>`，清理路径恒为一次删除对。
+
+**Secret 内容**（`/var/run/sdp/conn`，0400 只读挂载）：
+
+| key | 用途 |
+| --- | --- |
+| `ca.crt` | 平台 CA，回调 TLS 信任根 |
+| `payload.json` | `ApplyPipelineRunPayload` 原样：hub 指定的 CR 名/命名空间 + 已解析 DAG；容器按声明顺序执行，不重排序 |
+| `kubeconfig` | `exec_kind=kubernetes` 时必有 |
+| `ssh_hosts.json` + `ssh_key` / `ssh_password` | `exec_kind=vm` 时必有（key 与 password 至少其一） |
+
+**Job 容器**：单容器 `executor`，镜像 = `EXEC_IMAGE`（hub 启动必填，缺失 Fatal），无 command/args——镜像 ENTRYPOINT 即执行体。`BackoffLimit=0`、`RestartPolicy=Never`、`TTLSecondsAfterFinished=3600`（兜底，正常路径由 executor 显式删除）。
+
+**注入 env**：`SDP_CALLBACK_BASE` / `SDP_RUN_TOKEN` / `SDP_RUN_ID` / `SDP_DISPATCH_JOB_ID` / `SDP_TARGET_ID` / `SDP_ENV_TYPE`。
+
+### 2.4 目标侧执行
+
+- **kubernetes**：容器内以 kubeconfig 连目标集群，逐 task 建一次性 task Job（`task.Image` 为主容器，用目标资源）。目标集群不出现任何平台 CRD/CR。
+- **vm**：容器内 ssh 到目标机执行 shell 脚本，退出码 0 = 成功、非 0 = 失败。目标机缺工具即失败，平台不补全。
+
+### 2.5 回调
+
+容器以 `SDP_RUN_TOKEN`（`sdp_run_` 前缀 per-run token，兼作制品上传身份）为 Bearer，经 https POST 帧。hub **不信任容器自报身份**：中间件校验 token 作用域，且 token 自带的 RunID 必须等于路径 `:id`；status 帧的 `TargetID` / `PipelineRunName` / `PipelineRunNamespace` 由 hub 按 run 行覆写，容器声明一律丢弃。帧类型：`status_update` / `log_chunk` / `segment_done`。`segment_done` 触发段终结标记（dispatch 行清理）并推进状态机；run 终态时 `onTerminal` 钩子接管后续清理。
+
+### 2.6 退役通道（不再存在）
+
+gateway WS 长连、claim 轮询路由、`notify_jobs` 推送、`agent_op` 通道、target enroll/rotate/instance/heartbeat 均已物理删除。`internal/runnerexec/api/v1alpha1/protocol.go` 中保留的 `MessageAgentOp*` / `MessageCredential*` / `MessageHeartbeat` / `MessageNotifyJobs` 常量仅为 wire 类型对账完整性，无生产者与消费者。
+
+## 3. 运行态状态机
+
+### 3.1 读模型
+
+触发时 hub 为每个 DAG 节点种一行 `task_runs`；`ApplyStatus` 回灌 phase。`TaskState`（名称/类型/依赖/phase/重试计数/审批判定）是该行的快照，是决策唯一输入。审批判定读自 `pipeline_approvals`（审计真源）。
+
+### 3.2 决策函数
+
+`Decide(spec, states) → Decision`，纯函数，不触持久化。按 spec 声明顺序遍历，任务可运行 ⇔ 所有 `DependsOn` 均 Succeeded 且自身 Pending。
+
+| Action | 触发条件 | 调用方动作 |
+| --- | --- | --- |
+| `launch` | 存在可运行任务 | 入队一个 segment Job（`LaunchTasks` 按声明序），`ResumeFrom` = 已成功集 |
+| `wait-approval` | 审批任务到达前沿且无判定 | 停车，不拉 Job |
+| `wait-inflight` | 存在 Running 任务 | 等回调，不重拉 |
+| `approved` | 审批通过 | 审批节点标 Succeeded（不跑 Job），重新决策 |
+| `reject` | 审批拒绝 | 整 run 终态 Failed（无部分失败语义） |
+| `retry` | 任务 Failed 且 `RetryCount < MaxRetries` | 重新入队 resume Job，跳过已成功 |
+| `fail` | 重试耗尽 / 死锁（无可运行且无门） | 整 run 终态 Failed |
+| `succeed` | 全部 Succeeded | run 终态 Succeeded |
+
+审批节点通过后被归一化为 Succeeded（即便回流尚未写入），使下游依赖检查立即通过；拒绝节点不归一化，由 `firstRejected` 捕获。
+
+### 3.3 推进入口
+
+`PipelineRunService.Advance(runID)`：读取最新 apply payload → 组装 `taskStates` → `Decide` → 按 Action 执行（`enqueueSegment` / `setRunPhase`）。调用时机：触发、`segment_done` 回调、审批决定、重跑、取消、审批超时 sweep（`ApprovalExpired` 纯谓词，sweep 与人工决定经 Pending CAS 互斥）。
+
+### 3.4 取消 / 重跑 / 审批超时
+
+三者均 hub 本地终态，不经任何推送通道：取消直接置 Cancelled 并由 executor 终止在飞 Job；单任务重跑按 [run-retry-generation.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/run-retry-generation.md) 换发 token、按 `ResumeFrom` 重入；审批超时由 sweep 本地判负后 Advance。
+
+## 4. 灰度观测与控制
+
+### 4.1 角色
+
+| 角色 | 落点 | 职责 |
+| --- | --- | --- |
+| `canary.Evaluate` | `internal/canary` | 纯决策函数（CR-free `State`），语义与原 runner 引擎逐字节对齐：步进权重、健康判定、暂停/晋升/回滚 |
+| `rollout.Controller` | `internal/rollout/controller.go` | 单 rollout 单 goroutine 串行化 Advance + Control；每 tick 观察→决策→应用 |
+| `rollout.Poller` | `internal/rollout/poller.go` | 持有全部活跃 Controller，按 `ClientFactory(targetID)` 连目标集群，受协调门控 |
+
+### 4.2 观测与写入边界
+
+canary / stable 工作负载由用户的 release task Job 部署，hub **只观测 + 决策 + patch 权重**（`DeploymentWeight`），不创建工作负载。每 tick 快照写 `rollout_runs`（`SnapshotSink`），终态经 `ResultSink` 映射回 `task_run` 并触发 Advance。
+
+### 4.3 操作指令
+
+`Control(taskRunID, action)`：`pause` / `promote` / `rollback`，映射 `ControlAction` 1:1，在 Controller goroutine 内串行执行，不与 Advance 竞争。定时暂停经 `PauseStartAnnotation` 记进入时刻，到时且健康才推进。
+
+## 5. 不变量
+
+| # | 不变量 | 机制 |
+| --- | --- | --- |
+| E1 | 同一 dispatch 行最多一实例拉起 Job | `MarkDispatching` CAS + RowsAffected 门控 |
+| E2 | 审批门前无 Job 在跑 | `wait-approval` 不入队；reaper 杀 `dispatching` 超 `ExecTimeout` 的行 |
+| E3 | 回调者即持 token 者 | 按 run 行反查校验，容器自报身份不采信 |
+| E4 | resume / retry 不重复副作用 | `ResumeFrom` 携已成功集，容器跳过 |
+| E5 | 一个 rollout 的 Advance 与 Control 不交错 | Controller 单 goroutine 串行 |
+| E6 | 目标环境零平台对象 | 执行体不装 CRD、不建 CR（k8s 路径只建 task Job） |
+
+## 6. 验证 gate
+
+- hub `go build / vet / test` + `gofmt`（含 `orchestrator_test.go` 决策矩阵、`callback_test.go` token 校验、`poller_test.go` 串行化）。
+- `go run ./hack/protocol-contract`：`runnerexec/api/v1alpha1` 与 `runnerproto` 快照对账 PASS。
+- helm template：`execImage` 为 required，缺失即渲染失败。
+- 真集群 E2E（kind / 云）：触发 → segment Job → 回调 → 终态；审批停车与通过；重试跳过；灰度 patch 权重。随部署窗口执行。
+
+## 变更历史
+
+| 日期 | 变更 | 触发原因 |
+| --- | --- | --- |
+| 2026-12-17 | 初版：exec 执行模型 / 运行态状态机 / 灰度观测三主题合并落档，内容以 hub `7707860` 落码行为为准 | runner 仓退役（Archive），原 plans 草案（RUNNER-INHUB-EXECUTOR / HUB-CONTROL-PLANE）删除，既成事实迁入 feature |

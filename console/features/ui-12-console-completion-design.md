@@ -303,7 +303,7 @@ R3 的四项 B 类留守中，**#3 环境覆盖档执行**与 **#4 组件级审�
 
 ### 变更历史 · B2 / B3 最终决策（历史遗留两项）
 
-1. **B2 Build→Harbor** → 维持登记（用户拍板）：等首个真实构建推送需求出现再拍板 scope（registry 配置入口 + `REGISTRY_*` 注入 + docker login 凭据 + image 制品命名约定）。裁定写入 PLANS.md `O-22②`，设计仍存 [../plans/HARBOR-REGISTRY-INTEGRATION-2026-09-28.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/HARBOR-REGISTRY-INTEGRATION-2026-09-28.md) 作为待启动 spec。
+1. **B2 Build→Harbor** → 维持登记（用户拍板）：等首个真实构建推送需求出现再拍板 scope（registry 配置入口 + `REGISTRY_*` 注入 + docker login 凭据 + image 制品命名约定）。裁定写入 PLANS.md `O-22②`，设计仍存 ../plans/HARBOR-REGISTRY-INTEGRATION-2026-09-28.md（已删档，git 历史可查） 作为待启动 spec。
 2. **B3 canary 真流量 E2E** → 留**云上验收 gate**（用户拍板，与 FIDELITY 清单口径一致）：canary 权重回传代码侧已落地完成，剩余纯验证；不本地 kind 实跑（本地维持代码侧已验证状态）。PLANS.md `#10` 按 FIDELITY 收敛，设计仍存 [../audits/2026-archived-FIDELITY-KIND-VS-CLOUD-2026-10-09.md（audits 已清理，git 历史可查）](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/audits/2026-archived-FIDELITY-KIND-VS-CLOUD-2026-10-09.md（audits 已清理，git 历史可查）) 作为云上验收 gate 清单。
 
 ### 变更历史 · 平台遗留项全口径（R4 后无 open 的实现缺口）

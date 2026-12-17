@@ -428,7 +428,7 @@ Pending ──► Approved ──► （写入绑定，带 expires_at）
 | [shared/API-REFERENCE.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/API-REFERENCE.md) | 端点权威清单（`/api/userinfo` ✅ **已补入** —— `GET /userinfo`，`internal/permission/handler/userinfo.go`，`cmd/hub/main.go` 注册于裸 `api`） |
 | [hub/STORY-BACKLOG.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/STORY-BACKLOG.md) | C-10（平台级 RBAC 端点缺失） |
 | [console/CONSOLE-UI-DESIGN.md §7.9](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/CONSOLE-UI-DESIGN.md) | 前端权限与审批 UX |
-| [runner/STORY-runner-implementation.md §4.4](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/runner/STORY-runner-implementation.md) | 下游：runner 侧 k8s RBAC 授权边界 |
+| runner/STORY-runner-implementation.md §4.4（已删档，git 历史可查） | 下游：runner 侧 k8s RBAC 授权边界 |
 | [shared/ACCESS-CONTROL.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/ACCESS-CONTROL.md) | 平行层：可见性 + K8s RBAC 授权（L1/L2 双层角色、组织层级组、kubeconfig 签发/吊销）；**本文件 D1 组织载体已由其修订为 `/{org}/{group}` 层级模型**（见 §14 变更历史） |
 
 ---

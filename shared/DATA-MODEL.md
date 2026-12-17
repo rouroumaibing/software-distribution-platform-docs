@@ -115,17 +115,18 @@ Pipeline  ──1:N──▶  PipelineRun    (pipeline_runs.pipeline_id + target
 
 ## 6. 流水线下发与进展回收（含双向钢人论证）
 
-> 本章是 console `CONSOLE-UI-DESIGN.md` §6.0、runner `STORY-runner-implementation.md` §4.3 的落地依据。聚焦三个你点名的开放问题：① runner 怎么取任务；② 进展记在哪；③ 命令怎么跑。每个都做双向钢人论证后给推荐。
+> 本章是 console `CONSOLE-UI-DESIGN.md` §6.0 的落地依据；执行侧契约见 [hub 内置执行架构](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/features/exec-architecture.md)。聚焦三个你点名的开放问题：① runner 怎么取任务；② 进展记在哪；③ 命令怎么跑。每个都做双向钢人论证后给推荐。
 
-### 6.1 任务落地与下发机制（现状，推送模型）
+### 6.1 任务落地与下发机制（现状，exec 模型）
 
 触发 `POST /pipelines/:id/runs` → `PipelineRunService.Trigger`：
 1. 落 `pipeline_runs` 一行（Pending）+ 按 spec 种子 `task_runs`（每 DAG 节点一行，Pending）—— **"任务先落实到数据库"在 hub 侧成立**；
-2. 入队 `dispatch_jobs`（Pending）携带完整 `ApplyPipelineRunPayload`；
-3. 立即尝试下发；Runner 离线则 job 保持 Pending，重连（`DrainTarget`）/ 周期扫（`SweepPending`）重投，运行不失败（状态机见 `dispatch_job.go`）；
-4. Runner 经出站长连接收 `apply_pipeline_run` → 建 `PipelineRun` CR → 调度执行 → 每状态变更经 `status_update` 流回 → hub `ApplyStatus` 写回 `task_runs` / `pipeline_runs`。
+2. `Decide` 纯函数按 spec 声明序算出可运行任务集（`ResumeFrom` = 已成功集），入队 `dispatch_jobs`（Pending，`exec_kind` 非空）；
+3. Executor 领取 dispatch 行（`MarkDispatching` CAS，多副本唯一赢家）→ 在 hub 集群拉起一次性 Job（`sdp-exec-<jobID>`，镜像 = `EXEC_IMAGE`）；
+4. Job 容器以 task-scoped Secret 中的目标连接材料连到目标环境执行该段 DAG（k8s：kubeconfig 建 task Job；vm：ssh 跑脚本），每状态变更经 https `exec-callback` 回灌 → hub `ApplyStatus` 写回 `task_runs` / `pipeline_runs`；
+5. `segment_done` 帧触发 `Advance` 重新决策，推进下一段；审批门处停车直至 hub 侧审批决定落库。
 
-> 结论前置：你设想的"任务先落 DB、runner 按 DB 任务执行"在 **hub 侧完全满足**；差异仅在"runner 怎么拿到任务"——是 DB 直连拉取，还是 hub 推送 spec 快照。见 §6.2。
+> 结论前置：hub 表是运行态唯一状态源；不存在目标侧 CR、无常驻代理、无 WS 推送。完整契约见 [https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/features/exec-architecture.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/features/exec-architecture.md)。§6.2 / §6.3 为 exec 模型前的双向钢人论证记录，结论中「hub 推 spec 快照」的传输形态已被 exec Job + https 回调取代，数据面结论（任务先落 DB、进展记 `task_runs`、不建 `stage_runs`）仍为现行。
 
 ### 6.2 双向钢人论证①：runner 拉 DB vs hub 推 spec
 
@@ -522,7 +523,9 @@ environment_groups ──1:N──▶ environments  (environments.group_id，可
 
 ### 9.1 `targets` 是「目标侧」注册表，不是「平台自身」注册表
 
-`targets` 一行 = **一个部署在被管集群里、出站回连 hub 的 Runner Agent**（`internal/target/models/target.go` 注释：*"a matching runner Agent connects back to the hub for each row here"*；DDL 见 `migrations/0001_init_schema.sql` §5）。
+> **退役注记（现行）**：agent 接入模型已整体退役。`targets` 一行 = **一个被管目标**（`env_type` = `kubernetes` / `vm`），hub 以其连接材料（kubeconfig / ssh，落 `credentials` 表经 `credential_ref` 引用）拉起一次性 Job 执行，目标侧无常驻进程。下表 `agent_version` / `last_heartbeat_at` / `enroll_token*` / `runner_credential*` 为 agent 时代列，AutoMigrate 只加不删故保留，**不再写入、不再读取**。详见 [https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/target-access-modes.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/target-access-modes.md) 变更历史。
+
+`targets` 一行 = **一个部署在被管集群里、出站回连 hub 的 Runner Agent**（退役前定义，保留作历史：`internal/target/models/target.go` 注释：*"a matching runner Agent connects back to the hub for each row here"*；DDL 见 `migrations/0001_init_schema.sql` §5）。
 
 | 列 | 类型 | 说明 |
 | --- | --- | --- |
@@ -547,7 +550,7 @@ environment_groups ──1:N──▶ environments  (environments.group_id，可
 2. **首拨换发**：runner 首拨消费 enroll token，hub 原子换发 per-target 凭据（101 响应头 `X-SDP-Runner-Credential`）落库 `runner_credential`；runner 落盘 0600。
 3. **自续期**：hub 周期轮换（`GATEWAY_CREDENTIAL_ROTATION`，默认 24h）经 WS 帧 `credential_rotate` 下发新凭据，旧值驻留宽限列 `credential_prev`；runner 落盘后回 `credential_ack`（指纹配对）清宽限——丢帧/落盘失败不失联（宽限回查放行 + 补推）。
 4. **身份源**：目标身份 = 服务端按凭据反查（`GetByCredential`），自报 `X-Target-Name` 仅一致性断言；共享 `GATEWAY_TOKEN` 与首连自注册已摘除。
-5. 现有安全性另来自两处：① **平台无入站路径**（对目标零攻击面）；② **集群侧 k8s RBAC 最小权限**（[runner 实现 Story §4.4](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/runner/STORY-runner-implementation.md)：hub 为每个"组件 × 环境"签发 `RoleBinding`，Runner SA 只碰该组件命名空间）。
+5. 现有安全性另来自两处：① **平台无入站路径**（对目标零攻击面）；② **集群侧 k8s RBAC 最小权限**（runner 实现 Story §4.4（已删档，git 历史可查）：hub 为每个"组件 × 环境"签发 `RoleBinding`，Runner SA 只碰该组件命名空间）。
 
 ### 9.2 关系与不变式
 
@@ -574,13 +577,15 @@ targets ──1:N──▶ environments   (environments.target_id，NOT NULL)
 
 > **安装批次 ≠ 组件身份（补记）**：Gen0 安装平台时，**console / hub / runner（+ 数据库）由同一份 helm 一次装齐**。因此平台自身集群那一行目标**天然是"已装 runner"**——接入管理里显示"已装"、动作是**升级**，**不存在"点一下装出第二个 runner"**。这只是**安装批次**一致，**不改变 runner 的组件身份**（§9.4）。
 
-### 9.4 平台自身不进产品模型（**范围 = hub / console + 数据库，不含 runner**）
+### 9.4 平台自身不进产品模型（**范围 = hub / console + 数据库 + 内置执行体**）
 
-平台自身 = **hub / console（+ 其数据库）**，**不含 runner**——runner 是接入侧代理组件（§9.3、§9.9）。平台自身**不进服务树 / 组件 / 环境**模型：
+> **退役注记**：runner 执行体已并入 hub（`internal/runnerexec/`），随 hub chart 部署（`EXEC_IMAGE`），**属平台自身**。以下「runner 是接入侧代理组件」描述为退役前形态。
+
+平台自身 = **hub / console（+ 其数据库 + 内置执行体）**。平台自身**不进服务树 / 组件 / 环境**模型：
 
 - 它不是 `components` 锚定的资源，故不受 `DELETE /components/:id` 级联约束——避免"删掉平台自己的组件"这类自指契约漏洞；
 - 它的部署与升级**留在平台之外**：各仓 `make package` / `pnpm image` 产出的镜像 + chart 交付包 → **外部 helm / CI** 发布。裁决与六条理由见 本文件 §9.11（P6 原文已迁入）（起为唯一权威落点）。
-- **runner 是例外，且不触红线**：runner 的安装 / 升级由 **hub 承担编排、console 只调 API**（§9.9），属"平台对目标做"（① 能力），**不是"平台升级自己"（③）**，故**不受 §5.4 自升级禁令约束**。平台自身的升级仍以 hub / console 的 helm 升级为准，走 §5.4 的"平台之外"通道。
+- **执行体镜像随 hub 升级**：`EXEC_IMAGE` 由 hub chart 注入，执行体与 hub 同批升级，属 ③ 自身，受 §5.4 约束。平台自身的升级仍以 hub / console 的 helm 升级为准，走 §5.4 的"平台之外"通道。
 
 ### 9.5 与「接入方式」扩展的关系（**已裁决**）
 
@@ -667,9 +672,11 @@ exec 的两条执行路径（runner `internal/agentops`）：`agent` access 用 
 
 制品归档的落点（对象存储桶 / NFS 机 / 文件服务器）同样可能不是 K8s 资源。它与"发布目标"共享同一套 `targetKind` / `access` 语义，但**生命周期不同**——归档是长期存储 + 保留策略，不是发布槽位（保留策略见 console §7.10）。console §7.10 归档说明条（MinIO + NFS 镜像）描述的是**参考形态**，其"归档机怎么连"取决于 §9.7 的落地。
 
-### 9.9 接入编排：runner 的安装与升级（**二次裁定**）
+### 9.9 接入编排：runner 的安装与升级（**已退役**）
 
-**定调**：runner 的**安装 / 升级逻辑全部落在 hub**，console 只需调用 API。这是 ① 能力层（"平台对目标做"），**不属 ③ 自身**（§9.3 / §9.4）。
+> **退役注记**：目标侧 runner 安装 / 升级编排（join-bundle、enroll-token、agent_ops install/upgrade、版本比对）随 agent 接入模型整体删除。执行体不再安装到目标环境。本节保留作裁定记录。
+
+**定调**（退役前）：runner 的**安装 / 升级逻辑全部落在 hub**，console 只需调用 API。这是 ① 能力层（"平台对目标做"），**不属 ③ 自身**（§9.3 / §9.4）。
 
 **为什么必须做**（两条实测缺口）
 
@@ -700,15 +707,17 @@ exec 的两条执行路径（runner `internal/agentops`）：`agent` access 用 
 
 ### 9.10 版本矩阵（`package-versions` ConfigMap，**二次裁定**）
 
-**机制**：部署平台时把**指定版本**的 console / hub / runner 镜像**一并推入镜像仓库**；三者的版本对应关系由一份 **ConfigMap** 维护，**集成在 hub 的 chart 内**随 hub 一起分发。接入管理的安装 / 升级**按该 CM 取值**。镜像仓库 = **平台默认 harbor**（`harbor.sdpworkflow.com`，sdp project，443 无显式端口；起为平台默认镜像事实源，harbor 为默认 registry 而非强制依赖；`localhost:5000` 仅作 harbor 未起时的 bootstrap 中转——详见 PLANS.md O-22 与 pytest 部署用例 `render_harbor_values`）。**registry 为可配置后端**：镜像地址经 `imageAddr` / `HARBOR_REGISTRY` / `HARBOR_PROJECT` 注入，可指向私有 harbor、云厂商镜像仓库、公网 harbor 或纯 docker registry 等任意兼容 OCI Distribution 的仓库，平台不钉死 harbor 产品或 harbor 专属 API。
+> **修订**：`package-versions` 现只含 console / hub 两版本（runner 键已删）；执行体镜像版本由 hub chart `execImage` 单独指定。
+
+**机制**：部署平台时把**指定版本**的 console / hub 镜像**一并推入镜像仓库**；两者的版本对应关系由一份 **ConfigMap** 维护，**集成在 hub 的 chart 内**随 hub 一起分发。接入管理的安装 / 升级**按该 CM 取值**。镜像仓库 = **平台默认 harbor**（`harbor.sdpworkflow.com`，sdp project，443 无显式端口；起为平台默认镜像事实源，harbor 为默认 registry 而非强制依赖；`localhost:5000` 仅作 harbor 未起时的 bootstrap 中转——详见 PLANS.md O-22 与 pytest 部署用例 `render_harbor_values`）。**registry 为可配置后端**：镜像地址经 `imageAddr` / `HARBOR_REGISTRY` / `HARBOR_PROJECT` 注入，可指向私有 harbor、云厂商镜像仓库、公网 harbor 或纯 docker registry 等任意兼容 OCI Distribution 的仓库，平台不钉死 harbor 产品或 harbor 专属 API。
 
 | 要点 | 约定 |
 | --- | --- |
-| 内容 | `console` / `hub` / `runner` 三个版本号（镜像 tag）的对应关系 |
+| 内容 | `console` / `hub` 两个版本号（镜像 tag）的对应关系；执行体版本由 `execImage` 独立指定 |
 | 载体 | ConfigMap 名 **`package-versions`**（用户定名），**集成在 hub chart 内**（随 hub 部署、随 hub 升级） |
-| 部署形态 | 平台安装 = **一体化**：console / hub / runner + 数据库**同批装齐**，三者版本号由本 CM 对齐 —— 故平台自身集群天然呈"已装 runner"（§9.3 / §9.9） |
+| 部署形态 | 平台安装 = **一体化**：console / hub + 数据库 + 内置执行体镜像**同批装齐** |
 | 事实源 | **hub 仓 `build/hub/versions.yaml`**（**人工填写并维护**的配套清单，构建时渲染进 chart）；它是"当前官方发布版本"的**唯一事实源**。**仓库不参与推断**——三仓各自独立 release、tag 互不知情，"哪个 runner 配哪个 hub"是**人的发布决定**，无法从任何仓的 tag 推导（用户裁定） |
-| 消费方 | hub 的接入编排（§9.9 取 runner 版本）；console 可经 API 只读展示 |
+| 消费方 | console 经 `GET /package-versions` 只读展示 |
 
 ### 9.11 平台自身的部署与升级（**裁决**，自 E2E 计划 P6 迁入，唯一权威落点）
 

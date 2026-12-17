@@ -53,7 +53,7 @@ runner_26.12.0_arm64_20261130164426.tar.gz
 
 ## 3. 版本身份与制品身份
 
-- **版本身份** = `MAJOR.MINOR.PATCH` 字符串（如 `26.12.0`），是 hub 制品台账、`GET /components/:id/versions` 端点、runner 回流 `agent_version` 共用的同一字符串（回流协议见 [runner-reflux-spec.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/runner-reflux-spec.md)）。
+- **版本身份** = `MAJOR.MINOR.PATCH` 字符串（如 `26.12.0`），是 hub 制品台账、`GET /components/:id/versions` 端点、runner 回流 `agent_version` 共用的同一字符串（回流协议见 runner-reflux-spec.md（已删档，git 历史可查））。
 - **制品身份** = 完整文件名（含时间戳）。同一版本允许存在多个构建制品（多次构建/重编译），以完整文件名区分，互不冲突。
 - 同版本多制品在台账与 versions 端点中表现为多行记录：版本身份相同，构建时间（由时间戳推导）不同；console 展示时以「版本号 + 构建时间」区分。
 - 制品文件名与内容的一致性由发布流程的 checksum 清单佐证；文件名时间戳即构建批次号。

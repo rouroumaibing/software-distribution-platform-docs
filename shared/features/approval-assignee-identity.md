@@ -1,6 +1,6 @@
 # 待我审批身份过滤设计（N-2 收口 / Dashboard 三卡）
 
-> **来源**：`console/features/ui-09-backend-deps-api-contract.md` 附 A · N-2「待我审批端点」；`shared/runner-reflux-spec.md` §6 留守裁定；`plans/PLANS.md` #36 指针。
+> **来源**：`console/features/ui-09-backend-deps-api-contract.md` 附 A · N-2「待我审批端点」；`shared/runner-reflux-spec.md`（已删档，git 历史可查） §6 留守裁定；`plans/PLANS.md` #36 指针。
 > **权威关系**：行为规格以本文档为准；状态（未落地 / 已落地）只由 `plans/PLANS.md` #36 维护；身份主键语义以 `shared/ACCOUNT-PERMISSION-MODEL.md` §5.3 为准。
 > **范围**：运行视图「待我审批」筛选的身份过滤 + Dashboard 三张待办卡的数据源与深链。审批中心第三视图 `view=approvals` 不在改造范围（它已是真实身份过滤，见 §2）。
 
@@ -20,7 +20,7 @@
 | --- | --- | --- |
 | `ui-09` 附 A · N-2 | 建议 `GET /runs?filter=awaiting_me` 或 `assignee=me&phase=WaitingApproval` | 采用后者：`assignee=me` 作为**可选参数**加在 `GET /runs`，与既有 phase 参数正交组合。`filter=awaiting_me` 不引入（新枚举无必要）。 |
 | hub `internal/run/handler/approval_center.go` + `repository/approval.go` | `GET /approvals?view=pending` 已按 `middleware.CurrentSubject(c)` 过滤：`assignee = '' OR assignee LIKE '%"<sub>"%'` | **身份谓词以此为准**。`GET /runs?assignee=me` 复用同一谓词（抽公共函数），禁止两套实现漂移。 |
-| `shared/runner-reflux-spec.md` §6 | `GET /notifications?assignee=me` 留守权限控制主线；console 暂用 `phase=WaitingApproval` 近似 | 留守部分**不推翻**（通知中心域不在本设计范围）；但运行视图的近似在此收口——有现成审批实体可关联，无需等通知侧的 per-user 权限解析。 |
+| `shared/runner-reflux-spec.md`（已删档，git 历史可查） §6 | `GET /notifications?assignee=me` 留守权限控制主线；console 暂用 `phase=WaitingApproval` 近似 | 留守部分**不推翻**（通知中心域不在本设计范围）；但运行视图的近似在此收口——有现成审批实体可关联，无需等通知侧的 per-user 权限解析。 |
 | `ui-12` §5.1 | 审批中心三视图 `GET /approvals?view=pending\|initiated\|decided` | 保持不动。它与运行视图「待我审批」是**同一身份谓词的两个呈现面**（审批实体 vs 运行实体），不合并入口。 |
 | `ui-04` §79 / `ui-05` §51 / 原型 `todoCard` | 待办卡深链：`/runs?view=runs&phase=WaitingApproval`、`phase=Failed`、发布视图 | 深链形态沿用，只把数量来源与筛选语义写实（见 §4.3）。 |
 

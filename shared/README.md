@@ -26,12 +26,10 @@
 | [CERTIFICATES.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/CERTIFICATES.md) | 平台 TLS 证书：证书生成器（真源 hub 仓 scripts/cert-build/）+ 各组件 secret 引用契约（hub/console/网关） |
 | [BUILD-TOOLCHAIN.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/BUILD-TOOLCHAIN.md) | 三组件镜像构建工具链版本要求（containerd 路线：nerdctl >= 2.x / buildkit >= v0.34，禁装 docker），build.sh 行为要点 + mirrors 配置（跨三组件） |
 | [ADR-dispatch-durable-queue.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/ADR-dispatch-durable-queue.md) | hub↔runner WS 线协议决策（耐久队列 + 混合交付）+ §10 线协议类型一致性约定（SSOT=runner api/v1alpha1、hub internal/runnerproto 派生副本、变更同步、兼容规则、三仓独立构建）：变更需两端同步 |
-| [runner-reflux-spec.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/runner-reflux-spec.md) | runner→hub 执行态回流协议（灰度权重/产物/agent_version/通知已读）：runner 发、hub 落、console 消费（跨三端永久设计文档） |
-| [install-upgrade-executor-design.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/install-upgrade-executor-design.md) | agent_ops install/upgrade 执行器：runner 自升级 Job + hub enroll 对账，台账终态闭环（跨三端永久设计文档） |
-| [alerting-rules-design.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/alerting-rules-design.md) | 离线告警规则：hub/runner 指标 → Prometheus rules（真源 hub 仓 scripts/alerting/，chart 随包下发）→ 通知流（跨三端永久设计文档） |
-| [ADR-0001-runner-first-connect-enrollment.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/ADR-0001-runner-first-connect-enrollment.md) | Runner 首连自注册 ADR（跨 hub+runner 线协议）；自根 plans/ 迁入 shared/ |
+| [alerting-rules-design.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/alerting-rules-design.md) | 告警规则设计：规则集与 exec 路径对齐由 [hub#40](https://github.com/rouroumaibing/software-distribution-platform-hub/issues/40) 跟踪 |
+| [ADR-0001-runner-first-connect-enrollment.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/ADR-0001-runner-first-connect-enrollment.md) | ADR：runner 首连自注册（**Superseded**，随 agent 接入模型退役保留作决策记录） |
 | [E2E-THREE-PIPELINES-2026-09-26.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/E2E-THREE-PIPELINES-2026-09-26.md) | 三流水线整体 E2E 权威记录（跨组件）；自根 plans/ 迁入 shared/ |
-| [ADR-0002-runner-install-bootstrap.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/ADR-0002-runner-install-bootstrap.md) | Runner 安装引导 ADR（join-bundle API：网关 URL + CA 信任根 + enroll token 一次性下发，安装数据收编为 hub 能力） |
+| [ADR-0002-runner-install-bootstrap.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/ADR-0002-runner-install-bootstrap.md) | ADR：runner 安装引导 join-bundle（**Superseded**，随 agent 接入模型退役保留作决策记录） |
 | [NETWORKING-GATEWAY.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/NETWORKING-GATEWAY.md) | 平台入口网关（Envoy Gateway / Gateway API）：控制面/数据面、Gateway 级资源边界（Gateway 级资源=部署用例内嵌模板 / CCE 插件持有）、三仓路由清单、Policy 现状、部署顺序与运维（跨三端） |
 | [ACCESS-CONTROL.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/ACCESS-CONTROL.md) | 访问控制：用户/用户组/组织 + L1（realm role 菜单可见）/ L2（org_admin 属性组织页可见）双层角色 + K8s RBAC 授权层（CRB 下发、kubeconfig 签发与吊销），治理三端 + 目标集群 |
 | [VERSIONING.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/VERSIONING.md) | 版本号与制品包命名规范：SemVer 语法版本号 + 制品包 `{组件}_{版本}_{架构}_{北京时间（UTC+8）时间戳}.tar.gz`；版本身份与制品身份区分，治理三端 |
@@ -59,4 +57,3 @@
 
 - `hub/STORY-*` / `user-stories.md`：hub 实现叙事。
 - `console/features/*`：前端既成设计事实。
-- `runner/STORY-*`：runner 实现叙事。

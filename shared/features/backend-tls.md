@@ -8,7 +8,7 @@
 
 hub 后端（WS 回流通道 + REST API）历史上以明文 `8080` 提供，runner 与目标机脚本（curl 上传/下载）不校验对端身份，存在 MITM / 凭据泄露面。目标：hub 后端以 TLS 提供（wss/https 同端口 `8080`），runner 与目标机凭 CA 信任 hub 后端，用户脚本零改动。
 
-**约束（bootstrap 悖论）**：自签 CA 无第三方背书，任何经 TLS 的带内通道都无法分发它自己的信任根。因此 CA 的信任锚必须是**带外通道**：集群内 = secret 挂载（k8s 内信任）；集群外 = 装机物料（IaC 通道，见 `runner/features/target-bootstrap.md` §5）。
+**约束（bootstrap 悖论）**：自签 CA 无第三方背书，任何经 TLS 的带内通道都无法分发它自己的信任根。因此 CA 的信任锚必须是**带外通道**：集群内 = secret 挂载（k8s 内信任）；集群外 = 装机物料（IaC 通道，见 `runner/features/target-bootstrap.md`（已删档，git 历史可查） §5）。
 
 ## 2. 范围
 
@@ -19,7 +19,7 @@ hub 后端（WS 回流通道 + REST API）历史上以明文 `8080` 提供，run
 
 ### 2.2 Out-of-scope
 - keycloak 双端口 HTTPS（8443）：GAP-BACKEND-TLS B/E 项，**已真集群验证闭环**。
-- 云上公网证书（Web PKI）：见 `runner/features/target-bootstrap.md` §5 与 STEELMAN-ADR2 #2，触发条件未到。
+- 云上公网证书（Web PKI）：见 `runner/features/target-bootstrap.md`（已删档，git 历史可查） §5 与 STEELMAN-ADR2 #2，触发条件未到。
 - 网关级资源（GatewayClass/EnvoyProxy/Gateway）：运行方/本地脚手架持有（`env/local-kind-dev/deploy/gateway-sdp.yaml`），不随三仓 chart 分发。
 
 ## 3. 信任模型
@@ -86,7 +86,7 @@ flowchart LR
 - **runner Go**：`internal/controller/hub_ca.go`、`pkg/executor/job_builder.go`、`cmd/runner/main.go:273`
 - **hub chart**：`build/hub/charts/software-distribution-platform-hub/templates/httproute.yaml`
 - **权威证书契约**：docs `shared/CERTIFICATES.md` §3（`hub-tls`/`hub-keycloak-tls`）
-- **关联特性**：`runner/features/target-bootstrap.md`（集群外 CA 信任锚两态）
+- **关联特性**：`runner/features/target-bootstrap.md`（已删档，git 历史可查）（集群外 CA 信任锚两态）
 
 ## 9. 变更历史
 

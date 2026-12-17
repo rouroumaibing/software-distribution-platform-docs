@@ -10,7 +10,7 @@
 
 - **基路径**：`/api/v1`（由 `main.go` 的 `api := r.Group("/api/v1")` 统一承载）。除 Runner WebSocket 网关与本地制品签名路由外，**所有 REST 端点都在该组下**。本文 path 省略 `/api/v1` 前缀，与 `DATA-MODEL.md` 约定一致。
 - **鉴权**：Keycloak OIDC 中间件恒开（`middleware.Authenticator` + `UserContext`；fail-closed：`KEYCLOAK_ISSUER` / `KEYCLOAK_ADMIN_CLIENT_SECRET` 缺失即启动失败）。组件级路由由 `RequireResourceOwnership` + `RequirePermission` 双守卫包裹。
-- **Runner 网关**：`GET {GATEWAY_PATH}`（默认 `/gateway/ws`）WebSocket，Runner 拨入。**非 REST**，不计入下方清单。
+- **执行回调**：`POST /api/v1/runs/:id/exec-callback`——hub 拉起的 exec Job 容器经 https 回灌状态 / 日志 / 段终结；Bearer = per-run token（`sdp_run_` 前缀），中间件校验 token 作用域且 RunID 必须等于路径 id。机器路由，不在用户面清单。
 - **通用 CRUD 形状**：`services` / `targets` / `environments` 经 `common.RegisterCRUD[T]` 生成 `POST /x` · `GET /x/:id` · `PUT /x/:id` · `DELETE /x/:id`；列表端点是否额外暴露见各资源说明。`orgs` 是例外——显式注册（`org/handler/org.go`）：读写面挂 `api` 组，`DELETE /orgs/:id` 单独挂平台管理员组（删除是平台级高危动作）。
 
 ---
@@ -59,14 +59,8 @@
 | `POST /credentials` · `GET /credentials` · `GET /credentials/:id` · `PUT /credentials/:id` · `DELETE /credentials/:id` | 凭据托管：**AES-GCM 信封加密落库**（`internal/credentials/codec`，写加密/读解密，明文兼容 legacy），API 只回显 `xxxSet: bool`、永不返回明文；`10_credentials.sql` 幂等种子。`❌只存 ref 方案因项目无外部 secret store 未采用`（见 §16.4 Task #7 裁定） | `kubeconfig` / `ssh` | ✅ 已落地（Task #7） |
 | `POST /credentials/parse-kubeconfig` | 解析粘贴的 kubeconfig（请求体 `{"raw": "<kubeconfig 原文>"}`），回显 `server` / `caPresent` / `insecureSkipTLS` / `authMethod` / `currentContext` / `defaultNamespace` + `errors`（**拒绝 `exec:` 插件**、缺认证材料；结构化解析，hub 无 client-go）。真集群 E2E 通过（：合法 kubeconfig `errors:[]`，exec 插件被拒）。曾修 `reHasClusters` 缺 `(?m)` 多行标志致 `clusters:` 段误报缺失（回归测试 `credential_test.go`） | `kubeconfig` | ✅ 已落地（`internal/credentials/handler` `ParseKubeconfig`，路由 `POST /credentials/parse-kubeconfig`） |
 | `POST /environments/:id/test` | 连接测试（**逐项 checklist**，见 console §7.12.5）：配置完整性项结构校验，连通性项如实返回 `skip`（hub 无出站能力），结果持久化到 env | 全部 | ✅ 已落地（`EnvironmentService.Test` / `TestReport`） |
-| `POST /environments/:id/exec` | 直连执行命令 / 脚本：hub 校验请求 → 落 `agent_ops` 台账（`exec`，queued）→ 返回 **202 + 操作句柄** → **WS notify + HTTP claim 双轨交付**（coordination §2.6）：hub 发轻量 `notify_jobs` 通知（丢失无害），runner 经 `POST {gateway path}/claims` 领取（Kind=`agent_op`，queued→dispatched CAS 占坑，载荷 claim 时组装）。runner 在目标集群创建 Job（`sh -c`）执行：agent access 用 in-cluster 凭据、kubeconfig access 由 hub 解密 `KubeCredRef` 凭据随 payload 下发（信任边界 = 已认证 gateway 传输，runner 是直连执行器）。日志以 `agent_op_log` 差量回传、状态以 `agent_op_status` 回传（非法流转 hub 拒 409，终态不可变）；输出落 `agent_op_logs` 供 SSE 重放。执行镜像 `SDP_AGENT_EXEC_IMAGE`（默认 `busybox:1.36`）、超时 `SDP_AGENT_EXEC_TIMEOUT`（默认 10m） | `agent` / `kubeconfig` | ✅ 全链路已落地（第十八批 §16.5；`EnvironmentService.Exec` + claim 组装器 + runner `internal/agentops`） |
-| `GET /agent-ops/:id` | 轮询单个操作台账行（id / opType / status / detail / message）——SSE 不可用场景的兜底 | 全部 | ✅ 已落地（`target/handler/agent_op.go`，§16.5） |
-| `GET /targets/:id/agent-ops` | 目标的操作台账分页列表（新→旧），console 操作历史数据源 | 全部 | ✅ 已落地（§16.5） |
-| `GET /agent-ops/:id/stream` | **SSE 流式**：连入即先推当前状态 + 重放持久化日志（seq 序），再增量推 `status` / `log` 事件，终态发 `end` 关流；15s 心跳注释帧防中间层断流。多实例 hub 下订阅为进程内态，回退到轮询端点 + 重放（§16.5 假设记录在案） | 全部 | ✅ 已落地（§16.5） |
-| `POST /targets` · `GET /targets` · `GET /targets/:id` · `PUT /targets/:id` · `DELETE /targets/:id` | 非容器 / 直连目标注册表（`DATA-MODEL.md` §9.7），经 `common.RegisterCRUD` 通用注册，另含 `POST /targets/:id/enroll-token`（§9.9 一次性引导令牌） | `kubeconfig` / `ssh` | ✅ 已落地（`common.RegisterCRUD[models.Target]`） |
-| `GET /package-versions`（暂名） | **版本矩阵**：返回 `console` / `hub` / `runner` 三个版本号（读 `package-versions` ConfigMap 注入的 `PACKAGE_VERSION_*` env，只读；三值由**人工维护**在 `build/hub/versions.yaml`，遵循 SemVer 2.0.0；dev 无 CM 时回 `dev`） | 全部 | ✅ 已落地（`internal/packageversion`） |
-| `POST /targets/:id/install`（暂名） | **接入编排**：校验目标存在 → 落 `agent_ops` 台账（`install`，版本取版本矩阵 env）→ 返回 **202 + 操作句柄**，**留守 queued**。⚠️ **不派发**：目标尚无 runner 连接，执行器依赖 §9.9 bootstrap 流程（enroll-token 凭据流转），属独立接入引导特性（§16.5 裁定） | `kubeconfig`（bootstrap） | ✅ hub 层已落地；执行器属引导特性（§16.5） |
-| `POST /targets/:id/upgrade`（暂名） | **接入编排**：同 install（`upgrade`）；高危自升级走 **B4 审批闸**——创建即入 `pending_approval`，平台审批中心批准后转 queued 并发出 claim 通知，runner 经 HTTP claim 领取（Kind=`agent_op`）在自身 ns 跑自升级 Job（`kubectl set image` + rollout status，SA 权限见 chart `runner.selfUpgrade.enabled`）；升级完成对账 = 重连 runner 的 `agent_info` 版本帧（INSTALL-UPGRADE-EXECUTOR-DESIGN §2.2），超时对账收口终态 | `agent` | ✅ 全链路已落地（B4 审批闸 + 自升级执行器 + claim 交付） |
+| `POST /targets` · `GET /targets` · `GET /targets/:id` · `PUT /targets/:id` · `DELETE /targets/:id` | 非容器 / 直连目标注册表（`DATA-MODEL.md` §9.7），经 `common.RegisterCRUD` 通用注册，runner 注册 / enroll / join-bundle / agent-ops 路由已随 agent 接入模型退役删除 | `kubeconfig` / `ssh` | ✅ 已落地（`common.RegisterCRUD[models.Target]`） |
+| `GET /package-versions`（暂名） | **版本矩阵**：返回 `console` / `hub` 两个版本号（`runner` 键已删，执行体版本由 hub chart `execImage` 独立指定）（读 `package-versions` ConfigMap 注入的 `PACKAGE_VERSION_*` env，只读；三值由**人工维护**在 `build/hub/versions.yaml`，遵循 SemVer 2.0.0；dev 无 CM 时回 `dev`） | 全部 | ✅ 已落地（`internal/packageversion`） |
 
 > ⚠️ **安全提示**：`kubeconfig` / `ssh` 通道下 **hub 持有"进入目标"的凭据**。风险是**按条线性叠加**、**不是"爆炸半径反转"**（二次裁定）：凭据与条目**一一对应**、**无共享万能凭据**，单条失守**不横向扩散**；前提是只存 ref、且 ref 指向 hub 信任域之外（`DATA-MODEL.md` §9.5-2 / §9.7）。安全边界重述见 [README.md §5.6](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/README.md)。
 
@@ -253,8 +247,8 @@ console 编排器「保存」时生成的标准请求体，统一映射：
   - **守卫（§11 步骤 4）**：以上平台级路由在**开启鉴权后**统一要求平台级 `iam:user:manage`（种子 `/admin` 组 → `admin` 角色即含该动作）；鉴权关闭（dev）时仍裸挂。
   - **审计**：所有 `POST/PUT/PATCH/DELETE` 由 `middleware/audit.go` 统一写 `audit_log`（§6），业务代码零手写。
 
-### Runner 网关
-- `GET {GATEWAY_PATH}`（默认 `/gateway/ws`）WebSocket；非 REST。
+### 执行回调（exec-callback）
+- `POST /api/v1/runs/:id/exec-callback`：exec Job 容器回灌（status / log_chunk / segment_done），per-run token 鉴权。原 `/gateway/ws` WebSocket 已退役。
 
 ### /api/v1 之外的非业务端点（main.go，补录）
 - `GET /healthz` / `GET /readyz`（**始终挂载**，`cmd/hub/main.go` 的 `r.GET(…)`，实现 `internal/health`）：Kubernetes 探针端点，均免鉴权、不进 swagger（与 `/metrics` 同一立场）。`/healthz`=存活（纯进程，不碰 DB——外部依赖故障不得触发重启风暴）；`/readyz`=就绪（DB ping，不可达返 503，经 probe 把副本从网关后端池摘除）。`/api/v1/ops/health` 恒返 200 且挂平台权限中间件，不能作探针目标。hub chart 据此声明 startup/readiness/liveness 三探针（`build/hub/…/templates/deployment-hub.yaml`）。

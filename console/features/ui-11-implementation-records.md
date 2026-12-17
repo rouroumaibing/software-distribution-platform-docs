@@ -311,13 +311,13 @@ pnpm test（7 个 smoke 脚本）                   ✅ 全过
 ### L.5 追加轮：L.4 四项中三项收口（状态以 PLANS.md 为准）
 
 1. **审计日志 ✅**：hub `GET /audit-logs` 落地（`AuditLogRepository.Query` 六维 filter，挂 platformGroup 过平台级 `iam:user:manage`，DryRun 查询形状回归 + 路由测试）；console `api/audit.ts` + `/admin/audit` section（`PlatformAdminView.vue`）。
-2. **通知已读 ✅（console 半边）**：`MainLayout.vue` localStorage 按 token sub 存 `lastReadAt`（60s skew 容忍），打开面板推进游标，修「角标恒亮」；hub 半边设计入 `runner-reflux-spec.md` §6。
+2. **通知已读 ✅（console 半边）**：`MainLayout.vue` localStorage 按 token sub 存 `lastReadAt`（60s skew 容忍），打开面板推进游标，修「角标恒亮」；hub 半边设计入 `runner-reflux-spec.md`（已删档，git 历史可查） §6。
 3. **403/404 ✅**：`ErrorView.vue`（双语义）+ router catch-all + `api/http.ts` 响应拦截器（403 → `/forbidden`，`skip403Redirect` 豁免 + 防循环；400/404/409 仍就地呈现）。
 4. **灰度步宽**：协议设计定稿（同 spec §3），实现 gate 真流量环境，未落码。
 
 ### L.6 P2 落实轮（灰度步宽收口 + P2 五项全落码）
 
-1. **灰度步宽 ✅（runner→hub 回流协议落码）**：`ReleaseDetailView.vue` 轮询 `releaseApi.listByRun`（GET /releases?pipelineRunId=），活跃行 `currentWeight` 优先、无快照退回任务完成数近似 `approxPercent`；协议见 `runner-reflux-spec.md` §3（v3：§4 Artifacts 降为协议预留）。
+1. **灰度步宽 ✅（runner→hub 回流协议落码）**：`ReleaseDetailView.vue` 轮询 `releaseApi.listByRun`（GET /releases?pipelineRunId=），活跃行 `currentWeight` 优先、无快照退回任务完成数近似 `approxPercent`；协议见 `runner-reflux-spec.md`（已删档，git 历史可查） §3（v3：§4 Artifacts 降为协议预留）。
 2. **日志面板三件 ✅**：`RunMonitorView.vue` —— 下载（Blob 本地导出 `runId-task.log`）、折叠（>8000 字符默认只渲染尾部 + 展开全部）、流式指示（`● 实时` live-dot，运行活跃时显示）。
 3. **⌘K 非组件直达 ✅**：`utils/search.ts` 增 `nav` 类型（id=路由 path）；`useGlobalSearch.ts` 客户端静态池 `NAV_HITS`（总览/服务树/运行中心/平台管理四 section），不依赖资源索引与服务端 /search；结果追加在资源命中之后、整体截 SEARCH_LIMIT。
 4. **表格窄屏 ✅**：`styles/tokens.css` `@media (max-width: 768px)`——`.card overflow-x: auto`（容器横向滚动，不裁列）+ 单元格收紧 + toolbar 换行 + 栅格单列。
@@ -356,7 +356,7 @@ pnpm test（7 个 smoke 脚本）                   ✅ 全过
 2. **hub**：`targets` 表加 `agent_os` / `agent_arch` / `agent_go_version` 三列（AutoMigrate 只加不删；此前身份帧的这三个字段被 gateway handler 整体丢弃，只落 `agent_version`）；`TargetService.RecordAgentInfo` 扩四参（非空才覆盖，空值不抹既有事实）。
 3. **console**：`api/target.ts` `Target` 接口补 `agentOs` / `agentArch` / `agentGoVersion` 三可选字段；`AdminTargetsView.vue` targets 表加「OS / 架构」只读列（`agentOs/agentArch` 拼接展示，任一缺失显 `—`）。
 4. **原型**：`CONSOLE-UI-prototype.html` TARGETS mock 加 `osarch` 事实字段（直连目标恒 `—`）、K8s 集群表加同名只读列、infobar 补「事实上报 vs 用户配置」边界说明。门禁：`node --check` SYNTAX_OK。
-5. **权威 spec**：`shared/runner-reflux-spec.md` v6（§5 hub 落库扩展 + 事实/偏好边界裁定）。
+5. **权威 spec**：`shared/runner-reflux-spec.md`（已删档，git 历史可查） v6（§5 hub 落库扩展 + 事实/偏好边界裁定）。
 6. **门禁**：hub build/vet/test/gofmt 全绿（target service/artifact 全套）；console `pnpm build`（vue-tsc）+ 全套 smoke 绿。
 7. **B 类登记**：JobBuilder 固定 harbor 镜像在 arm 节点是否可用取决于镜像 manifest 是否 multi-arch（未验证-动态，需查 registry）——镜像多架构属独立工程，本列的架构事实是其前置数据。
 

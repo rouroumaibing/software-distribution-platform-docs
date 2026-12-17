@@ -31,7 +31,7 @@
 | F-3 | 运行级日志 SSE 后端已存在（2s ticker 增量推送） | hub `internal/run/handler/run_stream.go:84` |
 | F-4 | 构建为单节点 buildkitd（`tcp://127.0.0.1:1234`），无跨构建共享缓存层；三仓 `build/<comp>/build.sh` 同型 | `shared/BUILD-TOOLCHAIN.md` §2 |
 | F-5 | 制品上传/下载为 hub 中转或 presign 直传（local/S3/switchable 三后端）；下载入口 `GET /artifacts/{id}/download` | hub `internal/artifact/storage/`（`store.go`/`switchable.go`）、`service/artifact.go` |
-| F-6 | 镜像分发走 OCI registry（默认 harbor，可配置替换） | `shared/runner-reflux-spec.md` §4 v4 裁定 |
+| F-6 | 镜像分发走 OCI registry（默认 harbor，可配置替换） | `shared/runner-reflux-spec.md`（已删档，git 历史可查） §4 v4 裁定 |
 | F-7 | runner 任务 Job 冷启动含镜像拉取；无预热机制 | runner `internal/controller/taskrun_controller.go`（Job 创建路径） |
 | F-8 | hub 侧定时器群：sweep / shard refill / approval timeout / retention / artifact GC / reconcile，均为后台低频任务，非主路径瓶颈 | hub 全仓 `time.NewTicker` 盘点 |
 | F-9 | 协调层为共享 PG 租约两级选主（2s 续约 / 10s TTL），状态只存 PG | `shared/hub/features/coordination-design.md` |
