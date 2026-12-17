@@ -2,36 +2,27 @@
 
 > **方法**：不变量只在存在强制机制（DB 约束 / 条件更新 CAS / 事务隔离 / 租约）时成立；没有机制支撑的「不变量」只是愿望。每条给出形式化陈述、强制机制、证明论证或反例（含代码路径），判定三档：**PROVEN**（机制+论证闭合）/ **COUNTEREXAMPLE**（反例实锤，附修复方向）/ **CONVENTION**（无机制，过程约定，静默违反不可检测）。范围以 hub 控制面核心（下发 / 协调 / 并发）为已验证域，其余域登记待验证。
 
-## A. 下发链（dispatch durable queue，ADR-dispatch-durable-queue）
+## A. 下发链（execution rows，hub/features/exec-architecture.md §2）
 
 | # | 不变量（形式化） | 机制 | 判定 |
 | --- | --- | --- | --- |
-| A1 | 交付安全：任一 pending job 的 CAS 占用赢家唯一，即 `|{p : p wins MarkDispatching(j)}| ≤ 1` | `MarkDispatching` 条件更新 `WHERE id=? AND state IN (pending,failed)` + RowsAffected 门控 | **PROVEN** |
-| A2 | 重试预算语义：`ErrNoRunner`（离线）不消耗重试预算，仅真实投递失败计入 | 无有效机制（见反例） | **COUNTEREXAMPLE** |
-| A3 | 交付活性：job 终将送达 runner（终态 ∈ {dispatched, dead} 且 dispatched ⇒ runner 已受理） | 无机制（fire-and-forget，无 ack、无收割器） | **COUNTEREXAMPLE** |
-| A4 | dead 终局性：dead job 永不再投递（除 Redispatch 显式重建新 job 的合法路径） | 全部消费方状态过滤：`ListPending`(pending)、`ListPendingByTarget`(pending,failed)、`ListDueRetry`(failed)、claim 复用前者 | **PROVEN** |
+| A1 | 领取安全：任一执行行的 CAS 占用赢家唯一，即 `|{p : p wins MarkDispatching(j)}| ≤ 1` | `MarkDispatching` 条件更新 `WHERE id=? AND state IN (pending,failed)` + RowsAffected 门控；同集群争用由 CAS 收敛，跨集群由协调 Role 门控只放行主集群实例 | **PROVEN** |
+| A2 | 行形状完整：每个新 apply 行都带 `exec_kind`（无 `""` 孤儿行） | `enqueueDispatch` 是唯一写入点，`execKindFor` 解析失败即拒绝入队（fail-fast）；Trigger / Redispatch / enqueueSegment 三条上游全部经它 | **PROVEN** |
+| A3 | 领取活性：启动失败的行终将被再次领取（`failed` 不是吸收态） | `ListPendingExec` 领取 `pending OR (failed AND next_retry_at <= now)`；`MarkDispatching` 接受两态；attempts 不回滚 | **PROVEN** |
+| A4 | 崩溃恢复：hub 在 launch 路径崩溃留下的 `dispatching` 行在 `EXEC_TIMEOUT`（默认 120s）内被回收 | `Executor.ReapTimedOut` 扫 `ListStaleDispatching(now - ExecTimeout)` → Terminate 孤儿 Job → `MarkFailed` 带退避重回领取 | **PROVEN**（窗口内 at-most-once，apply 幂等兜底） |
+| A5 | dead 终局性：dead 行永不再领取（除 Redispatch 显式建新行的合法路径） | 唯一领取查询 `ListPendingExec` 只取 pending/failed-due；Cancel / Rerun / 排队取消把活跃行 `MarkDead` 后不再被扫到 | **PROVEN** |
 
-### A1 证明
+### A1 论证
 
-所有投递路径（触发时 push、pending 泵、reconnect drain、claim 轮询、failed sweeper）汇聚到 `tryDeliver` / `ClaimForTarget`，二者均以 `MarkDispatching` 的条件更新为入口（`internal/run/repository/dispatch_job.go:47`：`state IN (pending, failed)` → `dispatching`，返回 RowsAffected）。PG 单行 UPDATE 具原子性，对同一 job 两并发调用至多一方 RowsAffected=1；败者得 0 即退出。CAS 前的 `GetByID` 读仅为快速路径，CAS 重验状态，TOCTOU 无害。∎
+所有执行行只有一个消费者 `Executor.claimOnce`：`ListPendingExec` 取候选 → 逐行 `MarkDispatching` CAS（`internal/run/repository/dispatch_job.go`：`state IN (pending, failed)` → `dispatching`，`attempts + 1`，返回 RowsAffected）。PG 单行 UPDATE 原子，同一行并发领取至多一方 RowsAffected=1；协调框架的 cluster gate 让备集群实例根本不进入领取循环。CAS 赢家独占 launch；launch 失败走 `MarkFailed`，不释放锁给并发方，而是带退避让**下一次**领取接管。
 
-### A2 反例：离线轮次消耗重试预算
+### A3 论证
 
-- `MarkDispatching` 对每次 CAS 赢家**无条件** `attempts = attempts + 1`（含最终走 `ErrNoRunner → MarkPending` 的轮次）；
-- `MarkPending`（dispatch_job.go:70）只置回 `state=pending`，**不回滚 attempts**；
-- 死亡判定 `newAttempts := job.Attempts + 1; newAttempts >= MaxDispatchAttempts(10) → dead`（pipeline_run.go `tryDeliver`）。
+`failed` 态带 `next_retry_at`，`ListPendingExec` 的谓词 `(state = pending OR (state = failed AND next_retry_at <= now))` 让到期 failed 行与 pending 行走**同一条**领取路径，无需 sweeper 推回 pending，也无需 `attempts` 回滚——重试预算严格只计真实失败（ADR-002 决策 A 的语义在 exec 通道由「直领」而非「回滚」兑现）。`MaxDispatchAttempts` 耗尽后 `MarkDead`，A5 接管。
 
-**触发场景**：抖动目标（连接在 `HasLocalConn` 判定与 WS write 之间掉线，或连接表残影）连续 10 轮 ErrNoRunner → attempts=10 → 第 11 轮任意**一次**真实瞬态失败立即判 dead——名义预算 10 次实际只兑现 1 次，违反 ADR-002 决策 A「重试预算只计真实投递失败」。**修复方向**：`MarkPending` 同步 `attempts = attempts - 1`（回滚本轮占用），或 `MarkDispatching` 由调用方声明是否计预算。
+### A4 边界
 
-### A3 反例：CAS 赢家窗口 = 永久丢失（at-most-once after CAS）
-
-CAS 赢家后续序列为「WS write / claim HTTP 响应 → MarkDispatched」，该序列无原子性且无事后回收：
-
-1. **crash 窗口**：hub 在 WS write 之后、`MarkDispatched` 之前崩溃 → job 滞留 `dispatching`。全库 `DispatchJobDispatching` 消费方仅 2 处（写入方自身 + Redispatch 的 in-flight 检查），**无收割器**；`ListPending` / `ListPendingByTarget` / `ListDueRetry` / claim 均不回收 dispatching 态。
-2. **响应丢失**：`ClaimForTarget`（pipeline_run.go）在 HTTP 响应序列化**之前**就 `MarkDispatched`——响应在网络中丢失则 runner 永不知情；push 路径 `WriteJSON` 成功仅代表字节进内核缓冲，TCP black hole 下同样成立。
-3. **人工恢复也被堵死**：Redispatch 对 `dispatching/dispatched` 态直接返回「已投递」（pipeline_run.go:1536），运维无法重投，只能整条 run 重跑。
-
-即安全不变量 A1 成立的代价是「CAS 赢家之后至多一次、可能零次」。**修复方向**：① dispatching 超龄收割器（> N×投递超时 → 回 failed 烧预算）+ MarkDispatched 改为 runner ack 后落库（runner 回流协议已有 status 通道）；或 ② 接受 at-most-once 并在文档显式声明 + run 级超时默认开启兜底。
+`EXEC_TIMEOUT` 只覆盖 launch 路径（Create Secret + Create Job 两个 API 调用，不含镜像拉取），因此默认 120s。Job 一旦 `MarkLaunched` 进入 `dispatched`，行不再受 reaper 约束——执行耗时由 run 级超时（`SweepRunTimeouts`）兜底，而非 exec 行超时。一个 launch 耗时超过 120s 的慢 API server 会让本轮被判死并重领：孤儿 Job 被 Terminate、行重回 failed，apply 幂等使实际落地的重复轮次坍缩为 no-op。
 
 ## B. 并发与协调（coordination，shared/hub/features/coordination-design.md）
 

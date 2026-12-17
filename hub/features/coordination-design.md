@@ -33,7 +33,7 @@
 
 **定性**：新模块（新增 `internal/coordination` 包 + 2 张表）。
 
-**容灾视图（hub 侧拼图）**：容灾能力由四个平面构成，hub 侧全部就位——**登记面**：API 请求天然双活，任意实例写共享 PG（真相源唯一，无状态原子写无需仲裁）；**推进面**：后台工作由两级选主唯一仲裁，主集群全灭后备集群在 TTL 内接管（接管路径已在单集群多副本形态实测）；**传输面**：runner WS 断线重连自愈，重连触发 `DrainTarget` 补投 pending job；**数据面**：共享 PG 主备复制 + 统一对外地址保障（前提见上文）。入口流量由既有 LB/DNS 双活覆盖，hub 不参与；PG 切换耗时与整集群灭场景的实测、发布结果可信度（runner→hub 回流）不属于本模块——分别归容灾演练 gate 与回流 story。
+**容灾视图（hub 侧拼图）**：容灾能力由四个平面构成，hub 侧全部就位——**登记面**：API 请求天然双活，任意实例写共享 PG（真相源唯一，无状态原子写无需仲裁）；**推进面**：后台工作由两级选主唯一仲裁，主集群全灭后备集群在 TTL 内接管（接管路径已在单集群多副本形态实测）；**传输面**：执行行是共享 PG 里的耐久记录，hub 实例崩溃/切换后新主实例的 executor 直接领取，无需重连补投；**数据面**：共享 PG 主备复制 + 统一对外地址保障（前提见上文）。入口流量由既有 LB/DNS 双活覆盖，hub 不参与；PG 切换耗时与整集群灭场景的实测、发布结果可信度（runner→hub 回流）不属于本模块——分别归容灾演练 gate 与回流 story。
 
 ## 2. 设计逻辑
 
@@ -200,9 +200,9 @@ flowchart LR
 4. 领取到的 payload 经 runner 既有 apply 通道物化执行；
 5. 执行结果经既有 runner→hub 通道回写。
 
-选主/分片框架只约束 hub 侧后台工作（sweep、重投等）的门控与归属，不约束 API 接收与 runner 拉取（步骤 ②④ 不经它）。**A 类扫描门控已接线**：dispatch 重投（`SweepPending`）、run 超时与 queued promotion（`RunBackground`）、审批超时（`RunApprovalTimeouts`）、agent_op 升级/审批超时五处 sweep 前置 `Role() == master` 判断，standby 静默跳过、接管后自动恢复；report-only 对账与幂等 GC 不门控（重复执行无害）；cron 触发器已在行级用 `FOR UPDATE SKIP LOCKED` 原子领取，天然多实例安全。
+选主/分片框架只约束 hub 侧后台工作（sweep、重投等）的门控与归属，不约束 API 接收与 runner 拉取（步骤 ②④ 不经它）。**A 类扫描门控已接线**：执行领取与崩溃回收（executor claim loop / `ReapTimedOut`，经 cluster gate）、run 超时与 queued promotion（`RunBackground`）、审批超时（`RunApprovalTimeouts`）、agent_op 升级/审批超时五处 sweep 前置 `Role() == master` 判断，standby 静默跳过、接管后自动恢复；report-only 对账与幂等 GC 不门控（重复执行无害）；cron 触发器已在行级用 `FOR UPDATE SKIP LOCKED` 原子领取，天然多实例安全。
 
-候选首挂对象是 dispatch_jobs 下发重投 sweep（现 15s 全表 `ListDueRetry`）。其每条记录是一个**独立投递工作单元**（把一个 run 的 spec 交付给一个 target 的 runner；1 run 扇出 N target = N 条独立行，redispatch 生成新行，`MarkDispatching` 占坑把并发收敛到单投递），行间无共享资源互斥，语义上适配分片消费。
+候选首挂对象是 dispatch_jobs 执行行的领取循环（`ListPendingExec` 按 `created_at` 扫 pending/failed-due）。其每条记录是一个**独立执行工作单元**（为一个 run 的 spec 在一个 target 上拉起一个 Job；1 run 扇出 N target = N 条独立行，redispatch 生成新行，`MarkDispatching` 占坑把并发收敛到单赢家），行间无共享资源互斥，语义上适配分片消费。
 
 **投递传输方向裁定（已落地）**：dispatch_jobs 投递采用「WS 通知 + HTTP 拉取」混合——
 
@@ -455,3 +455,4 @@ drain 例程（HTTP 与 SIGTERM 共用，固定层级序）：
 | 2026-12-10 | §2.6 补控制指令同队列现状：approve/rollout/rerun/cancel/审批超时五类控制指令收编 dispatch_jobs（Kind 列 + tryDeliver 按 Kind 分发 + enqueueControlJob 即时投递/pump 兜底），ErrRunnerOffline 从控制指令契约中退役；Redispatch 防误重放过滤 apply；runner 侧零改动 | 多副本 E2E 暴露控制动作 ERR.09503003（请求落在未持 runner WS 的副本）——问题定义修正：WS 亲和是症状，根因是控制指令被建模为点对点 RPC 且与数据面混用通道。跨领域调研评估过五族方案（粘滞哈希/注册表反代/指令中继 outbox/广播/外置网关）并双向钢人推翻两次初判（指令中继建新表被否→注册表反代被否→定稿收编既有 dispatch_jobs：零新基础设施、滞留/重试/重连 drain 白拿、runner 端 handler 幂等兼容）；hub 63804e9 落地 |
 | 2026-12-10 | §2.6 切换 story 完成：投递定稿为「notify_jobs 轻量通知 + HTTP claim 直取」——gateway 五个推 payload 方法退役（DispatchAgentOp 除外），tryDeliver 退化为 notify shim（零状态写入），ClaimForTarget 成为权威投递轨并携带 Kind 供 runner 按 Kind 分发 handler（修复 claim 轨未适配控制指令、会把 approve/cancel 等误喂 apply handler 的缺口）；dispatch_jobs 正式退出 hub 侧 ShardSource 消费候选 | WS 亲和待定项收口：第一性原理=载荷（数据）不应走 WS（信号通道），per-pod 连接表因此进入正确性路径（跨域同型：Kafka consumer pull / PG LISTEN-NOTIFY——信号与数据分层）；设计真源 §2.6 早已裁定目标态，本轮执行切换而非新设计。通知丢失只损失一个 claim 轮询周期的延迟，连接表从正确性依赖降级为延迟优化；hub 787c6d7 / runner f7cf097 |
 | 2026-12-10 | §2.6 首挂裁定完成：agent_op（exec/upgrade）与 dispatch_jobs 同型改走「WS notify + HTTP claim」——载荷 claim 时组装（agentOpPayloadAssembler），ledger queued→dispatched CAS 占坑，Kind="agent_op" 进同一 claim 响应，WS DispatchAgentOp 退役；新增 dispatched 状态与 SweepDispatchTimeouts（5min 交付丢失兜底）；升级/审批超时扫描维持 master 门控。ShardSource 首挂对象裁定为零，待定项①关闭，分片队列框架保留为通用能力 | agent_op 派发的正确性维度是连接无关的 claim 轨（分片映射不绑定连接归属，分片挂接语义不成立）；超时扫描幂等且 master 门控已兜底，ShardSource 挂接属过度设计。hub/runner/console 三仓 build+test 全绿 |
+| 2026-12-17 | §1 容灾视图传输面与 §2 首挂对象改为 executor 语义：hub 侧消除 `execEnabled` 双轨，WS 投递面（`tryDeliver`/`DrainTarget`/pending 泵/lost-delivery reaper）整体退役，dispatch_jobs 成为 exec 唯一执行通道；崩溃恢复由 `ReapTimedOut`（`EXEC_TIMEOUT` 默认 120s）承担，`failed` 行由领取扫描直领（不再 sweeper 推回） | runner 仓退役后 WS 投递面无执行者，双轨开关寄生出四个症状（控制行卡 pending / exec 行 failed 卡死 / 双 reaper 竞争 / 孤儿行），收口为消除开关 |

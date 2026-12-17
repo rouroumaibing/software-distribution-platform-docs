@@ -31,8 +31,8 @@
 - **容量口径**：活跃 run = `Pending` + `Running` + `WaitingApproval`。**`PendingQueue` 不占容量**（排队 run 不占坑，否则前序终态后永远无空位可唤醒）。上限 N = `RUN_CONCURRENCY_LIMIT`（默认 4）。
 - **守卫时机**：`createRun` 内、任何持久化之前——
   - `forbid`：活跃数 ≥ 1 → `409 + {reasons}`（`ERR.09xx...`），不留半个 fan-out（多 target fan-out 下第一个 target 成功、后续 forbidden 时整体回滚不发生——守卫在 per-target createRun 层，fan-out 前序成功行保留）。
-  - `queue`：活跃数 ≥ N → 新 run 直接落 `PendingQueue` 阶段（迁移新增运行阶段，非终态），其首个 dispatch job 落 **held** 态：`SweepPending`/`DrainTarget`/`MarkDispatching` 均按 state 过滤跳过 held，不会投递。
-- **唤醒**：`SweepQueued`（与超时清扫同一 ticker）按 pipeline 分组，从最老排队 run 开始补足容量：run 回 `Pending` + held job 释放为 `pending`，之后走正常派发链（DrainTarget/SweepPending）。promote 与排队取消同为 `PendingQueue` 相位 CAS，先到先得：取消赢则清扫跳过（不再有僵尸 Pending run 占配额），promote 赢则取消请求落到活跃 run 路径；held job 释放失败回滚 promote，下一轮重试。
+  - `queue`：活跃数 ≥ N → 新 run 直接落 `PendingQueue` 阶段（迁移新增运行阶段，非终态），其首个 dispatch job 落 **held** 态：executor 领取扫描（`ListPendingExec`）与 `MarkDispatching` 均按 state 过滤跳过 held，不会被拉起。
+- **唤醒**：`SweepQueued`（与超时清扫同一 ticker）按 pipeline 分组，从最老排队 run 开始补足容量：run 回 `Pending` + held job 释放为 `pending`，之后由 executor 领取扫描拉起。promote 与排队取消同为 `PendingQueue` 相位 CAS，先到先得：取消赢则清扫跳过（不再有僵尸 Pending run 占配额），promote 赢则取消请求落到活跃 run 路径；held job 释放失败回滚 promote，下一轮重试。
 - **排队 run 的取消**：`POST /runs/:id/cancel` 对 `PendingQueue` 为 **hub 侧本地终态**（未派发、无 runner 在途工作）：直接置 `Cancelled` + held job 退役（dead），不需要 runner 在线。
 - **runner 感知面**：`PendingQueue` 是 hub 侧状态机概念，runner 永远收不到 PendingQueue 的 run（held job 不投递）；runner 状态机/协议零改动。
 

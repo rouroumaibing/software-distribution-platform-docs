@@ -85,8 +85,8 @@ owner 明确：
 ## 6. 待办 / 扩展（out of scope 本 ADR，但已登记）
 
 - **D. 产物/结果落库（跨模块）**：`TaskRun` 加 `ResultRef`/`ArtifactRefs`；`runnerapi.TaskRunStatusSummary` 加 `ExitCode`/`ArtifactRefs`/`ResultRef`；`ApplyStatus` 写回；runner 侧需补发这些字段。**（仍单列待排期）**
-- **二期·多环境扇出**：✅ 已实现。`TriggerRequest.TargetIDs []uuid.UUID`；`triggerFanout` 每环境建一条独立 `PipelineRun` + 一条 `dispatch_jobs` 并 `tryDeliver`；目标只需存在（不要求在线），离线即排队。
-- **二期·页面重试**：✅ 已实现。`Redispatch(ctx, runID)`：取该 run 最近一条 `dispatch_jobs`（`LatestByRun`），拷贝其 payload 建新 `pending` 记录并 `tryDeliver`；`dead`/`failed` 才重投，`dispatched`/`dispatching` 幂等跳过；run 卡 `Failed` 则重置 `Pending`。新端点 `POST /runs/:id/redispatch`。
+- **二期·多环境扇出**：✅ 已实现。`TriggerRequest.TargetIDs []uuid.UUID`；`triggerFanout` 每环境建一条独立 `PipelineRun` + 一条 `dispatch_jobs` 执行行（`enqueueDispatch` 统一 stamp `exec_kind`）；目标只需存在且 access_mode/env_type 可映射到执行类型，否则 fail-fast 拒绝。
+- **二期·页面重试**：✅ 已实现。`Redispatch(ctx, runID)`：取该 run 最近一条 `dispatch_jobs`（`LatestByRun`），拷贝其 payload 经 `enqueueDispatch` 建新 `pending` 执行行（重铸 run token、重 stamp `exec_kind`）；`dead`/`failed` 才重投，`dispatched`/`dispatching` 幂等跳过；run 卡 `Failed` 则重置 `Pending`。新端点 `POST /runs/:id/redispatch`。
 
 ---
 
@@ -116,7 +116,7 @@ owner 明确：
 - `internal/run/service/pipeline_run.go`：
   - 抽出仓库接口 `PipelineRunStore / TaskRunStore / PipelineDefStore / StageStore / TaskTemplateStore / TargetStore`（测试可注入内存 fake，无需 Postgres）。
   - `Trigger` 改返回 `[]*PipelineRun`；新增 `triggerFanout`（每环境一条独立 run，保持 run↔target 1:1 不变式）+ `createRun`（建 run/seed task_runs/入队）。
-  - 新增 `Redispatch(ctx, runID)`：`LatestByRun` 取最近 job → 拷贝 payload 建新 `pending` job → `tryDeliver`；返回重取后的 job 状态。
+  - 新增 `Redispatch(ctx, runID)`：`LatestByRun` 取最近 job → 拷贝 payload 经 `enqueueDispatch` 建新 `pending` 执行行；返回重取后的 job 状态。
   - `DispatchJobStore` 接口加 `LatestByRun`。
 - `internal/run/repository/dispatch_job.go`：新增 `LatestByRun(pipelineRunID)`。
 - `internal/run/handler/pipeline_run.go`：`Trigger` 返回 `[]*PipelineRun`；`Redispatch` handler + 路由 `POST /runs/:id/redispatch` + swag 注解。
@@ -184,3 +184,4 @@ hub `internal/runnerproto` 副本与 runner `api/v1alpha1` 源**必须保持字�
 | --- | --- | --- |
 | 2026-12-08 | 实现对齐决策 A 的「离线=排队」语义：`tryDeliver` 对 `gateway.ErrNoRunner` 特判，job 释放回 `pending`（新增 `DispatchJobStore.MarkPending` / `DispatchJobRepository.MarkPending`），不烧重试预算、不会因目标持续离线而判 dead；重试预算（`MaxDispatchAttempts`）只计真实投递失败。backoff 基数 30s→5s、上限 5m→2m（离线路径已改由 reconnect drain 即时投递，backoff 只为真实瞬态失败收敛加速）。连线即时 re-drain 此前已挂 `SetConnectHandler`（`cmd/hub/main.go`），本轮补 ADR §8 三态之外的连线变体单测（`pipeline_run_offline_test.go` 4 例） | 性能执行轮发现实现与决策 A 冲突：ErrNoRunner 走 attempts++→backoff→dead 路径，目标离线约 39 分钟后 job 被判死、reconnect drain 不投 dead job，违反「离线=排队，连线即投」；第一性根因是把「暂无路由」混同于「投递失败」 |
 | 2026-12-08 | 补齐多副本投递缺口：每实例 pending 投递泵（`RunPendingDelivery`，默认 1s，`SDP_PENDING_DELIVERY_INTERVAL` 可调）。网关连接注册表（`HubServer.conns`）是 Pod 本地内存态，hub 双副本下触发请求经 Service 落在非连接持有副本时 push 必然 `ErrNoRunner`，job 停在 pending 只能等 Runner 30s claim 轮询。泵在**所有副本**运行（刻意不挂 sweepGate——连接持有方可能是 standby），经 `Dispatcher.HasLocalConn` 本地判定，只有连接持有副本真正投递，其余副本零 DB 写；`MarkDispatching` 占用语义与 claim / 触发即时 push / reconnect drain / failed sweeper 合流，投递保持恰好一次。新增 `(state, created_at)` 复合索引喂 `ListPending` 扫描。单测 `pipeline_run_pending_delivery_test.go` 3 例（本地连接即投 / 无连接零触碰 / O-41 held 不投）。云上验证：6 target 扇出由 4/6≈2.1s + 2/6≈25.2s 修复为 6/6≈2.2s（P95 25.25s→2.21s） | M-4 扇出基线采样到 2/6 走 30s 兜底；第一性根因是「连接注册表=Pod 本地态」与「push 发起点=任意副本」的拓扑错配，多副本下 WS 快路径是抛硬币 |
+| 2026-12-17 | 消除 `execEnabled` 双轨开关：`dispatch_jobs` 成为 exec 唯一执行通道。删 Dispatcher 接口 / `tryDeliver` / `DrainTarget` / `ClaimForTarget` / pending 泵（`RunPendingDelivery`、`SDP_PENDING_DELIVERY_INTERVAL`）/ lost-delivery reaper（`reapLost`、`DISPATCH_DELIVERY_TIMEOUT`）/ `MarkPending`（含 attempts 回滚）/ `ListDueRetry` / `ListPendingByTarget`；`ListPendingExec` 扩为直领到期 `failed` 行（attempts 不回滚，决策 A 语义由「直领」兑现）；approve / rollout / rerun / cancel / 审批超时五类控制指令不再入队，全部收口为 hub 本地状态机（`advance()`）；`execKindFor` fail-fast 消灭 `exec_kind=""` 孤儿行；`Redispatch` 改走 `enqueueDispatch`；`EXEC_TIMEOUT` 1800s→120s（只覆盖 launch 路径的崩溃窗口） | runner 仓退役后 WS 投递面无执行者：`execEnabled=false` 分支写控制行但无消费者，四个症状（控制行卡 pending / exec 行 failed 卡死 / 双 reaper 竞争 / 孤儿行）同源于开关寄生，收口为消除开关而非逐个修补 |
