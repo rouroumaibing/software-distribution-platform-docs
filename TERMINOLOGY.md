@@ -21,9 +21,9 @@
 | 词 | 规范所指 | 权威落点 |
 | --- | --- | --- |
 | **target（目标）** | `targets` 表的一行注册记录，即一个被管对象；`targetKind` = `k8s` 或 `host`，console 菜单名为「接入管理」。指被纳管对象时一律写「目标（Target）」，不写「集群」；K8s 技术词（`ClusterRole` / `ClusterIP` 等）保留「集群」。 | `shared/DATA-MODEL.md` §9.0 术语消歧表「目标」「集群」、§9.1 |
-| **agent（代理进程）** | **已退役**：原指 runner 出站回连 hub 的常驻进程（`agent_version` / 心跳 / enroll）。agent 接入模型随 runner 仓 Archive 整体删除，现行无常驻代理进程；`access_mode=agent` 枚举仅为存量列保留，无执行路径。 | `shared/ADR-0001-runner-first-connect-enrollment.md`（Superseded）；`shared/features/target-access-modes.md` 变更历史 |
+| **agent（代理进程）** | **已退役**：原指 runner 出站回连 hub 的常驻进程（`agent_version` / 心跳 / enroll）。agent 接入模型随 runner 仓 Archive 整体删除，现行无常驻代理进程；`access_mode=agent` 与 `environments.access=agent` 在 service 边界被拒（400），常量已删；DB 列默认值已移除（AutoMigrate 只加不删，存量行不迁移）。 | `shared/ADR-0001-runner-first-connect-enrollment.md`（Superseded）；`shared/features/target-access-modes.md` 变更历史 |
 | **runner（执行器）** | 执行体二进制 / 镜像名（`software-distribution-platform-runner`，制品名长期不变）。源码在 hub `internal/runnerexec/`，由 hub 拉起为一次性 Job 容器执行 DAG 后退出，不再独立部署。文档统一用 `runner` / `exec` 指代执行体与执行通道。 | `hub/features/exec-architecture.md` |
-| **access（接入通道）** | 平台怎么够到目标：现行两态 `env_type=` `kubernetes`（kubeconfig）/ `vm`（ssh），凭据归 hub 侧（task-scoped Secret 挂进 Job）。`access_mode=agent` 为存量枚举，无执行路径。 | `shared/features/target-access-modes.md`；`hub/features/exec-architecture.md` §2.3 |
+| **access（接入通道）** | 平台怎么够到目标：现行两态 `env_type=` `kubernetes`（kubeconfig）/ `vm`（ssh），凭据归 hub 侧（task-scoped Secret 挂进 Job）。`environments.access` / `targets.access_mode` 两态必填（kubeconfig | ssh），无默认值，`agent` 400。 | `shared/features/target-access-modes.md`；`hub/features/exec-architecture.md` §2.3 |
 
 硬映射一句话：**target = 注册行 / runner = 一次性执行体 / access = 通道**。`agent` 一词仅存于历史记录与存量列名。
 

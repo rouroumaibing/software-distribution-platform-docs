@@ -48,7 +48,7 @@
 - ✅ **网关鉴权（已收口）**：per-target 凭据是唯一机器身份——一次性 enroll token 首拨换发（101 响应头 `X-SDP-Runner-Credential`）+ WS 凭据轮换帧自续期（宽限列兜底），目标身份由服务端按凭据反查，自报 `X-Target-Name` 仅一致性断言；共享 `GATEWAY_TOKEN` 与首连自动建行（原 ADR-0001）已整体摘除（`DATA-MODEL.md` §9.1、`runner/features/per-target-auth.md` §11）。
 - **单机版**（平台与目标同集群）下那一行目标指向的集群**恰好也是平台自身所在集群**，仍是**一行**、不新增对象；**但 runner 的组件身份不因此改变**（二次裁定，`DATA-MODEL.md` §9.3）。Gen0 安装时 console / hub / runner **同批装齐**，故**平台自身集群那一行在接入管理里天然呈"已装 runner"**、动作是**升级**（`DATA-MODEL.md` §9.3 / §9.9）。
 - **runner 的安装 / 升级是 ① 能力层动作**（二次裁定）：**逻辑全部落在 hub**，console 只调用 API；runner 是接入侧代理组件、**不属"平台自身"**，故不触发 §5.4 的自升级禁令。目标版本取自**版本矩阵 CM**（`DATA-MODEL.md` §9.9 / §9.10）。
-- `access_mode` **已落地（O-40，迁移 0022）**：`targets.access_mode` = `agent`（默认）/ `kubeconfig` / `ssh` + `credential_ref` 凭据引用，统一纳管面覆盖三类目标；创建/更新时校验一致性（kubeconfig/ssh 必带 `credentialRef`，agent 留空）。`agent` 通道行为不变（`RunnerCredential` 仅 agent 路径使用）；`credential_ref` 当前为引用字符串，`credentials` 表存在性校验与 runner 直连执行器待后续立项。
+- `access_mode` **已落地（O-40，迁移 0022；两态必填）**：`targets.access_mode` = `kubeconfig` / `ssh` + `credential_ref` 凭据引用（必填）；创建/更新时校验一致性，`agent` 与空值 400。`credential_ref` 当前为引用字符串，`credentials` 表存在性校验与直连执行器待后续立项。
 
 **凭据 / 直连 / 接入编排端点（✅ 均已在 hub 落地，通道归属见 `DATA-MODEL.md` §9.5）**
 

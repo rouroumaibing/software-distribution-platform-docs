@@ -269,6 +269,8 @@
 
 用户拍板后的收口轮（hub 30 测试包 ok / console build + 7 冒烟脚本全绿）：
 
+> 注：6.3 行「在线判定心跳 90s」为落码时口径。现行口径（runner 仓退役后）：`/ops/runners` 在线判定只认 `targets.status`，不再读 `last_heartbeat_at`；见 `shared/features/target-access-modes.md` 变更历史。
+
 | 项 | 落码 |
 | --- | --- |
 | **5.2 邮箱订阅**（决策 #5 收敛：先邮箱） | `NotificationSubscription`（subject 主键 + email + 事件白名单 approval_required/run_finished/run_failed + Enabled 总开关=静默保留配置）；`SMTPMailer`（STARTTLS 优先，net/smtp；SMTP_HOST/PORT/FROM/USERNAME/PASSWORD env，未配置=NoopMailer 分发 no-op）；事件源：run 终态（ApplyStatus）+ 待审批播种双钩子，best-effort 绝不污染状态写入；`GET/PUT /notifications/subscription`；console 通知设置页（铃铛面板入口） |

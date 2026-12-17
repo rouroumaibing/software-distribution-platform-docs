@@ -60,7 +60,7 @@
 | **#32 / O-32** | ~~Runner 多副本 LeaderElection~~ | **已失效**：runner 无常驻副本；hub 多副本由协调框架门控（coordination-design.md） | 无需验证 |
 | **#33 / O-33** | ~~per-target 身份缩窄~~ | **已退役**：WS 鉴权链整体删除 | 无需验证 |
 | **#5** | 告警出口部署 | 规则文件 + promtool 验证已过；Prometheus 进集群 + Alertmanager webhook 未实装 | 云上部署 Prometheus/Alertmanager，验一条告警经 webhook 送达 | `PLANS.md` §2 行 88 |
-| **#25 / O-29** | 弱口令整改 / harbor 正规 CA + private | 生产 hardening 留待 O-29；自签 CA + dev 初始口令 | 云上确认 master 强随机、`valueFrom.secretKeyRef`、凭据轮换；正规 CA 与 sdp 项目 private + imagePullSecrets | `PLANS.md` §2 行 95/99；`HARBOR-DEPENDENCY-GAP-2026-10-20.md` |
+| **#25 / O-29** | 弱口令整改 / harbor 正规 CA + private | 生产 hardening 留待 O-29；自签 CA + dev 初始口令 | 云上确认 master 强随机、`valueFrom.secretKeyRef`、凭据轮换；正规 CA 与 sdp 项目 private + imagePullSecrets | `PLANS.md` §2 行 95/99；`HARBOR-DEPENDENCY-GAP-2026-10-20.md`（已删档，git 历史可查） |
 | **#8 / #10** | canary 真流量 + 精确权重回传 | 10-19 云上 PASS=9 FAIL=0（历史态），10-20 环境归零 | 本次 gate 的 `e2e-canary.sh` 重跑，验 50% 双版本并存 + 权重快照回流 + 100% 收口 | `PLANS.md` §1.4；`FIDELITY` §6；`e2e-canary.sh` |
 
 ---

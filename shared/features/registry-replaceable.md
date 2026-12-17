@@ -1,4 +1,4 @@
-> **来源**：plans/HARBOR-REGISTRY-INTEGRATION-2026-09-28.md（已删档，git 历史可查）（harbor 默认对接现状）、[plans/HARBOR-DEPENDENCY-GAP-2026-10-20.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/HARBOR-DEPENDENCY-GAP-2026-10-20.md)（镜像仓库可替换 Gap 跟踪）；状态权威为 [plans/PLANS.md O-22](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/PLANS.md)。
+> **来源**：plans/HARBOR-REGISTRY-INTEGRATION-2026-09-28.md（已删档，git 历史可查）（harbor 默认对接现状）、plans/HARBOR-DEPENDENCY-GAP-2026-10-20.md（已删档，git 历史可查）（镜像仓库可替换 Gap 跟踪）；状态权威为 [plans/PLANS.md O-22](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/PLANS.md)。
 > **拆分说明**：两份 GAP 文档是**对接现状/缺口跟踪**（结论 + 剩余 open 项 + 解耦改点清单），本文件是**行为规格**（镜像仓库如何被配置为可替换后端、默认与边界）。② Build→Harbor 对接为开放留守项，不进本规格。
 > **铁律**：本文件**只追加**——新增修订轮次追加到文件尾，禁止改写历史段落；状态判断一律以 [plans/PLANS.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/PLANS.md) 为准，本文件只维护行为规格。
 
@@ -62,7 +62,7 @@
 
 ## 8. 决策记录（指针）
 
-harbor 默认对接结论、可替换判定、解耦改点清单见 HARBOR-REGISTRY-INTEGRATION-2026-09-28.md（已删档，git 历史可查） 与 [HARBOR-DEPENDENCY-GAP-2026-10-20.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/HARBOR-DEPENDENCY-GAP-2026-10-20.md)。
+harbor 默认对接结论、可替换判定、解耦改点清单见 HARBOR-REGISTRY-INTEGRATION-2026-09-28.md（已删档，git 历史可查） 与 HARBOR-DEPENDENCY-GAP-2026-10-20.md（已删档，git 历史可查）。
 
 ## 9. 实现记录
 
