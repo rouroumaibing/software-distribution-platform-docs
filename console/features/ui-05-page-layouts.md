@@ -252,8 +252,8 @@
 | 事实 | 代码依据 | 对设计的影响 |
 | --- | --- | --- |
 | `targets` 表只有 `name / vendor / region / status / agent_version / last_heartbeat_at` | `target.go` | 本表**只描述 `agent` 通道的目标**，不含任何凭据列 |
-| `environments` = `component_id` + `key` + `name` + **`target_id`**(NOT NULL) + `env_type` + `namespace` | `environment.go` / `0001_init_schema.sql` L89 | `agent` 通道的"接入" = 引用目标 + 命名空间；**但 NOT NULL 的 `target_id` 表达不出非容器目标**（`shared/DATA-MODEL.md` §9.7） |
-| `env_type` 只有 `test` / `production` | `environment.go` 常量 | 环境类型选择器只给这两项（审批策略看它，§7.9） |
+| `environments` = `component_id` + `key` + `name` + **`target_id`**(NOT NULL) + `type` + `namespace` | `environment.go` / `0001_init_schema.sql` L89 | `agent` 通道的"接入" = 引用目标 + 命名空间；**但 NOT NULL 的 `target_id` 表达不出非容器目标**（`shared/DATA-MODEL.md` §9.7） |
+| `type` 只有 `test` / `production`（create/update 值域校验） | `environment.go` 常量 | 环境档位选择器只给这两项（审批策略看它，§7.9）；目标类型判别在 `targets.env_type`（`kubernetes`/`vm`） |
 | 既有凭据惯例是**存引用不落明文**：`components.repo_secret_ref` · `component_configs.secret_ref` | `component.go` L18 / `config.go` L21 + DDL L61/L74 | 直连通道**沿用同一惯例**（只落 `credentialRef`），但**凭据的物理位置从"目标侧"变为"hub 侧"**——这是与旧注释的**结构性**差异 |
 | runner 把任务翻译成**目标集群里的一个 K8s Job**（`sh {ScriptPath}` / `helm upgrade` / `kubectl apply`；工作区 EmptyDir 卷） | `runner/pkg/executor/job_builder.go` | Job / ns / SA / RoleBinding / 卷在物理机上都不存在 → **非容器目标无法走 Runner**，只能 hub 直连 `ssh` |
 | hub **零 `client-go`**、全仓**零 SSH 代码** | `hub/go.mod` / `git grep ssh` 无命中 | 两条直连通道都是净新增能力 |
