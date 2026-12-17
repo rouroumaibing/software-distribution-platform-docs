@@ -1,6 +1,6 @@
 # exec 控制通道设计文档（in-hub executor 运行时控制指令下发）
 
-> 状态：**设计中（2026-12-17）**。触发源：`RUNNER-INHUB-EXECUTOR-2026-12-17.md` 裁决 2（agent/gateway WS 整体摘除）的 B2 阻塞点。用户 2026-12-17 裁定：先设计 exec 控制通道，再摘 gateway WS，避免运行时控制指令功能退化。登记：`plans/PLANS.md` #40。
+> 状态：**已作废（2026-12-17，保留作历史设计稿，不实施）**。本文的 Job-pull 控制命令通道建立在"CR 建在目标集群、controller 在目标侧消费 intent"的前提上；该前提随裁决 1 被 `HUB-CONTROL-PLANE-2026-12-17.md`（PLANS #41）推翻而不再成立。hub 成为唯一运行态状态源后，审批/取消/重跑/灰度直接改 hub 表与调度，无需 WS push 也无需 Job pull 通道。原触发源：裁决 2 B2 阻塞点，登记 #40（已作废）。
 >
 > 代码起点：hub `c1928ba`、runner `ecf75bb`（均为 2026-12-17 阶段 4-B1 完成后）。
 
