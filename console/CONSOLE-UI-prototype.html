@@ -32,6 +32,14 @@
   12) 三类默认实体删除入口置灰：默认组织（slug=default）、默认 admin 组（path=/admin）、默认 admin 平台绑定（group + /admin）
       在「用户与权限」各 Tab 显示置灰删除/移除链接并带 title 说明，点击不下发删除；非默认实体保留可用删除入口；hub 对三类默认实体的 DELETE 返回 403  ✔
   本契约仅用于生成后核对，核对后即弃。
+
+  13) 2026-12-17 架构迁移状态声明（PLANS #41 / HUB-CONTROL-PLANE，取代 runner 出站回连模型）：
+      **执行模型**：hub 是唯一运行态状态机（pipeline_runs / task_runs / pipeline_approvals / rollout_runs）；底座 executor 为每个 apply 段起一次性 runner 镜像 Job 作协调器——
+      k8s 目标：协调 Job 持目标 kubeconfig，在**目标集群**建一次性 task Job（main = 用户镜像，跑完即删，用目标资源跑构建/测试/部署）；
+      vm 目标：协调 Job ssh 到**目标机**执行 shell 脚本（退出码定成败，task.Image 无语义）。
+      目标环境零 CRD / 零 CR / 零常驻 controller / 零 agent / 零 WS 长连接；凭据走 K8s Secret / secretRef，回调走 HTTPS exec-callback。
+      **用户侧运行语义不变**：运行 / 停止 / 重试；审批门是自然等待（通过→续跑，拒绝→整 run Failed）；灰度（暂停/晋升/回滚）、重试、审批门这类运行态控制全部保留，由 hub 状态机驱动。
+      **同步删除**：console 源码与本原型已同步摘除「Runner 页签 / agent 通道 / 心跳列 / enroll-token / join-bundle / install / upgrade」「agent-ops 操作台账」「升级审批」页及入口（S5，4 组 13 项→12 项）；原型与 console 源码、契约脚本三方一致。**运行态控制（审批/重试/灰度）不受影响**，由 hub 状态机在运行中心承载。
 -->
 <style>
 :root{
@@ -691,7 +699,7 @@ function openRequestModal(){
   });
 }
 
-/* ============ rail（精简且有界：4 组 13 项，与资源数量无关） ============ */
+/* ============ rail（精简且有界：4 组 12 项，与资源数量无关） ============ */
 /* 2026-12-10 显性化：全部管理域提升为左栏实项（取代方案 A 的 3 组 7 项收拢）；
    分组 = 工作台 / 权限与审计 / 接入与环境 / 平台运维。 */
 // @sdp-contract BEGIN:nav_groups（源码生成，勿手改；领先实现的探索项放块外并标 PLANNED）
@@ -704,7 +712,6 @@ const NAV_GROUPS = [
   {label:'权限与审计', items:[
     ['admin-perm','用户与权限','shield'],
     ['admin-approval','权限审批','check'],
-    ['admin-upgrade','升级审批','arrowup'],
     ['admin-auth','认证设置','key'],
     ['admin-audit','审计日志','list'],
   ]},
@@ -741,8 +748,8 @@ function renderRail(){
         ORG_NAV.map(([k,l,ic])=>`<div class="nav-item ${navActive(k)}" data-nav="${k}" data-org="${l}"><span class="ni">${svg(ic)}</span><span class="nlabel">${l}</span></div>`).join('') : ''}
     </div>`;
 }
-/* 左栏规模不变量：条目数 = 3(工作台) + 3(权限与审计) + 1(接入与环境) = 恒 7 + 组织(按 org_admin 身份条件)，
-   与组件 / 组织资源数量无关；认证 / 凭据 / 集群权限收进对应页签，平台设置 / 升级审批收进平台管理台入口页（S5）。 */
+/* 左栏规模不变量：条目数 = 3(工作台) + 4(权限与审计) + 3(接入与环境) + 2(平台运维) = 恒 12 + 组织(按 org_admin 身份条件)，
+   与组件 / 组织资源数量无关；2026-12-17 摘除 runner 升级审批后由 13 降为 12 项。 */
 
 
 /* ============ 设计备注（评审用；与文档附 A 同源，默认不显示） ============ */
@@ -755,7 +762,7 @@ const NOTE = {
              '「已暂停」是发布视图的一等筛选（<span class="mono">state=paused</span> → <span class="mono">RolloutPhase=Paused</span>，hub 已支持）；运行视图的「待我审批」已按 <span class="mono">assignee=me</span> 身份过滤（N-2 落地）。<span class="mono">/releases</span> 不支持 createdAfter / componentId / triggeredBy，这三个筛选只在运行视图渲染。'],
   'runs-approvals':['审批中心第三视图（ui-12 §5.1，key = approvals）：真实实现数据源 <span class="mono">GET /approvals?view=</span>（待我审批 / 我发起 / 已处理），原型以 RUNS 的 waiting 状态模拟。',
         '<b>与权限审批严格分区</b>：本视图处理运行卡点 <span class="mono">pipeline_approvals</span>；<span class="mono">permission_requests</span> 在左栏「权限审批」页。「我发起的」按身份快照 <span class="mono">requested_by_sub</span> 过滤（#38）；自审按用户裁定豁免（平台管理员 / 组件管理员 / 组件审批人），审计经 <span class="mono">requested_by_sub == approver</span> 比对留痕。'],
-  catalog:['<b>本页不常驻左栏的理由</b>：组件数会持续增长，树放左栏会导致条目无界增长 + 首屏变慢。左栏条目数恒为 7（方案 A：工作台 3 + 权限与审计 3 + 接入与环境 1），与资源数无关。',
+  catalog:['<b>本页不常驻左栏的理由</b>：组件数会持续增长，树放左栏会导致条目无界增长 + 首屏变慢。左栏条目数恒为 12（工作台 3 + 权限与审计 4 + 接入与环境 3 + 平台运维 2），与资源数无关。',
            '懒加载依赖 <span class="mono">GET /orgs</span> → <span class="mono">/orgs/:id/services</span> → <span class="mono">/services/:id/components</span>（附 A · N-9）；若后端只有"整树"单端点，降级为<b>一次拉取 + 前端虚拟滚动</b>。',
            '搜索依赖 <span class="mono">GET /search?q=</span>（附 A · N-8）。',
            '节点数 ≥200 启用虚拟滚动窗口。'],
@@ -772,16 +779,15 @@ const NOTE = {
           '现编辑器仅 <span class="mono">kind=build</span> 可编排，是否放开 release/custom 待定（附 A · N-7）。',
           '子任务 <b>产品语言</b>：填了「发布目标」→ 发布任务（阶段任务在做什么），填了「审批人」→ 人工审核阶段，否则 → 构建/运行任务。<b>Build/Release/Approval 不是用户可选的「类型」分类</b>，只是上述描述在请求体里的内部派发码（<span class="mono">deriveType()</span> 对齐 hub <span class="mono">pipeline_task_templates.type</span>）。编辑器只显产品语言描述，不露 Build/Release/Approval 原词；<b>不引入模版目录</b>；type 仅作请求体序列化产物进入 hub 供 runner 派发。'],
   'admin-target':['本页 = <b>对接目标的统一注册表</b>（K8s 集群 + 主机 + Runner + 凭据 + 集群权限五个页签；方案 A 将「集群权限」从独立页并入）。目标类型 targetKind 与接入通道 access 两个正交维度的落点；<b>环境不是目标本身</b>，只是"引用其中一行 + 一个命名空间 / 主机列表"。',
-                   'K8s 集群健康来自 Runner 心跳（离线 Runner 重连后自动重放 Pending 任务）；<b>主机目标没有心跳</b>——无常驻 Agent，状态只能是"上次连接测试的结果"，需要主动测试才刷新。',
-                   '<b>「平台底座」角标</b>：单机版下平台底座（hub / console）与目标同集群——注意 <b>runner 是接入侧代理，其组件身份与部署形态无关</b>（docs/hub/DATA-MODEL.md §9.3）。',
-                   '<b>凭据页只出现引用名</b>：明文在 hub 侧 Secret，平台 DB 不落明文；被引用计数为 0 的凭据可安全轮转 / 删除。',
-                   '接入已落地：<span class="mono">POST /targets/:id/enroll-token</span>（一次性引导令牌）与 <span class="mono">POST /targets/:id/join-bundle</span>（安装命令）；runner 首拨用 enroll token 换发 per-target 凭据并落盘，后续拨号 / claim 用凭据，hub 推帧自续期。缺口（待后端）：统一注册表 <span class="mono">GET /targets</span>（含 <span class="mono">targetKind=host</span>）、<span class="mono">/credentials</span> CRUD、<span class="mono">POST /environments/:id/test</span>。'],
+                   '<b>新架构执行模型（PLANS #41）</b>：hub 是唯一运行态状态机；底座 executor 起一次性 runner 镜像 Job 作协调器——k8s 目标持 kubeconfig 在<b>目标集群建一次性 task Job</b>（用目标资源跑构建/测试/部署，跑完即删），vm 目标 <b>ssh 到目标机执行 shell 脚本</b>（退出码定成败，task.Image 无语义）。目标环境零 CRD / 零 CR / 零常驻 controller / 零 agent / 零长连接。',
+                   '<b>S5 同步删除</b>：Runner 页签、agent 通道、心跳列、enroll-token / join-bundle / install / upgrade 动作、agent-ops 操作台账与本页升级审批入口均已从 console 源码与原型同步摘除（后端通道已删）。本页现仅保留目标登记（kubernetes/vm）+ 连接测试口径。',
+                   '<b>凭据页只出现引用名</b>：明文在 hub 侧 Secret（K8s Secret / secretRef），平台 DB 不落明文；被引用计数为 0 的凭据可安全轮转 / 删除。',
+                   '真实接入端点：统一注册表 <span class="mono">GET /targets</span>（含 env_type=kubernetes/vm）、<span class="mono">/credentials</span> CRUD、<span class="mono">POST /environments/:id/test</span>；任务执行经 hub exec 调度（非 runner 注册/心跳）。'],
   'admin-perm':['§7.16：用户 / 用户组 / 组织管理 / 角色绑定 / 角色管理 5 Tab；认证设置、权限审批、审计日志均为左栏独立一级页。用户/组目录经 hub 代理 Keycloak Admin（N-34，前端不持 Admin 凭据）；主体 = token sub；组织归属关系（org_members）创建用户/组即携带（默认 default）、「组织」弹窗可调整；bootstrap /admin 组持 all-org 作用域行（All 级别，org_id NULL，授权期展开为全部组织，不可解绑，ORG-ALL-SCOPE §2/§3）；存量 /org: 组只读且不作 RBAC 主体；绑定有效期不允许默认永久挂账。仅平台管理员可见（iam:user:manage）。'],
   'admin-approval':['权限申请 <span class="mono">permission_requests</span> 的审批收件箱；批准后 hub 自动写绑定并带有效期。与运行审批 <span class="mono">pipeline_approvals</span> 严格分区（后者在运行详情页）。<b>提升为一级导航的理由</b>：待办类工作必须有独立可见入口 + 角标，藏在 Tab 后管理员看不到。'],
   'admin-audit':['平台级审计全局视图；审计覆盖运行 / 凭据 / 目标 / 权限多域，<b>不属于「用户与权限」的子分区</b>（原 Tab 归位）。全部操作由 hub 统一中间件落 <span class="mono">audit_log</span>，前端零手写。'],
   'admin-dashboard':['平台管理台（/admin/dashboard，L1 admin）：入口聚合页，链接到全部治理子页（各域同时也是左栏实项），不重复其交互。'],
   'org-dashboard':['组织工作台（/org/dashboard?org=<slug>，L2 org_admin）：真实实现的守卫在 router.beforeEach，不满足 → /forbidden；原型以用户菜单「原型演示」模拟身份条件入口。'],
-  'agent-ops':['操作台账（/admin/targets/:targetId/agent-ops）：左侧 install / upgrade / exec 历史，右侧 SSE（/agent-ops/:id/stream）实时输出，离线重连重放全量日志；版本来源 GET /package-versions。'],
 };
 /* 运行中心承载三个视图（运行/发布/审批），备注按当前视图出（评审信息与附 A 同源，一处不落） */
 function noteKey(){
@@ -806,7 +812,7 @@ function pageDashboard(){
       <div><div class="title">你好，张三 👋</div><div class="sub">跨集群运行态势与你的待办</div></div>
     </div>
 
-    <div class="warnbox">⚠ 1 个集群离线（kind-e2e-02），Runner 重连后将自动重放 Pending 任务。</div>
+    <div class="warnbox">⚠ 1 个集群不可达（kind-e2e-02）——新架构下由 hub 协调 Job 连接测试判定，无 Runner 心跳重放概念。</div>
 
     <div class="todos" style="margin-top:6px">
       ${todoCard('⏳','var(--warn-bg)','var(--warn-fg)','3','待我审批','运行等待你的决定','runs','runs','waiting')}
@@ -1170,27 +1176,32 @@ function pageComponent(){
 /* ============ 配置（左侧环境选择 + 右侧 YAML 查看/编辑/导入/导出）与环境管理 ============ */
 /* 环境数据按组件隔离：ENV[S.comp] 下含 groups（分组）→ envs（环境），及每环境 yaml；组件上下文锁定为当前组件。
 
-   一个环境 = 「部署到哪儿」+「怎么连上去」——两个维度**正交**（跨组件口径见 docs/README.md §5.6）：
+   一个环境 = 「部署到哪儿」+「怎么连上去」——两个维度**正交**（跨组件口径见 docs/README.md §5.6）。
 
-     ① 目标类型 targetKind
-        · k8s  —— K8s 集群：有 namespace / ServiceAccount，任务以 K8s Job 形式执行
+     ① 目标类型 targetKind（对应 hub targets.env_type）
+        · k8s  —— K8s 集群：有 namespace / ServiceAccount，任务在**目标集群**以一次性 task Job 执行
         · host —— 主机（物理机 / VM / 裸金属 / 归档机）：**没有** Job / namespace / SA / RBAC，
-                  执行底座从"目标里起一个容器"退化成"目标主机上跑一条命令"
+                  hub 协调 Job ssh 到目标机执行 shell 脚本（退出码定成败）
      ② 接入通道 access（由目标类型**收窄**，host 只有 ssh 一条）
-        · agent      仅 k8s · 平台**零凭据**：集群内 Runner Agent 出站回连 hub，环境只需 targetId + namespace
-        · kubeconfig 仅 k8s · **hub 持凭据**：hub 出站直连 kube-apiserver（集群装不了 Agent 时）
-        · ssh        仅 host · **hub 持凭据**：hub 出站连 sshd，做制品分发 + 启停 + 远程命令
+        · kubeconfig 仅 k8s · **hub 持凭据**：hub 底座 Job 出站直连目标 kube-apiserver，建一次性 task Job（跑完即删）
+        · ssh        仅 host · **hub 持凭据**：hub 底座 Job 出站连 sshd，执行 shell 脚本 + 制品分发
+        · agent      【已退役·遗留展示】旧模型=集群内 Runner Agent 回连 hub；S5 后 gateway/WS/claim 全删，
+                      此通道不再有执行者，仅因 console 源码未动暂留 UI，随 runner 下线统一移除
 
-   **凭据方向是这两类通道的本质差别**：`agent` 通道 hub 零凭据（Runner 从目标侧回连）；`kubeconfig` / `ssh`
-   两条直连通道由 **hub 侧出站发起、凭据由 hub 持有**，不经 runner、不下发到目标侧。
-   后端契约：docs/hub/DATA-MODEL.md §9.5 / §9.7（非容器目标承载，含破坏性 schema 变更）。
+   **新架构（PLANS #41）**：hub 是唯一运行态状态机；底座 executor 起一次性 runner 镜像 Job 作协调器，
+   持目标凭据连到目标侧执行——k8s 在目标集群建一次性 task Job（用目标资源），vm ssh 到目标机跑脚本。
+   目标环境零 CRD / 零 CR / 零常驻组件；凭据全部由 hub 侧 Secret 持有（secretRef），回调走 HTTPS。
+   旧 agent 通道"平台零凭据、Runner 从目标侧回连"的叙事已作废，勿再据此推断现行接入方式。
+   后端契约：docs/hub/DATA-MODEL.md §9.5 / §9.7、plans/HUB-CONTROL-PLANE-2026-12-17.md §3.6。
    环境记录只存**引用名**（沿用 `repo_secret_ref` / `secret_ref` 惯例），明文在 hub 侧 Secret；
    敏感字段**单向**：接口只回显 `xxxSet:true` 布尔，永不返回明文，改凭据走「重新设置」。 */
 /* 目标注册表（mock）= 「平台管理 → 接入管理」页的数据源：**K8s 集群 + 主机一张表**。
-   · mode  = 该目标默认的接入通道（agent 靠心跳，kubeconfig / ssh 靠凭据；凭据只留引用名）
+   · mode  = 该目标默认的接入通道（kubeconfig / ssh 均由 hub 持凭据；agent 为已退役的遗留展示列）
    · refs  = 被多少个环境引用（0 = 可安全下线）
-   · role='platform' → 平台底座集群：单机版下平台底座与目标同集群（runner 是接入侧代理，身份与部署形态无关；
-                       见 docs/hub/DATA-MODEL.md §9.3） */
+   · status / hb【遗留展示】：S5 前 status 来自 Runner WS 心跳；exec 唯一通道后没有常驻 agent，
+     目标健康改为「连接测试 / 执行结果」口径，本 mock 的 online/offline/hb 列随 runner 下线统一清理。
+   · role='platform' → 平台底座集群：单机版下平台底座与目标同集群（旧叙事称"runner 是接入侧代理"；
+     新架构 runner 已收编为 hub 内置执行器，随 hub 多副本部署，见 plans/HUB-CONTROL-PLANE） */
 const TARGETS = [
   { id:'c1', kind:'k8s',  name:'kind-e2e-01',      vendor:'self-hosted', region:'local',    mode:'agent',      status:'online',  agent:'v0.4.2', osarch:'linux/amd64', hb:'12s 前', refs:3, role:'platform' },
   { id:'c2', kind:'k8s',  name:'kind-e2e-02',      vendor:'self-hosted', region:'local',    mode:'agent',      status:'online',  agent:'v0.4.2', osarch:'linux/amd64', hb:'40s 前', refs:1 },
@@ -1199,10 +1210,8 @@ const TARGETS = [
   { id:'h1', kind:'host', name:'edge-01.internal', vendor:'—',           region:'shanghai', mode:'ssh',        status:'online',  agent:'—',      osarch:'—',           hb:'—',      refs:1, addr:'10.20.3.11', user:'deploy' },
   { id:'h2', kind:'host', name:'edge-02.internal', vendor:'—',           region:'shanghai', mode:'ssh',        status:'offline', agent:'—',      osarch:'—',           hb:'—',      refs:0, addr:'10.20.3.12', user:'deploy' },
 ];
-/* osarch = runner 身份帧（agent_info）上报的运行事实：OS/架构探测自 runner 二进制
-   （runtime.GOOS/GOARCH），hub 只落库、console 只读展示，**没有表单可配置**——
-   事实由 agent 上报（K8s nodeInfo 同款模式），用户配置的是约束/偏好而非事实；
-   kubeconfig / ssh 直连目标没有常驻 Agent，恒为 "—"。 */
+/* osarch【遗留展示】= 旧 runner 身份帧（agent_info）上报的运行事实；S5 后无常驻 agent，
+   该列在 exec 唯一通道下无上报者，随 runner 下线统一清理，勿再视为现行采集口径。 */
 /* 兼容既有引用（Agent 集群下拉 / kubeconfig 面板块只关心 K8s 目标） */
 const K8S_TARGETS = TARGETS.filter(t=>t.kind==='k8s');
 const HOSTS    = TARGETS.filter(t=>t.kind==='host');
@@ -1214,13 +1223,14 @@ const TARGET_KINDS = [
 /* 接入通道（正交维度二）—— 按目标类型收窄；host 只有 ssh 一条 */
 const CHANNELS = { k8s:['agent','kubeconfig'], host:['ssh'] };
 /* 每条通道的"事实卡"：谁发起 / 凭据归谁 / 执行载体 / 工作区 / 隔离边界。
-   这张表就是「通道差异如何展示」的正面回答——三者本质差别只有两处：**连接方向**与**凭据归属**。 */
+   新架构（PLANS #41）：agent 通道已退役，exec 唯一通道下 hub 底座 Job 出站连目标侧执行；
+   k8s 在目标集群建一次性 task Job，vm ssh 到目标机跑脚本。agent 行保留仅为遗留 UI 兼容，随 runner 下线清理。 */
 const CHANNEL_INFO = {
-  agent:      { label:'平台集群（Agent）', by:'Runner 回连（目标 → 平台）',   cred:'平台不持有（凭据在目标侧）',
-                carrier:'目标集群里的 K8s Job',   work:'EmptyDir 卷',        guard:'namespace + SA + RoleBinding' },
-  kubeconfig: { label:'外部集群直连',      by:'hub 出站直连 kube-apiserver', cred:'hub 持有（引用名 → hub 侧 Secret）',
-                carrier:'目标集群里的 K8s Job',   work:'EmptyDir 卷',        guard:'namespace + SA + RoleBinding' },
-  ssh:        { label:'主机（SSH）',       by:'hub 出站直连 sshd',           cred:'hub 持有（引用名 → hub 侧 Secret）',
+  agent:      { label:'平台集群（Agent·已退役）', by:'旧：Runner 回连（目标 → 平台）', cred:'旧：平台不持有（凭据在目标侧）',
+                carrier:'（已退役）', work:'—', guard:'—' },
+  kubeconfig: { label:'外部集群直连',      by:'hub 底座 Job → 目标 kube-apiserver', cred:'hub 持有（引用名 → hub 侧 Secret）',
+                carrier:'目标集群一次性 task Job', work:'EmptyDir 卷',        guard:'namespace + SA + RoleBinding' },
+  ssh:        { label:'主机（SSH）',       by:'hub 底座 Job → 目标 sshd',           cred:'hub 持有（引用名 → hub 侧 Secret）',
                 carrier:'目标主机上的进程 / 脚本', work:'目标主机临时目录',   guard:'SSH 账号即边界（无 RBAC）' },
 };
 /* ACC_MODES = [通道, 显示名, 一句话说明]，供既有渲染循环复用 */
@@ -1776,8 +1786,7 @@ function pageAdminAudit(){
    不造假数据，明确标注落点，避免把原型占位误读为已设计完的页面。 */
 const ADMIN_PLACEHOLDERS = {
   'admin-auth':['认证设置','协议层登录模式与身份提供商目录（realmsettings），需平台级 iam:user:manage。'],
-  'admin-settings':['平台设置','平台级变更窗口（管控新运行的允许触发时段，手动 / 定时 / Webhook / 事件统一约束；hub 在 Trigger 入口强校验）、agent-op 升级审批超时窗口（保存后下个 sweep tick 生效，界 1h–30d）与对象存储对接（默认文件系统后端，可切换客户自备 S3 兼容存储；见 shared/features/object-storage-switch.md）。'],
-  'admin-upgrade':['升级审批','Runner 升级操作需平台级 ops:ops:manage 审批后方可派发。'],
+  'admin-settings':['平台设置','平台级变更窗口（管控新运行的允许触发时段，手动 / 定时 / Webhook / 事件统一约束；hub 在 Trigger 入口强校验）与对象存储对接（默认文件系统后端，可切换客户自备 S3 兼容存储；见 shared/features/object-storage-switch.md）。'],
   'admin-credentials':['凭据管理','凭据注册与 AES-GCM 信封加密存储，明文不回流前端。'],
   'admin-clusterperm':['集群权限','kubeconfig 驱动的角色绑定：创建 / 列出 / 吊销 / 删除。'],
 };
@@ -1799,7 +1808,6 @@ function pageAdminDashboard(){
     ['admin-credentials','凭据管理','平台级凭据存储'],
     ['admin-audit','平台审计日志','平台操作审计'],
     ['admin-settings','平台设置','平台全局配置'],
-    ['admin-upgrade','升级审批','Runner 升级操作审批流'],
   ];
   return `<div class="wrap">
     <div class="title">平台管理台</div>
@@ -1970,9 +1978,9 @@ const PAGES = {dashboard:pageDashboard, runs:pageRuns, rundetail:pageRunDetail,
   catalog:pageCatalog, component:pageComponent, editor:pageEditor, 'admin-perm':pageAdminPerm, 'admin-target':pageAdminTarget,
   'admin-approval':pageAdminApproval, 'admin-audit':pageAdminAudit,
   'admin-auth':()=>pageAdminPlaceholder('admin-auth'), 'admin-settings':()=>pageAdminPlaceholder('admin-settings'),
-  'admin-upgrade':()=>pageAdminPlaceholder('admin-upgrade'), 'admin-credentials':()=>pageAdminPlaceholder('admin-credentials'),
+  'admin-credentials':()=>pageAdminPlaceholder('admin-credentials'),
   'admin-clusterperm':()=>pageAdminPlaceholder('admin-clusterperm'),
-  'admin-dashboard':pageAdminDashboard, 'org-dashboard':pageOrgDashboard, 'agent-ops':pageAgentOps,
+  'admin-dashboard':pageAdminDashboard, 'org-dashboard':pageOrgDashboard,
   notif:pageNotifCenter, pat:pagePat, 'artifacts-global':pageGlobalArtifacts};
 
 /* ============ crumb（唯一面包屑；中间层可点，不再在内容区重复一条） ============ */
@@ -1989,10 +1997,8 @@ function renderCrumb(){
   else if(S.page==='admin-audit')    segs = [['权限与审计'],['审计日志']];
   else if(S.page==='admin-auth')     segs = [['权限与审计'],['认证设置']];
   else if(S.page==='admin-settings') segs = [['平台运维'],['平台设置']];
-  else if(S.page==='admin-upgrade')  segs = [['权限与审计'],['升级审批']];
   else if(S.page==='admin-dashboard')    segs = [['平台运维'],['平台管理台']];
   else if(S.page==='org-dashboard')      segs = [['组织'],[S.org||'acme-corp']];
-  else if(S.page==='agent-ops')          segs = [['接入与环境'],['接入管理','admin-target'],['操作台账']];
   else if(S.page==='admin-target')       segs = [['接入与环境'],['接入管理']];
   else if(S.page==='admin-credentials')  segs = [['接入与环境'],['凭据管理']];
   else if(S.page==='admin-clusterperm')  segs = [['接入与环境'],['集群权限']];
