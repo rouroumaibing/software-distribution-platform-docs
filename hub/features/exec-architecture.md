@@ -62,7 +62,7 @@ executor 接管、模板不可覆盖的字段：
 
 ConfigMap 不存在 → 用内置默认形状（与 chart 默认模板等价）；ConfigMap 存在但非法（非 Job / 无容器 / 含冲突契约字段）→ launch 失败并在 dispatch 行记录解析错误，不静默回退；读取 ConfigMap 的 API 错误（如 RBAC 回退）同样上抛。
 
-**hub 集群 RBAC**（chart `execRbac`，默认启用）：hub Deployment 挂 ServiceAccount `hub`，Role `hub-exec` 授予本命名空间内 `batch/jobs` 的 create/delete/get/list/watch、`secrets` 的 create/delete/get/list、ConfigMap `sdp-exec-job-template` 的 get。exec Job pod 自身身份由模板 `serviceAccountName` 决定（chart 默认 `sdp-executor`，与 hub SA 独立）。
+**hub 集群 RBAC**（chart `execRbac`，默认启用）：hub Deployment 挂 ServiceAccount `hub`，Role `hub-exec` 授予本命名空间内 `batch/jobs` 的 create/delete/get/list/watch、`secrets` 的 create/delete/get/list、ConfigMap `sdp-exec-job-template` 的 get。exec Job pod 自身身份由模板 `serviceAccountName` 决定（chart 默认留空 = 命名空间 default SA；exec 容器不访问本集群 API，无需额外权限；若填写则该 SA 须预先存在，chart 不创建）。
 
 **注入 env**：`SDP_CALLBACK_BASE` / `SDP_RUN_TOKEN` / `SDP_RUN_ID` / `SDP_DISPATCH_JOB_ID` / `SDP_TARGET_ID` / `SDP_ENV_TYPE`。
 
