@@ -28,7 +28,7 @@
 | **C-09** | `hub/STORY-BACKLOG.md` §4 C-09 行 | 流水线版本历史 / 对比 / 回滚：hub `PipelineVersionService` + `GET /pipelines/:id/versions` 等端点、console `PipelineVersionPanel.vue`；状态见 `plans/PLANS.md` §1.1/§1.3。 |
 | **C-03** | `hub/STORY-BACKLOG.md` §4 C-03 行 | Pipeline 触发时 stages/tasks 快照序列化固化：`PipelineVersionService.Publish` / `models.BuildSnapshot`，runner 侧快照固化见 `plans/PLANS.md` §1.2「协议」。 |
 | **C-06** | `hub/STORY-BACKLOG.md` §4 C-06 行 | `ExecutionMode=Serial` 阶段内串行：hub `buildSpec` 派生紧邻前驱 `DependsOn`、执行体按声明序执行（不重排序）；状态见 `plans/PLANS.md` §1.1「流水线」/§1.2「DAG 调度」。 |
-| **C-13** | `hub/STORY-BACKLOG.md` §4 C-13 行 | Test 任务类型 / `EnvironmentType`（dev/test/staging/prod/canary/bluegreen）；类型定义在 hub `internal/runnerexec/api/v1alpha1/pipelinerun_types.go`。 |
+| **C-13** | `hub/STORY-BACKLOG.md` §4 C-13 行 | Test 任务类型 / `EnvironmentType`（dev/test/staging/prod/canary/bluegreen）；类型定义在 hub `internal/runner/exec/api/v1alpha1/pipelinerun_types.go`。 |
 | **N-26** | `console/features/ui-09-backend-deps-api-contract.md` 附 A 补充 N-26 行 | 普通变量 / 共享变量组实体（首批 Service 级，Org 级延后）+ 运行时参数声明 + 日志脱敏规则；底层密钥能力见同文件 N-1~N-15 表与 `shared/DATA-MODEL.md`。 |
 
 ## 3. G-1 ~ G-14 落点
@@ -60,7 +60,7 @@
 | --- | --- |
 | O-17 / O-18 / O-22 | `plans/PLANS.md` §2 行（G-3 / G-4 follow-up；HARBOR 余量见 `plans/HARBOR-REGISTRY-INTEGRATION-2026-09-28.md`、`plans/HARBOR-DEPENDENCY-GAP-2026-10-20.md`，均已删档，git 历史可查） |
 | O-24 ~ O-30 | `plans/PLANS.md` §2 行；云上重置/清理见 `env/log/2026-10-20-cleanup.md` |
-| O-31 ~ O-33 | 已退役：任务容器加固随 exec 闭包迁入 hub（`internal/runnerexec/executor/job_builder.go`）；per-target 鉴权随 agent 通道删除 |
+| O-31 ~ O-33 | 已退役：任务容器加固随 exec 闭包迁入 hub（`internal/runner/exec/executor/job_builder.go`）；per-target 鉴权随 agent 通道删除 |
 | O-34 / O-35 / O-37 | `shared/features/api-edge-hardening.md` |
 | O-36 | `shared/features/notifications.md` |
 | O-38 / O-39 / O-41 | `shared/features/run-governance.md` |

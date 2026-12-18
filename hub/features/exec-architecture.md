@@ -1,8 +1,8 @@
 # hub 内置执行架构（exec architecture）设计文档
 
-> 模块：hub `internal/executor`（执行协调）+ `internal/runnerexec`（执行体）+ `internal/run/service`（运行态状态机）+ `internal/rollout` / `internal/canary`（灰度）；代码基线：hub `main` @ `9625a3f`。
+> 模块：hub `internal/executor`（执行协调）+ `internal/runner/exec`（执行体）+ `internal/run/service`（运行态状态机）+ `internal/rollout` / `internal/canary`（灰度）；代码基线：hub `main` @ `9625a3f`。
 > 相关文档：[coordination-design.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/features/coordination-design.md)（多副本门控与选主）、[run-retry-generation.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/run-retry-generation.md)（重跑代际与 per-run token）、[target-access-modes.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/target-access-modes.md)（目标连接材料）。
-> 执行体源码真源：hub `internal/runnerexec/api/v1alpha1`（协议类型）；`internal/runner` 为其快照，经 `go run ./hack/protocol-contract` 对账。
+> 执行体源码真源：hub `internal/runner/exec/api/v1alpha1`（协议类型）；`internal/runner/hub` 为其快照，经 `go run ./hack/protocol-contract` 对账。
 
 ## 1. 设计目的
 
@@ -20,7 +20,7 @@
 | --- | --- | --- |
 | Executor | `internal/executor` | 领取 `dispatch_jobs` 行（`exec_kind` 非空的 apply 行）、拉起 Job、回收超时 |
 | JobDriver | `internal/executor/k8s_driver.go` | 把一行 `ExecutableJob` 物化为 Secret + Job |
-| 执行体 | `internal/runnerexec/execmode` | Job 容器入口（`cmd/runner/main.go` → `execmode.Run()`），按 `SDP_ENV_TYPE` 分派 kubernetes / vm |
+| 执行体 | `internal/runner/exec/execmode` | Job 容器入口（`cmd/runner/main.go` → `execmode.Run()`），按 `SDP_ENV_TYPE` 分派 kubernetes / vm |
 | CallbackHandler | `internal/executor/callback.go` | `POST /api/v1/runs/:id/exec-callback`，回灌状态、日志、段终结 |
 
 ### 2.2 领取与多副本互斥
@@ -77,7 +77,7 @@ ConfigMap 不存在 → 用内置默认形状（与 chart 默认模板等价）�
 
 ### 2.6 退役通道（不再存在）
 
-gateway WS 长连、claim 轮询路由、`notify_jobs` 推送、`agent_op` 通道、target enroll/rotate/instance/heartbeat 均已物理删除。`internal/runnerexec/api/v1alpha1/protocol.go` 中保留的 `MessageAgentOp*` / `MessageCredential*` / `MessageHeartbeat` / `MessageNotifyJobs` 常量仅为 wire 类型对账完整性，无生产者与消费者。
+gateway WS 长连、claim 轮询路由、`notify_jobs` 推送、`agent_op` 通道、target enroll/rotate/instance/heartbeat 均已物理删除。`internal/runner/exec/api/v1alpha1/protocol.go` 中保留的 `MessageAgentOp*` / `MessageCredential*` / `MessageHeartbeat` / `MessageNotifyJobs` 常量仅为 wire 类型对账完整性，无生产者与消费者。
 
 ## 3. 运行态状态机
 

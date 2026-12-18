@@ -22,7 +22,7 @@
 | --- | --- | --- |
 | **target（目标）** | `targets` 表的一行注册记录，即一个被管对象；`targetKind` = `k8s` 或 `host`，console 菜单名为「接入管理」。指被纳管对象时一律写「目标（Target）」，不写「集群」；K8s 技术词（`ClusterRole` / `ClusterIP` 等）保留「集群」。 | `shared/DATA-MODEL.md` §9.0 术语消歧表「目标」「集群」、§9.1 |
 | **agent（代理进程）** | **已退役**：原指 runner 出站回连 hub 的常驻进程（`agent_version` / 心跳 / enroll）。agent 接入模型随 runner 仓 Archive 整体删除，现行无常驻代理进程；`access_mode=agent` 与 `environments.access=agent` 在 service 边界被拒（400），常量已删；DB 列默认值已移除（AutoMigrate 只加不删，存量行不迁移）。 | `shared/ADR-0001-runner-first-connect-enrollment.md`（Superseded）；`shared/features/target-access-modes.md` 变更历史 |
-| **runner（执行器）** | 执行体二进制 / 镜像名（`software-distribution-platform-runner`，制品名长期不变）。源码在 hub `internal/runnerexec/`，由 hub 拉起为一次性 Job 容器执行 DAG 后退出，不再独立部署。文档统一用 `runner` / `exec` 指代执行体与执行通道。 | `hub/features/exec-architecture.md` |
+| **runner（执行器）** | 执行体二进制 / 镜像名（`software-distribution-platform-runner`，制品名长期不变）。源码在 hub `internal/runner/exec/`，由 hub 拉起为一次性 Job 容器执行 DAG 后退出，不再独立部署。文档统一用 `runner` / `exec` 指代执行体与执行通道。 | `hub/features/exec-architecture.md` |
 | **access（接入通道）** | 平台怎么够到目标：现行两态 `env_type=` `kubernetes`（kubeconfig）/ `vm`（ssh），凭据归 hub 侧（task-scoped Secret 挂进 Job）。`environments.access` / `targets.access_mode` 两态必填（kubeconfig | ssh），无默认值，`agent` 400。 | `shared/features/target-access-modes.md`；`hub/features/exec-architecture.md` §2.3 |
 
 硬映射一句话：**target = 注册行 / runner = 一次性执行体 / access = 通道**。`agent` 一词仅存于历史记录与存量列名。
@@ -40,7 +40,7 @@
 
 | 规范用词 | 所指与出现位置 | 权威落点 |
 | --- | --- | --- |
-| **Release** | 任务类型枚举 `Release`（声明式施加软件单元）及发布记录资源；任务类型枚举为 `Build / Release / Approval / Test`（C-13）。Test 与 Build 共用脚本 Job 执行路径，按退出码判定。 | hub `internal/runnerexec/api/v1alpha1/pipelinerun_types.go`；`console/features/ui-09-backend-deps-api-contract.md` 附 D.3；`hub/STORY-BACKLOG.md` §4 C-13 |
+| **Release** | 任务类型枚举 `Release`（声明式施加软件单元）及发布记录资源；任务类型枚举为 `Build / Release / Approval / Test`（C-13）。Test 与 Build 共用脚本 Job 执行路径，按退出码判定。 | hub `internal/runner/exec/api/v1alpha1/pipelinerun_types.go`；`console/features/ui-09-backend-deps-api-contract.md` 附 D.3；`hub/STORY-BACKLOG.md` §4 C-13 |
 | **deploy（部署动作）** | 文档中不作为任务类型使用。描述类型与资源写 `Release`，描述灰度施加过程写 `rollout`；错误与注释统一写 Release / Rollout。 | `hub/features/exec-architecture.md` §4 |
 | **Rollout** | 灰度发布的一次执行实例：hub `rollout_runs` 表一行 + `internal/rollout.Controller` 单 goroutine 状态机（pause / promote / rollback / 健康检查连败回滚）。Rollout **CR 已删除**，状态只在 hub 表。 | hub `internal/rollout/controller.go`；`hub/features/exec-architecture.md` §4 |
 | **Canary** | 金丝雀纯决策引擎 hub `internal/canary`：按权重步进（如 10/50/100、25/50/100）+ 暂停窗口 + HTTP/Prometheus 健康检查 + DeploymentWeight 流量切分。规范用词 `Release` + `Canary`，不用 deploy 指代类型或策略。 | hub `internal/canary`；`shared/E2E-THREE-PIPELINES-2026-09-26.md` §9；`plans/PLANS.md` §1.4 |
@@ -51,7 +51,7 @@
 | --- | --- | --- |
 | **pipeline run（运行）** | `pipeline_runs` 一行（CR 已删除，hub 表为唯一状态源）：一次触发的执行实例，相位含 Pending / Running / WaitingApproval / Succeeded / Failed / Cancelled；可由参数决定运行级 target 与 namespace。 | `shared/DATA-MODEL.md` §6；hub `internal/run/service/orchestrator.go` |
 | **task（任务运行）** | `task_runs` 一行（CR 已删除）：PipelineRun 内单个任务的执行实例，类型 Build / Release / Approval / Test；阶段运行由 `task_runs` 读时聚合（`stage-progress`），无独立 stage run 表。 | hub `internal/run/service/orchestrator.go`（`TaskState` 读模型）；`shared/CROSS-COMPONENT-ALIGNMENT.md` §4 |
-| **job（执行 Job）** | k8s `Job`，两级：hub 在自身集群创建的 **exec Job**（`sdp-exec-<jobID>`，跑 runner 执行体）；执行体在目标集群创建的 **task Job**（每个任务一个，用目标资源）。均非平台资源。 | hub `internal/executor/k8s_driver.go`、`internal/runnerexec/executor/job_builder.go`；`shared/ADR-dispatch-durable-queue.md` §8 |
+| **job（执行 Job）** | k8s `Job`，两级：hub 在自身集群创建的 **exec Job**（`sdp-exec-<jobID>`，跑 runner 执行体）；执行体在目标集群创建的 **task Job**（每个任务一个，用目标资源）。均非平台资源。 | hub `internal/executor/k8s_driver.go`、`internal/runner/exec/executor/job_builder.go`；`shared/ADR-dispatch-durable-queue.md` §8 |
 
 写法约定：「运行」= PipelineRun，「任务」= TaskRun，「执行 Job」= k8s Job；不把 Job 叫任务，不把 TaskRun 叫 job。定义态的 `PipelineStage` / `PipelineTaskTemplate` 写「阶段定义 / 任务模板」，与运行态分开。
 

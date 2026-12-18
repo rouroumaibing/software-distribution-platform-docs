@@ -56,7 +56,7 @@
 | **O-42 G1** | ~~WS 长 idle timeout~~ | **已失效**：`/gateway` 路由与 `wsIdlePolicy` 随 runner 退役删除，exec 走 https 短连接 | 无需验证 |
 | **ADR-0002** | ~~runner join E2E~~ | **已退役**：join-bundle / enroll / cloud-init 随 agent 接入模型删除（ADR-0002 Superseded） | 无需验证 |
 | **#1** | ~~install/upgrade 执行器 E2E~~ | **已退役**：agent_ops 整体删除（2026-12-08 云上闭环记录见 DONE.md，仅作历史） | 无需验证 |
-| **#31 / O-31** | ~~Runner 任务容器安全加固~~ | **已迁移**：加固逻辑随 exec 闭包迁入 hub `internal/runnerexec/executor/job_builder.go`，对目标侧 task Job 仍生效 | 随 exec 端到端回归一并验证非特权任务 SecurityContext 注入 |
+| **#31 / O-31** | ~~Runner 任务容器安全加固~~ | **已迁移**：加固逻辑随 exec 闭包迁入 hub `internal/runner/exec/executor/job_builder.go`，对目标侧 task Job 仍生效 | 随 exec 端到端回归一并验证非特权任务 SecurityContext 注入 |
 | **#32 / O-32** | ~~Runner 多副本 LeaderElection~~ | **已失效**：runner 无常驻副本；hub 多副本由协调框架门控（coordination-design.md） | 无需验证 |
 | **#33 / O-33** | ~~per-target 身份缩窄~~ | **已退役**：WS 鉴权链整体删除 | 无需验证 |
 | **#5** | 告警出口部署 | 规则文件 + promtool 验证已过；Prometheus 进集群 + Alertmanager webhook 未实装 | 云上部署 Prometheus/Alertmanager，验一条告警经 webhook 送达 | `PLANS.md` §2 行 88 |

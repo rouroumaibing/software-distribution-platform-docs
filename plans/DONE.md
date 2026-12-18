@@ -47,7 +47,7 @@
 
 ### 1.2 runner（执行引擎）
 
-> **退役注记**：runner 独立部署形态与 agent 接入模型已整体退役（runner 仓 Archive）。本节保留历史记录，不代表现行架构。现行执行模型见 `hub/features/exec-architecture.md`：exec 闭包（协议 / 执行器 / execmode）迁入 hub `internal/runnerexec/`，由 hub 在自身集群拉起一次性 Job；controller-runtime 栈、WS 回流、agent_ops、灰度 CR 控制器均已删除。
+> **退役注记**：runner 独立部署形态与 agent 接入模型已整体退役（runner 仓 Archive）。本节保留历史记录，不代表现行架构。现行执行模型见 `hub/features/exec-architecture.md`：exec 闭包（协议 / 执行器 / execmode）迁入 hub `internal/runner/exec/`，由 hub 在自身集群拉起一次性 Job；controller-runtime 栈、WS 回流、agent_ops、灰度 CR 控制器均已删除。
 
 | 域         | 已完成项                                                                                                                                 | 证据落点                                   |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------- |

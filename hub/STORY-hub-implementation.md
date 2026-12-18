@@ -1,6 +1,6 @@
 # [SDP-HUB-001] [Tech Story] Hub 控制平面接线层实现（进程装配 + 长连接 + 触发/状态回写）
 
-> **退役注记**：本文件记录的是 agent 接入模型时期的实现叙事（gateway WS 长连、`GATEWAY_TOKEN`、runner 仓协议、agent_ops 等）。该模型已随 runner 仓 Archive 整体退役，相关代码路径不再存在；文件保留作历史记录，不代表现行架构。现行执行模型见 [hub 内置执行架构](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/features/exec-architecture.md)，协议类型真源 = hub `internal/runnerexec/api/v1alpha1`。
+> **退役注记**：本文件记录的是 agent 接入模型时期的实现叙事（gateway WS 长连、`GATEWAY_TOKEN`、runner 仓协议、agent_ops 等）。该模型已随 runner 仓 Archive 整体退役，相关代码路径不再存在；文件保留作历史记录，不代表现行架构。现行执行模型见 [hub 内置执行架构](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/features/exec-architecture.md)，协议类型真源 = hub `internal/runner/exec/api/v1alpha1`。
 
 > 格式依据：`docs/STORY-DESIGN/STORY-TEMPLATE.md`（融合版敏捷 Story 规范）
 > 代码位置：[software-distribution-platform-hub](https://github.com/rouroumaibing/software-distribution-platform-hub)（及 [software-distribution-platform-runner/api/v1alpha1](https://github.com/rouroumaibing/software-distribution-platform-runner/tree/main/api/v1alpha1) 共享协议）

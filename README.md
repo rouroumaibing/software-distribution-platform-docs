@@ -10,7 +10,7 @@
 | ----------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------ | ------------- |
 | `software-distribution-platform-console`  | <https://github.com/rouroumaibing/software-distribution-platform-console> | 前端控制台（Vue3 + Pinia + Vue Router + OIDC/Keycloak） | 本库 `console/` |
 | `software-distribution-platform-hub`      | <https://github.com/rouroumaibing/software-distribution-platform-hub>     | 控制面 / 领域模型 / 数据模型 / API（Go）                      | 本库 `hub/`     |
-| `software-distribution-platform-runner`（**已 Archive**） | <https://github.com/rouroumaibing/software-distribution-platform-runner> | 原执行器仓；exec 闭包已迁入 hub `internal/runnerexec/`，不再独立维护 |
+| `software-distribution-platform-runner`（**已 Archive**） | <https://github.com/rouroumaibing/software-distribution-platform-runner> | 原执行器仓；exec 闭包已迁入 hub `internal/runner/exec/`，不再独立维护 |
 | `software-distribution-platform-docs`（本库） | <https://github.com/rouroumaibing/software-distribution-platform-docs>    | 设计文档单一真相源                                        | ——            |
 | `software-distribution-platform-example`   | <https://github.com/rouroumaibing/software-distribution-platform-example> | 案例库（示例软件构建与部署样例；可经平台发布，也可直接 k8s 部署）          | 独立仓库，本库不纳入    |
 
