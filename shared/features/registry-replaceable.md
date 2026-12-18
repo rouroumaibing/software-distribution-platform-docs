@@ -6,15 +6,15 @@
 
 ## 1. 问题与目标
 
-历史实现把 harbor 当**必装/必用**的钉死点（镜像地址硬编码 `harbor.sdpworkflow.com/sdp/*`）。目标：镜像仓库作为**可替换后端**，平台默认用 harbor 但不强制；运维可经配置切到任意兼容 OCI Distribution 的仓库（私有 harbor、云厂商镜像仓库、公网 harbor、纯 docker registry）。
+镜像仓库不作为**必装/必用**的钉死点。目标：镜像仓库作为**可替换后端**，平台默认用 harbor 但不强制；运维可经配置切到任意兼容 OCI Distribution 的仓库（私有 harbor、云厂商镜像仓库、公网 harbor、纯 docker registry）。
 
-**核心方案**：全部镜像引用收敛为显式配置入口（env：`HARBOR_REGISTRY`/`HARBOR_PROJECT`/`SDP_JOB_IMAGE_*`/`SDP_AGENT_EXEC_IMAGE`；chart：`image.imageAddr`/`image.imagePullSecrets`），平台代码只依赖 OCI Distribution 拉/推语义，harbor 仅为默认值而非依赖。
+**核心方案**：全部镜像引用收敛为显式配置入口（env：`HARBOR_REGISTRY`/`HARBOR_PROJECT`/`SDP_JOB_IMAGE_*`；chart：`image.imageAddr`/`image.imagePullSecrets`/hub `execImage`），平台代码只依赖 OCI Distribution 拉/推语义，harbor 仅为默认值而非依赖。
 
 ## 2. 范围
 
 ### 2.1 In-scope
-- runner 任务默认镜像五件（`git`/`artifact`/`helm`/`kubectl` + agent exec）支持经环境变量覆盖。
-- hub/runner 镜像地址经 `imageAddr` 覆盖。
+- 执行体任务默认镜像四件（`git`/`artifact`/`helm`/`kubectl`）支持经环境变量覆盖。
+- hub / console 组件镜像地址经 `imageAddr` 覆盖；exec 镜像（执行体入口）经 hub chart `execImage` 覆盖。
 - 证书信任（ca-trust）与镜像拉取凭据经 chart `imagePullSecrets` 注入。
 
 ### 2.2 Out-of-scope
@@ -26,28 +26,29 @@
 | 维度 | 变量 / 字段 | 默认 | 说明 |
 |------|------------|------|------|
 | registry 地址 | `HARBOR_REGISTRY` / `HARBOR_PROJECT` | `harbor.sdpworkflow.com` / `sdp` | 仓库域名与项目名 |
-| 任务镜像（4 件） | `SDP_JOB_IMAGE_GIT` / `_ARTIFACT` / `_HELM` / `_KUBECTL` | `alpine/git` 等 | 受限 registry 换成私有 mirror |
-| agent exec 镜像 | `SDP_AGENT_EXEC_IMAGE` | — | 覆盖 agent 执行镜像 |
-| 组件镜像 | chart `image.imageAddr`（`--set image.imageAddr=...`） | `harbor.sdpworkflow.com/sdp/*` | hub/runner/console 部署镜像 |
+| 任务镜像（4 件） | `SDP_JOB_IMAGE_GIT` / `_ARTIFACT` / `_HELM` / `_KUBECTL` | `alpine/git` 等 | 受限 registry 换成私有 mirror；由 exec 执行体在构造 task Job 时读取 |
+| exec 镜像 | hub chart `execImage`（required，`--set execImage=...`） | 构建时渲染 | hub 拉起的 exec Job 所用镜像（执行体入口 `cmd/runner`） |
+| 组件镜像 | chart `image.imageAddr`（`--set image.imageAddr=...`） | `harbor.sdpworkflow.com/sdp/*` | hub / console 部署镜像 |
 | 拉取凭据 | chart `image.imagePullSecrets` | `default-secret` | 无鉴权场景留空不渲染 |
 
-> 五组件镜像（postgres/keycloak/hub/runner/console）已改扁平命名 `harbor.sdpworkflow.com/sdp/*`，覆盖位不变（PLANS.md O-22① 收口）。
+> 组件镜像已改扁平命名 `harbor.sdpworkflow.com/sdp/*`，覆盖位不变（PLANS.md O-22① 收口）。
 
 ## 4. 默认与可替换边界
 
 - **默认 = harbor**：新部署开箱即用，无需配置。
 - **可替换 ≠ 强制 harbor API**：平台不依赖 harbor 专属 API；只依赖 OCI Distribution 拉/推语义。
 - **bootstrap 中转**：`localhost:5000` 仅本地 kind 引导用，非生产路径。
-- **ca-trust 解耦**：自签 CA 经 ca-trust DaemonSet 分发（已随 2026-10-20 清理删除），正规 CA 引入后该机制消失（PLANS.md O-27/O-29）。
+- **ca-trust 解耦**：自签 CA 经 ca-trust DaemonSet 分发（已清理删除），正规 CA 引入后该机制消失（PLANS.md O-27/O-29）。
 
 ## 5. 代码证据（实测）
 
 | 行为 | 位置 |
 |------|------|
-| 任务镜像四件覆盖位 | `runner/build/runner/charts/.../values.yaml:46-51`（`jobImages`）+ `deployment-runner.yaml` 注入 `SDP_JOB_IMAGE_*` |
-| 组件镜像 `imageAddr` 覆盖 | `runner/build/runner/charts/.../values.yaml:9-15` |
+| 任务镜像四件覆盖位 | hub `internal/runnerexec/execmode/kube.go`（`envOr("SDP_JOB_IMAGE_*", executor.Default*Image)`）→ `internal/runnerexec/executor/job_builder.go` |
+| exec 镜像 | hub chart `build/hub/charts/software-distribution-platform-hub/values.yaml`（`execImage`）→ hub env `EXEC_IMAGE`（`internal/config/config.go`，缺失即启动 fatal） |
+| 组件镜像 `imageAddr` 覆盖 | hub / console chart `image.imageAddr` |
 | 拉取凭据 `imagePullSecrets` | 同上 `image.imagePullSecrets` |
-| 五镜像入库（harbor） | PLANS.md O-22①（postgres/keycloak/hub/runner/console 经 node containerd 推入 harbor，全栈 5 pod 自 harbor 拉取 Running，云上部署验证） |
+| 镜像入库（harbor） | PLANS.md O-22①（各组件镜像经 node containerd 推入 harbor，云上部署验证） |
 
 ## 6. 留守项（开放）
 
@@ -66,5 +67,5 @@ harbor 默认对接结论、可替换判定、解耦改点清单见 HARBOR-REGIS
 
 ## 9. 实现记录
 
-- **runner chart**：`build/runner/charts/software-distribution-platform-runner/{values.yaml, templates/deployment-runner.yaml}`
+- **hub chart**：`build/hub/charts/software-distribution-platform-hub/values.yaml`（`execImage`、`image.imageAddr`、`image.imagePullSecrets`）
 - **权威状态**：`plans/PLANS.md O-22`（①③ 收口；② 留守）

@@ -51,7 +51,7 @@
 | --- | --- | --- |
 | **pipeline run（运行）** | `pipeline_runs` 一行（CR 已删除，hub 表为唯一状态源）：一次触发的执行实例，相位含 Pending / Running / WaitingApproval / Succeeded / Failed / Cancelled；可由参数决定运行级 target 与 namespace。 | `shared/DATA-MODEL.md` §6；hub `internal/run/service/orchestrator.go` |
 | **task（任务运行）** | `task_runs` 一行（CR 已删除）：PipelineRun 内单个任务的执行实例，类型 Build / Release / Approval / Test；阶段运行由 `task_runs` 读时聚合（`stage-progress`），无独立 stage run 表。 | hub `internal/run/service/orchestrator.go`（`TaskState` 读模型）；`shared/CROSS-COMPONENT-ALIGNMENT.md` §4 |
-| **job（执行 Job）** | k8s `Job`，两级：hub 在自身集群创建的 **exec Job**（`sdp-exec-<jobID>`，跑 runner 执行体）；执行体在目标集群创建的 **task Job**（每个任务一个，用目标资源）。均非平台资源。 | hub `internal/executor/k8s_driver.go`、`internal/runnerexec/executor/job_builder.go`；`shared/ADR-dispatch-durable-queue.md` §10 |
+| **job（执行 Job）** | k8s `Job`，两级：hub 在自身集群创建的 **exec Job**（`sdp-exec-<jobID>`，跑 runner 执行体）；执行体在目标集群创建的 **task Job**（每个任务一个，用目标资源）。均非平台资源。 | hub `internal/executor/k8s_driver.go`、`internal/runnerexec/executor/job_builder.go`；`shared/ADR-dispatch-durable-queue.md` §8 |
 
 写法约定：「运行」= PipelineRun，「任务」= TaskRun，「执行 Job」= k8s Job；不把 Job 叫任务，不把 TaskRun 叫 job。定义态的 `PipelineStage` / `PipelineTaskTemplate` 写「阶段定义 / 任务模板」，与运行态分开。
 

@@ -1,6 +1,6 @@
 # hub 内置执行架构（exec architecture）设计文档
 
-> 模块：hub `internal/executor`（执行协调）+ `internal/runnerexec`（执行体）+ `internal/run/service`（运行态状态机）+ `internal/rollout` / `internal/canary`（灰度）；代码基线：hub `main` @ `7707860`（exec 闭包迁入）。
+> 模块：hub `internal/executor`（执行协调）+ `internal/runnerexec`（执行体）+ `internal/run/service`（运行态状态机）+ `internal/rollout` / `internal/canary`（灰度）；代码基线：hub `main` @ `9625a3f`。
 > 相关文档：[coordination-design.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/features/coordination-design.md)（多副本门控与选主）、[run-retry-generation.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/run-retry-generation.md)（重跑代际与 per-run token）、[target-access-modes.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/target-access-modes.md)（目标连接材料）。
 > 执行体源码真源：hub `internal/runnerexec/api/v1alpha1`（协议类型）；`internal/runnerproto` 为其快照，经 `go run ./hack/protocol-contract` 对账。
 
@@ -146,11 +146,3 @@ canary / stable 工作负载由用户的 release task Job 部署，hub **只观�
 - helm template：`execImage` 为 required，缺失即渲染失败；`execRbac.enabled=true` 渲染 SA/Role/RoleBinding 三件套且 hub Deployment 挂 `serviceAccountName`，关闭时三者均不渲染。
 - `executor` 包 `job_template_test.go`：无模板走内置默认、模板 pod 形态保留 + 契约字段改写、非法模板 / 缺 key / API 错误三种失败路径均不创建资源。
 - 真集群 E2E（kind / 云）：触发 → segment Job → 回调 → 终态；审批停车与通过；重试跳过；灰度 patch 权重。随部署窗口执行。
-
-## 变更历史
-
-| 日期 | 变更 | 触发原因 |
-| --- | --- | --- |
-| 2026-12-17 | 初版：exec 执行模型 / 运行态状态机 / 灰度观测三主题合并落档，内容以 hub `7707860` 落码行为为准 | runner 仓退役（Archive），原 plans 草案（RUNNER-INHUB-EXECUTOR / HUB-CONTROL-PLANE）删除，既成事实迁入 feature |
-| 2026-12-17 | §2 执行通道成为 dispatch_jobs 唯一写入语义：消除 `execEnabled` 双轨开关与其寄生面（Dispatcher 接口 / `tryDeliver` / `DrainTarget` / `ClaimForTarget` / pending 投递泵 / lost-delivery reaper / `MarkPending` attempts 回滚 / `ListDueRetry` / `ListPendingByTarget`）；`ListPendingExec` 直领到期 `failed` 行（`pending OR (failed AND next_retry_at <= now)`），`failed` 不再是吸收态；`execKindFor` fail-fast，`enqueueDispatch` 成为唯一写入点（Trigger / Redispatch / enqueueSegment 三上游统一 stamp `exec_kind` + 重铸 token，mint 失败即拒绝入队）；approve / rollout / rerun / cancel / 审批超时五类控制指令不再入队，全部收口为 hub 本地 `advance()`；`EXEC_TIMEOUT` 1800s→120s（只覆盖 launch 两步 API 调用的崩溃窗口，`executor.New` 兜底同步 2m） | runner 仓退役后 WS 投递面无执行者：`execEnabled=false` 分支写控制行但无消费者，四个症状（控制行卡 pending / exec 行 failed 卡死 / 双 reaper 竞争 / `exec_kind=""` 孤儿行）同源于开关寄生 + 一表两语义，收口为消除开关而非逐个修补 |
-| 2026-12-17 | §2.3 exec Job 从代码直构改为 ConfigMap 模板渲染：chart 新增 `sdp-exec-job-template`（默认内容 = 内置形状），executor 解析后只改写契约字段；ConfigMap 缺失走内置默认、非法即 launch 失败不回退。同批补 hub 集群 exec RBAC（SA `hub` + Role `hub-exec` + RoleBinding，Deployment 挂 SA），chart 直装不再 403 | exec Job 形态（资源 / 调度 / 拉取凭据 / SA）此前全部硬编码，调整需改代码发版；hub chart 无任何 RBAC，直装环境 executor 创建 Job/Secret 被 default SA 拒绝（hub#43） |

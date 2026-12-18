@@ -11,9 +11,9 @@
 - **阶段（Stage）串行**：流水线由有序阶段组成，按 `sequence` 从前到后逐阶段执行；前一阶段全部子任务完成（成功/跳过）才解锁下一阶段。
 - **阶段内子任务按 `executionMode` 串行/并行**（**`ExecutionMode` 已确认放在 Stage 级**，一个阶段统一一种模式）：
   - `Parallel`（默认）：阶段内子任务并发启动，互不等待；
-  - `Serial`（✅ **调度已落地（C-06）**）：hub `buildSpec` 在同阶段子任务间按序推导「紧邻前驱」`DependsOn` 链，严格先后（调用方手写 `DependsOn` 优先）；runner `serialBlocked()` 消费；
+  - `Serial`（✅ **调度已落地（C-06）**）：hub `buildSpec` 在同阶段子任务间按序推导「紧邻前驱」`DependsOn` 链，严格先后（调用方手写 `DependsOn` 优先）；执行体按 `DependsOn` 消费；
   - **阶段完成条件**：该阶段所有子任务 `Succeeded` 或 `Skipped` 即视为完成；任一 `Failed` 且不可重试 → 阶段失败，下游不调度（DAG `Skipped`）。
-- **数据与执行解耦（推送模型，已确认）**：触发 `POST /pipelines/:id/runs` 时 hub 先把"任务落实到数据库"（`pipeline_runs` + 按 DAG 种子的 `task_runs` + `dispatch_jobs`），再把整份已解析 spec 经 WebSocket **推送**给目标环境 runner；runner 在集群内建 CRD 执行，**不直连 hub DB**，状态经 WS `status_update` 流回 hub 写回 `task_runs`。详见 [hub 数据模型](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/DATA-MODEL.md) §6 / runner STORY（已删档，git 历史可查） §4.3。
+- **数据与执行解耦（hub 内置执行，已落地）**：触发 `POST /pipelines/:id/runs` 时 hub 先把"任务落实到数据库"（`pipeline_runs` + 按 DAG 种子的 `task_runs` + `dispatch_jobs` 执行行），hub 内置 executor 领取执行行后在自身集群拉起一次性 exec Job，执行体在目标集群创建 task Job 执行，**不直连 hub DB**，状态经 exec 回调通道流回 hub 写回 `task_runs`。详见 [hub 内置执行架构](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/features/exec-architecture.md)。
 - **原型对应**：编排页阶段卡可前后移动（重排 `sequence`）、阶段内子任务可上下移动（重排 `displayOrder`）、阶段头 `executionMode` 一键在 并行/串行 间切换（非静态展示，可点击切换）。
 
 ### 6.1 流水线 CRUD 全流程（P5，本次重设计重点）

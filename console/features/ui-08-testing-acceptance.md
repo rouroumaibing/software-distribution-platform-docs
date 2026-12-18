@@ -8,9 +8,9 @@
 
 ### 10.1 验证门禁（宣称完成前必须全绿）
 
-- `console`：`vue-tsc --noEmit` + `vite build` + `pnpm test`（**一次跑全部 7 个冒烟套件**，口径实测断言数以各 `scripts/*-smoke.mjs` 的 `check()` 用例为准）：① `test:runcenter`（URL 契约 16 条，见 附 B.7）② `test:theme-search`（双主题与 ⌘K 契约 25 条，见 附 G.3）③ `test:pipeline`（编辑器契约 63 条，见 附 H.4）④ `test:service-tree`（树规模化契约 22 条，见 附 I.4）⑤ `test:platform-perm`（平台权限 21 条）⑥ `test:agent-op`（代理操作 14 条）⑦ `test:run-control`（运行控制相位策略 5 条）
-- `hub`：`go build ./...` + `go vet ./...` + `go test ./internal/...`
-- `runner`：`go build ./...` + `go vet ./...`
+- `console`：`vue-tsc --noEmit` + `vite build` + `pnpm test`（**一次跑全部 11 个冒烟套件**，口径实测断言数以各 `scripts/*-smoke.mjs` / `scripts/property-test.mjs` 的 `check()` 用例为准）：① `test:runcenter`（URL 契约，见 附 B.7）② `test:prototype-contract`（原型契约）③ `test:layout-shell`（布局壳）④ `test:theme-search`（双主题与 ⌘K 契约，见 附 G.3）⑤ `test:pipeline`（编辑器契约，见 附 H.4）⑥ `test:service-tree`（树规模化契约，见 附 I.4）⑦ `test:platform-perm`（平台权限）⑧ `test:run-control`（运行控制相位策略）⑨ `test:target`（目标管理）⑩ `test:property`（属性测试）⑪ `test:utils-pure`（纯函数）。另有 `test:e2e`（`e2e-verify.mjs`）对接真实环境。
+- `hub`：`go build ./...` + `go vet ./...` + `go test ./internal/...`；协议对账 `go run ./hack/protocol-contract`；`make swagger-check`。
+- 执行体（`cmd/runner`，hub 仓内 exec 镜像入口）：随 hub 仓同一 gate。
 - 端到端：建组件→配参数→编排→触发→监控/审批→灰度控制→看日志→制品上传/下载，全链路通（`e2e-smoke.sh`）。
 
 ### 10.2 用户侧验收（按目标执行、达成目标）
@@ -120,6 +120,6 @@
 
 ---
 
-### 追加修订：导航契约由机器 gate 校验
+### 导航契约由机器 gate 校验
 
-本文表格与第 7 条中「左栏恒 5 / 顺序恒为 总览 → 服务树 → 运行中心 → 用户与权限 → 接入管理」为历史版本断言。当前断言：**左栏 4 组 13 项**（2026-12-10 显性化：工作台 3 · 权限与审计 5 · 接入与环境 3 · 平台运维 2），顺序与分组见 `CONSOLE-UI-DESIGN.md` §0「左栏导航基线」。`scripts/prototype-contract-smoke.mjs` 以源码 `visibleGroups` 为事实源机械校验分组名、有序路径与原型 `NAV_GROUPS` 一致，漂移即 FAIL；人工第 7 条保留为视觉层核对。
+当前左栏导航基线：**左栏 4 组 13 项**（工作台 3 · 权限与审计 5 · 接入与环境 3 · 平台运维 2），顺序与分组见 `CONSOLE-UI-DESIGN.md` §0「左栏导航基线」。`scripts/prototype-contract-smoke.mjs` 以源码 `visibleGroups` 为事实源机械校验分组名、有序路径与原型 `NAV_GROUPS` 一致，漂移即 FAIL；人工第 7 条保留为视觉层核对。
