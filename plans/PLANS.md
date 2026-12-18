@@ -37,7 +37,7 @@
 | 40 | **exec 控制通道（Job-pull 命令通道）** | **已作废（2026-12-17，被 #41 取代）** | hub 成为唯一运行态状态源后，审批/取消/重跑/灰度直接改 hub 表与调度，无需 Job pull 通道。设计稿已删档（git 历史可查） |
 
 | 41 | **hub 唯一控制面（目标环境零侵入）** | **已落地（runner 仓已 Archive，agent 资产全部清理）** | 运行态状态机（定序推进 / 审批门 / 重试 / 灰度）整体落 hub 进程，hub 表为唯一状态源；exec 为唯一执行通道（hub 集群内一次性 Job，目标环境零 CRD / 零 CR / 零常驻组件）。实施主 issue hub#37 已关闭；runner 仓下线批次 hub#38 已关闭（exec 闭包迁入 hub `internal/runnerexec/`、chart `EXEC_IMAGE` 注入链补齐、跨仓依赖清零）。既成事实见 `hub/features/exec-architecture.md`。留守：真实目标集群 / SSH 端到端回归随部署窗口；console#3（VM 字段屏蔽）待实施 |
-| 42 | **VM 目标流水线：按 envType 屏蔽容器/helm 字段** | **已开 issue（console#3），待实施** | 用户裁决：vm 场景 `task.Image` 无语义，目标全场景走 ssh + 脚本；目标机缺工具导致脚本失败即失败，平台不补全不兜底。当前 `Pipeline` 无 envType、新建弹窗仅 name/kind/description，`TaskFormDrawer` 统一渲染 image/privileged/releaseConfig 等，无环境维度。需给流水线引入 `envType: kubernetes | vm`（必填、无存量兼容），建单一字段清单控制显示（禁散落 v-if）：VM 隐藏 image / privileged / releaseConfig 整段 / rolloutConfig；保留命令/脚本、scriptPath、超时、重试、产物交接、审批配置；触发时拦截 pipeline 与 target 的 envType 不一致。验收与设计见 console issue #3；关联 #41 |
+| 42 | **VM 目标流水线：按 envType 屏蔽容器/helm 字段** | **代码侧完成（hub + console），待提交** | 用户裁决：vm 场景 `task.Image` 无语义，目标全场景走 ssh + 脚本；目标机缺工具导致脚本失败即失败，平台不补全不兜底。**落地形态**：hub `pipelines.env_type`（`kubernetes` / `vm`，建列 default kubernetes、Create 后 Update 不可改）；`TaskTemplateService.rejectFieldsMaskedByEnvType` 在 vm 流水线下拒绝 `image` / `privileged` / `releaseConfig` / `rolloutConfig`（400 seq 10）；`PipelineRunService.assertTargetsMatchEnvType` 在 Trigger / fanout 入口校验 pipeline 与 target 的 envType 一致（400 seq 1）。console 以 `utils/task-fields.ts` 的 `TASK_FIELDS_BY_ENV` 单一清单驱动 `TaskFormDrawer` 渲染与保存前 strip；新建弹窗选 envType（创建后不可改）、编辑器头部 chip 与编辑信息弹窗只读展示、`TriggerRunDialog` 对不匹配目标禁选并标注原因 + 触发前兜底拦截。验收与设计见 console issue #3；关联 #41 |
 
 ## 3. 刻意不做 / 裁定保留
 

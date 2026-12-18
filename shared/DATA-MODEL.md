@@ -120,6 +120,7 @@ Pipeline  ──1:N──▶  PipelineRun    (pipeline_runs.pipeline_id + target
 ### 6.1 任务落地与下发机制（现状，exec 模型）
 
 触发 `POST /pipelines/:id/runs` → `PipelineRunService.Trigger`：
+0. **envType 一致性前置校验**：`pipelines.env_type`（`kubernetes` / `vm`，创建时必填、不可改）必须与每个所选 `targets.env_type` 一致，否则 `400 seq 1`；扇出路径（`triggerFanout`）同一条校验。该列同时决定子任务模板允许的字段：`vm` 流水线下 `image` / `privileged` / `releaseConfig` / `rolloutConfig` 无语义，模板 Create / Update 携带即 `400 seq 10`（console 侧由 `utils/task-fields.ts` 的单一字段清单在表单层屏蔽）；
 1. 落 `pipeline_runs` 一行（Pending）+ 按 spec 种子 `task_runs`（每 DAG 节点一行，Pending）—— **"任务先落实到数据库"在 hub 侧成立**；
 2. `Decide` 纯函数按 spec 声明序算出可运行任务集（`ResumeFrom` = 已成功集），入队 `dispatch_jobs`（Pending，`exec_kind` 非空）；
 3. Executor 领取 dispatch 行（`MarkDispatching` CAS，多副本唯一赢家）→ 在 hub 集群拉起一次性 Job（`sdp-exec-<jobID>`，镜像 = `EXEC_IMAGE`）；
