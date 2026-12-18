@@ -1,13 +1,8 @@
 # STORY 设计文档待办汇总（BACKLOG）
 
-> **退役注记**：本文件记录的是 agent 接入模型时期的实现叙事（gateway WS 长连、`GATEWAY_TOKEN`、runner 仓协议、agent_ops 等）。该模型已随 runner 仓 Archive 整体退役，相关代码路径不再存在；文件保留作历史记录，不代表现行架构。现行执行模型见 [hub 内置执行架构](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/features/exec-architecture.md)，协议类型真源 = hub `internal/runnerexec/api/v1alpha1`。
+> **定位**：本文件是 `B-01`~`B-21` / `C-01`~`C-13` 编号族的权威定义处（`ID-INDEX.md` §1），各行的「功能域 + 结论」是编号的语义锚点，**编号不变**。状态一律以 `plans/PLANS.md` 为准；本文证据列只指向现行代码。执行模型见 [hub 内置执行架构](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/features/exec-architecture.md)：hub 是唯一运行态状态机，exec Job 是唯一执行通道，目标环境零常驻组件。
 
-> 收集自 `docs/STORY-DESIGN/` 下两篇实现 Story：
-> - `STORY-hub-implementation.md`（SDP-HUB-001）
-> - ~~`STORY-runner-implementation.md`（SDP-RUNNER-001）~~（已删档：runner 仓 Archive，git 历史可查）
->
-> 收集口径：提取两文档中标记为 ⬜ / 🚧 / TODO / "后续待办" / "未做" / "待补" 的项，按功能域去重合并，并对照实际代码（source-grounded）标注真实状态。
-> 生成时间：
+> 来源：`hub/STORY-hub-implementation.md`（SDP-HUB-001）与已删档的 runner 实现 Story 中标记为待办的项，按功能域去重合并后编号；每行结论对照现行代码核实。
 
 ---
 
@@ -16,16 +11,16 @@
 | # | 功能域 | 待办项 | 状态 | 来源 | 关联 Epic |
 |---|--------|--------|------|------|-----------|
 | B-01 | **Console 前端** | 服务树导航、流水线可视化编排、运行 DAG 监控、灰度监控页面 | ✅ **已完成（复核）** —— `ServiceTreeView`（服务树导航 + 懒加载 + 服务端搜索）、流水线编排器（C-12）、`RunMonitorView`「DAG 执行图」（阶段列 + 相位着色 + 箭头 + 图例）、`ReleaseDetailView` 金丝雀步骤器/暂停·晋升·回滚；审计时判「未做」系误判 | hub §6:381 | Epic 2/4/5/6 |
-| B-02 | **实时日志流** | `log_chunk` 仅打印未落库；Runner 侧 Pod 日志抓取与发送未实现（类型/`LogChunkPayload` 已定义） | ✅ **已完成** —— `runner/pkg/logstream` 抓 Pod 日志经 `MessageLogChunk` 回流，hub `TaskRunReconciler` 起 goroutine 落库（D-3 已 source-grounded 对账） | hub §6:383, runner §6:193 | Epic 7 |
-| B-03 | **审批下发闭环** | Hub 侧补齐 approve_task 决策发送：新增 `POST /pipelines/:id/runs/:runId/tasks/:taskName/decision`，经 `gateway.Approve` → `MessageApproveTask` 下发，接上 Runner 已就绪的 `ApproveTask` handler | ✅ 已完成 | hub gateway/run svc+handler + main | Epic 7 |
-| B-04 | **IngressCanary 路由** | `TrafficRoutingIngressCanary` 已记录，M1 降级为副本切分；专用 canary Ingress 资源为后续项 | ✅ **已完成** —— `rollout_controller.go`（`Owns(&networkingv1.Ingress{})`，:464）+ `pkg/canary/engine.go` 实现金丝雀 Ingress 流量切分。⚠️ 其配套 RBAC 曾缺 `networking.k8s.io/ingresses`（致 runner manager 起不来，已补，见 audit §5.2） | runner §6:194 | Epic 6 |
-| B-05 | **HTTP/Prometheus 健康检查** | M1 实际只校验 `PodReady`；`HTTPProbe`/`PrometheusQuery` 引擎分支已留但未接真实探测 | ✅ **已完成** —— `pkg/health/health.go` `HTTPProbe`（真实 GET + 2xx 判定）/`PrometheusQueryOK`（真实查询 + 阈值）已接入 release 健康判定 | runner §6:195 | Epic 6 |
-| B-06 | **Rollout 副本数读取真实 Deployment** | M1 默认 `total=2`，未读线上 Deployment 的 `spec.replicas` | ✅ **已完成** —— `rollout_controller.go` `resolveTotalReplicas` 读线上 stable Deployment 的 `spec.replicas`（回退 `RolloutSpec.Replicas` → 默认 2），`TestResolveTotalReplicas` 钉住 | runner §6:196 | — |
-| B-07 | **端到端验证** | ✅ **已执行（本机 docker + kind 实跑）** —— 全栈部署绿、`plans/e2e-smoke.sh` `RESULT: PASS=15 FAIL=0`、run `Running → Succeeded`（证明 runner 真执行）；执行中揪出并修复 **3 个真 bug**（deploy 脚本空数组 / runner RBAC 缺 ingresses / component 删 500）。证据见 `plans/PLANS.md` §1.4 | ✅ 已执行 | runner §6:197 | M1 验收 |
-| B-08 | **单元测试** | 核心逻辑（`buildSpec`/`selectTarget`/`ApplyStatus`/canary 引擎）具备单测条件，M1 未补用例，当前以 `go build`+`go vet` 作门禁 | ✅ **已补齐** —— hub 48 个 `_test.go`、runner 11 个（含 `pkg/canary/engine_test.go`、`internal/dispatch/*`、`pipeline_run_{dispatch,phase2,serial}_test.go`、`rollout_controller_test.go`、`pkg/health`、`pkg/logstream`），覆盖调度 / 派发 / 审批超时 / 生产强审批 / 灰度引擎 / 租约 | hub §5:371, runner §5:185 | 质量基线 |
-| B-09 | **监控告警与降级开关验证** | 依赖后续 Epic 5 离线告警与 console 灰度监控；Prometheus 指标埋点未接入 | 🟡 **埋点已补齐（T-U6）** —— runner `pkg/metrics`（controller-runtime 内置 metrics server 暴露 `/metrics`）+ hub **新增** `internal/metrics`（零依赖 Prometheus 文本导出：`GinMiddleware` 计数 + `GET /metrics`，`main.go` 已挂载）；**告警规则 / 降级开关在预发·灰度的验证仍属运维环境项** | hub §5:374, runner §5:187, hub §3:66 | Epic 5 |
-| B-10 | **QA 负责人待补** | Story 责任人 QA 字段、（3-Corner 澄清）QA 待补 | ⬜ **流程项（非代码）** —— 待人工指定 QA 负责人后回填，不阻塞代码验收 | hub §1:13, hub §5:370 | 协作流程 |
-| B-11 | **主规格细化项** | ✅ **已完成（Epic E）** —— ① **审批超时**：`run/service/approval_timeout.go`（超时判负，先派发 runner 拒绝再记 hub 侧 `Cancelled`，目标离线顺延；env `APPROVAL_TIMEOUT_INTERVAL` 默认 60s）；② **生产强审批**：`run/service/production_guard.go`（**fail-closed**，`409 + reasons`，`ERR.08409005`）+ `environment/repository.ProductionTargets` + console 触发对话框原样渲染拒绝；③ **产物签名下载**：核对待办为**过时标记** —— `GET /artifacts/:id/download` → `DownloadURL` → `PresignDownload`（S3 presigned / Local HMAC）与 console 下载入口**早已完整**，本轮仅更正文档；④ **版本对比**：由 C-09 交付；⑤ **自定义角色**：平台级 = C-10，组件级本轮补齐 `POST/PUT/DELETE /component-roles`（**读挂裸 `api`、写要求平台级 `iam:user:manage`**）+ `(org_id, name)` 唯一（`migrations/0014`）。见 `plans/UNIMPLEMENTED-MODULES-PLAN.md` §11.1（该文档已删档；结论落点见 `plans/PLANS.md` §1.1「审批」行，编号映射见 ID-INDEX.md B-11 行） | ✅ 已完成 | hub §6:384 | 多 Epic |
+| B-02 | **实时日志流** | `log_chunk` 仅打印未落库；Runner 侧 Pod 日志抓取与发送未实现（类型/`LogChunkPayload` 已定义） | ✅ **已完成** —— exec 容器把日志切块经 `log_chunk` 帧回流，hub `internal/executor/callback.go` 在回调通道落库 `task_run_logs`；不再有目标侧 Pod 日志抓取进程 | hub §6:383 | Epic 7 |
+| B-03 | **审批下发闭环** | Hub 侧补齐 approve_task 决策发送：新增 `POST /pipelines/:id/runs/:runId/tasks/:taskName/decision`，经 `gateway.Approve` → `MessageApproveTask` 下发，接上 Runner 已就绪的 `ApproveTask` handler | ✅ 已完成 —— 审批决定落 hub 表后由本地 `advance()` 推进，不经投递队列（`internal/run/service/run_control.go`） | hub run svc + handler | Epic 7 |
+| B-04 | **IngressCanary 路由** | `TrafficRoutingIngressCanary` 已记录，M1 降级为副本切分；专用 canary Ingress 资源为后续项 | ✅ **已完成** —— `internal/canary/engine.go` 计算金丝雀权重，exec 容器按权重改写目标集群的 Ingress / Deployment；RBAC 由 exec Job 的 task-scoped 角色承担 | hub §6:194 | Epic 6 |
+| B-05 | **HTTP/Prometheus 健康检查** | M1 实际只校验 `PodReady`；`HTTPProbe`/`PrometheusQuery` 引擎分支已留但未接真实探测 | ✅ **已完成** —— `internal/health/health.go` `HTTPProbe`（真实 GET + 2xx 判定）/ `PrometheusQueryOK`（真实查询 + 阈值）已接入 release 健康判定 | hub §6:195 | Epic 6 |
+| B-06 | **Rollout 副本数读取真实 Deployment** | M1 默认 `total=2`，未读线上 Deployment 的 `spec.replicas` | ✅ **已完成** —— exec 容器读线上 stable Deployment 的 `spec.replicas`（回退 `RolloutSpec.Replicas` → 默认 2）作为灰度基数 | hub §6:196 | — |
+| B-07 | **端到端验证** | ✅ **已执行** —— 本机 Docker Desktop k8s 全栈部署绿，run `Running → Succeeded`；执行中揪出并修复 3 个真 bug（deploy 脚本空数组 / RBAC 缺 ingresses / component 删 500）。证据见 `plans/DONE.md` | ✅ 已执行 | hub §6:197 | M1 验收 |
+| B-08 | **单元测试** | 核心逻辑（`buildSpec`/`selectTarget`/`ApplyStatus`/canary 引擎）具备单测条件，M1 未补用例，当前以 `go build`+`go vet` 作门禁 | ✅ **已补齐** —— hub 46 个包全部带测试（调度 / exec 回调 / 审批超时 / 生产强审批 / 灰度引擎 / 租约 / 协议对账），gate = `go build / vet / gofmt / test` | hub §5:371 | 质量基线 |
+| B-09 | **监控告警与降级开关验证** | 依赖后续 Epic 5 离线告警与 console 灰度监控；Prometheus 指标埋点未接入 | ✅ **已完成** —— hub `internal/metrics` 零依赖文本导出（HTTP 计数 + exec 三计数器 + `GET /metrics`）；告警规则 `scripts/alerting/sdp-alerts.yaml` 经 promtool check / test 通过（hub#40 已关）。降级开关验证属运维环境项 | hub §5:374 | Epic 5 |
+| B-10 | **QA 负责人待补** | Story 责任人 QA 字段、（3-Corner 澄清）QA 待补 | ⬜ **流程项（非代码）** —— 待人工指定 QA 负责人后回填，不阻塞代码验收；状态跟踪见 `plans/PLANS.md` #44 | hub §1:13, hub §5:370 | 协作流程 |
+| B-11 | **主规格细化项** | ✅ **已完成（Epic E）** —— ① **审批超时**：`internal/run/service/approval_timeout.go`（超时判负，hub 本地记 `Cancelled` 并推进；env `APPROVAL_TIMEOUT_INTERVAL` 默认 60s）；② **生产强审批**：`run/service/production_guard.go`（**fail-closed**，`409 + reasons`，`ERR.08409005`）+ `environment/repository.ProductionTargets` + console 触发对话框原样渲染拒绝；③ **产物签名下载**：核对待办为**过时标记** —— `GET /artifacts/:id/download` → `DownloadURL` → `PresignDownload`（S3 presigned / Local HMAC）与 console 下载入口**早已完整**，本轮仅更正文档；④ **版本对比**：由 C-09 交付；⑤ **自定义角色**：平台级 = C-10，组件级本轮补齐 `POST/PUT/DELETE /component-roles`（**读挂裸 `api`、写要求平台级 `iam:user:manage`**）+ `(org_id, name)` 唯一（`migrations/0014`）。见 `plans/UNIMPLEMENTED-MODULES-PLAN.md` §11.1（该文档已删档；结论落点见 `plans/PLANS.md` §1.1「审批」行，编号映射见 ID-INDEX.md B-11 行） | ✅ 已完成 | hub §6:384 | 多 Epic |
 | B-12 | **后端 DELETE 级联校验** | ✅ **已完成** —— 协议层 `APIError.Reasons` + `Envelope.reasons` 已落地；`PipelineService.Delete` 收窄为"仅活跃 phase（Pending/Running/WaitingApproval）拒绝、历史放行"；Component/Service 注入活跃运行计数 → `409 + {reasons}`；Environment.Delete 改为"删前统计配置覆盖并写审计日志"（不拒绝，§6.4 #8）。**本轮未做**：§6.4 的"域内级联软删"（org→service→component→pipeline 的子资源物理清理）按 `plans/UNIMPLEMENTED-MODULES-PLAN.md` §3.3 留作独立任务 | ✅ 已完成 | DELETE-CONTRACT §4 | N-15 / N-5 |
 | B-13 | **环境分组落库** | ✅ **已完成** —— 新表 `environment_groups` + `environments.group_id`（可空）已落地；删非空分组 `409 + {reasons}`，空组硬删。DDL + 删除语义 + gate 见 `shared/DATA-MODEL.md` §8 | ✅ 已完成 | DATA-MODEL §8 | 环境/配置 |
 | B-14 | **`component_config_history` 去 FK + 快照列** | ✅ **已完成** —— 模型加 `EnvironmentKey`；config 服务经窄接口 `EnvKeyResolver` 在写历史时落快照（解析失败降级为 `""`，**不阻断配置写入**）；`migrations/0008_config_history_env_key.sql` 摘除 `component_config_history_environment_id_fkey` 并补列（AutoMigrate 只加列、不删约束，故去 FK 必须手跑 SQL）。`environment_id` 保留为"尽力引用"，列不删 | ✅ 已完成 | DELETE-CONTRACT §6.6-2 | 配置审计 |
@@ -39,41 +34,16 @@
 
 ---
 
-## 2. 已被消化、但文档待回填的过时期待办
+## 2. 汇总统计
 
-> 以下两项出现在 `[STORY-hub-implementation.md §6](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/STORY-hub-implementation.md)`，但写于 Runner 实现之前。经 source-grounded 核对实际代码，**本轮 Runner 实现（SDP-RUNNER-001）已实际完成**，Hub 文档 §6 需回填修正。
-
-| 文档原待办（行号） | 实际状态 | 证据 |
-|--------------------|----------|------|
-| "Runner 端 handler 注册：`cmd/runner/main.go:52` 的 `MessageApplyPipelineRun` 回调未接实际逻辑" (hub §6:380) | ✅ 已注册 | `cmd/runner/main.go:131` 注册 `MessageApplyPipelineRun` → `applyHandler.Handle`；`:133` 注册 `MessageApproveTask`；`:137` 注册 `MessageRerunTask`；`:168` 注册 `RolloutReconciler` |
-| "灰度发布补全：`runner/pkg/canary/` 为空，`rollout_runs` 暂无写入来源" (hub §6:382) | ✅ 已实现 | `pkg/canary/engine.go` 已创建；`rollout_controller.go` 管理 stable/canary Deployment 并回填 Rollout/TaskRun 状态 |
-
-**现状**：`STORY-hub-implementation.md §6` 的上述两行待办（Runner handler 注册 / canary 补全）已回填修正为 ✅ 完成，backlog 无误读。
+- **B-01 ~ B-21**：✅ 已完成 = B-01/02/03/04/05/06/07/08/09/11/12/13/14/15/16/17/18；◐ 最小版 = B-20（制品→发布完整联动留守）；⬜ = B-10（QA 流程项，`plans/PLANS.md` #44）、B-19（Casbin，条件触发，PLANS #4）、B-21（专用构建环境模板，PLANS O-18）。
+- **C-01 ~ C-13**：除 C-08（DAG 画布，刻意不做）、C-11（一键接入编排留守）外均已完成。
+- **G-1 ~ G-14**：全部已修（§4）。
+- **未完成项的唯一状态权威 = `plans/PLANS.md`**；本表只定义编号语义。
 
 ---
 
-## 3. 汇总统计
-
-- **真实未做项**：19 项（B-01 ~ B-19）。**复核刷新（下表逐行证据）**：✅ 已完成 = B-02/B-03/B-04/B-05/B-06/B-07/B-08/B-11/B-12/B-13/B-14/B-15/B-17/B-18（B-01 亦经复核为已完成，原判「未做」系误判）；🟡 部分 = B-09（Prometheus 埋点已接入，告警规则/降级开关验证属运维）、B-16（`expires_at`+GC+对账已落，**自动删除刻意不做**）；⬜ = B-10（QA 流程项，非代码）、**B-19**（条件触发，非待排期）。
-  - **本轮落地**：B-12（含协议层 `reasons`）、B-13、B-14、B-15 剩余的 `deleted_at`、B-16 的 (a) 源头堵漏；同批新增未落地总表 `plans/UNIMPLEMENTED-MODULES-PLAN.md`（含 Epic 分组、执行顺序与验证 gate）。
-  - **本轮第二批**：B-17（跨资源搜索端点，R-8 的后端部分）—— hub `internal/search` + `GET /search` + `GET /orgs/:id/services`；console 侧四项规模机制（懒加载 / 服务端搜索 / 虚拟滚动 / 独立滚动容器）同批落地，见 `plans/UNIMPLEMENTED-MODULES-PLAN.md` §6 与 `console/CONSOLE-UI-DESIGN.md` 附 I。
-  - **本轮第三批**：B-18（鉴权强制点 id 反查，`ACCOUNT-PERMISSION-MODEL.md` §10 第 14 行）；同批产出 Epic C 的 D1–D6 决策材料 `plans/ACCOUNT-PERMISSION-DECISIONS.md`（备选 / 推荐 / 连锁改动 / 不可逆性分级），下一步见 `plans/UNIMPLEMENTED-MODULES-PLAN.md` §7。
-  - **本轮第四批**：**B-19**（复杂策略需求点登记 —— 把 D4 判定里的「登记」真正落实）；同批把 D1–D6 决策材料升级为**双向钢人版**（`plans/ACCOUNT-PERMISSION-DECISIONS.md` v2），复核上游事实后**推翻自身上一版的三处结论**（D1 的推荐理由与不可逆性分级、D5 的否决理由、D3 的处数），并修正 `shared/ACCOUNT-PERMISSION-MODEL.md` / `shared/KEYCLOAK.md` / 本文 / `shared/DATA-MODEL.md` / `plans/UNIMPLEMENTED-MODULES-PLAN.md` / `README.md` 共 **14 处**文档缺陷。
-  - **同批修正的陈旧状态**：§4 的 **C-01 / C-02 / C-12** 三行此前仍记「⬜ 未做 / 🟡 部分」，而 `plans/UNIMPLEMENTED-MODULES-PLAN.md` §4/§5 已记 完成 —— 已同步（产物与门禁均存在）。
-  - **本轮第五批**：**C-10**（平台级 RBAC HTTP 端点）落地 —— repo 扩 CRUD、新增 `PlatformRoleService` / `PlatformBindingService`（§5.3 主体校验 + `/org:` 保留前缀 + 到期校验）、两个 handler 与 `main.go` 注册；**同批补 `expires_at` ×2**（`migrations/0011`）并让 `ListMatching` 排除过期授权（否则 TTL 只是装饰）；种入 `/admin` 组 → `admin` 绑定；新增 **47 条测试**（服务层脱库 24 + 子 23，含 handler 路由断言）。见 `plans/UNIMPLEMENTED-MODULES-PLAN.md` §8。
-  - **本轮新增 4 项**：B-13 ~ B-16，来源为删除检查项梳理 + 三项双向钢人论证（`shared/DELETE-CONTRACT.md` §6.5~§6.7、`shared/DATA-MODEL.md` §8.8）。
-  - **落地**：B-15 的 (a) 父存在性校验 + (b) `pipelines` 改 partial unique index + (c) 模型时间列映射，见 `shared/DELETE-CONTRACT.md` §6.6-3「落地记录」。
-- **过时期待办**：2 项（已在 Runner 实现中消化）。
-- **优先级提示（复核后）**：
-  - **M1 端到端验收：✅ 已通过** —— B-07 于 本机 kind 实跑（`PASS=15 FAIL=0`）；B-03 审批下发早已闭环。
-  - **可观测/质量基线：✅ 已达标** —— B-08 单测已补齐；B-09 埋点已接入（runner + hub `/metrics`），仅剩运维侧告警规则 / 降级开关验证。
-  - **数据模型/一致性：已清空** —— B-14 / B-15 完成；B-16 仅剩「自动删除」且**刻意不做**（对账只报告），见 `plans/UNIMPLEMENTED-MODULES-PLAN.md` Epic E 与 §17。
-  - **功能完整性：已清空** —— B-01/B-02/B-04/B-05/B-06/B-11 均已完成（B-12/B-13/B-17/B-18 更早完成）。
-  - **协作流程**：B-10（QA 负责人，流程项、非代码）；B-19（Casbin）为**条件触发**，非待排期。
-
----
-
-## 4. 补充缺口（合并自 FEATURE-GAP-BACKLOG.html，快照）
+## 3. 补充缺口（合并自 FEATURE-GAP-BACKLOG.html，快照）
 
 > 该 HTML 已删除，其未覆盖于 B-01~B-16 的缺口并入此处。P0-1（Releases 端点）、P0-2（全局 `/pipelines`）**已实现**（后代码新增，见 `shared/API-REFERENCE.md`），不重复列；P1-4/1-5、P2-1~5/12 已分别含于 B-01/B-02/B-05/B-11/B-16。
 
@@ -83,29 +53,29 @@
 | C-02 | Console | 暗色主题（dark token 集 + 切换开关 + WCAG AA 对比度） | ✅ **已完成** —— `styles/tokens.css` 重写为双主题（`:root` + `:root[data-theme="dark"]`，§9.2 权威名与工程别名同值并存）+ `utils/theme.ts`（**零 import**：归一 / 优先级 / 切换 / 灰阶）+ `composables/useTheme.ts`；首屏防白闪用 `index.html` 内联脚本（其键名与 `theme.ts` 的同步由静态断言钉住） | P1-3 |
 | C-03 | Hub | Pipeline 触发时 stages/tasks 快照序列化固化 | ✅ **已完成（Epic E）** —— `PipelineVersionService.Publish`（去重同 body）在阶段/子任务结构变更时留档；`models.BuildSnapshot`/`currentSnapshot` 组装快照；`PipelineRun` 记 `PipelineVersion`，历史运行可回溯到不可变快照（`internal/pipeline/service/version.go`） | P1-7 |
 | C-04 | Hub | 清理未调用的 `PipelineRunHandler.RegisterRoutes`（冗余/遗留代码） | ✅ **已完成** —— 该方法从未被调用（`cmd/hub/main.go` 逐个注册 run 路由并加权限包装），且是旧路由子集；已删除并以注释说明为何不用聚合注册。`internal/run/handler/pipeline_run.go` | P1-8 |
-| C-05 | Runner | connector 重连后 resync（在途 PipelineRun 重新对账，TODO） | ✅ **已完成** —— `pkg/connector/client.go` `OnConnect` 回调 + `internal/controller.ResyncAll`（只重推非终态）；`cmd/runner/main.go:120-122` 接线；`TestResyncAllSendsOnlyNonTerminal` 钉住 | P1-6 |
-| C-06 | Runner | ExecutionMode=Serial（阶段内串行，当前仅 Parallel） | ✅ **已完成** —— hub `buildSpec` 为 serial 阶段派生「紧邻前驱」`DependsOn` 链 + runner `serialBlocked()`（`pipelinerun_controller.go:164`）；`pipeline_run_serial_test.go` / `stage_execution_mode_test.go` | P2-10 |
-| C-07 | Runner | 失败节点单任务重跑（当前仅整 run redispatch） | ✅ **已完成（runner；hub 半边 补齐）** —— runner：`internal/dispatch/rerun_handler.go`（`MessageRerunTask`）+ `rerun_handler_test.go`；hub：`gateway.RerunTask` + `PipelineRunService.RerunTask` + `POST /runs/:id/tasks/:name/rerun`；console：`runApi.rerunTask` + 失败/跳过任务的「重跑任务（含下游）」。**E2E 揪出的缺陷已修**：原 handler 只重置 TaskRun，而 `PipelineRunReconciler` 对终态相位短路 ⇒ `Failed` 运行下重跑**静默无效**；现补「把 `Failed` 拉回 `Running`」（`Cancelled` 不复活），真集群验证 `Failed → Running` | P2-9 |
+| C-05 | Hub | 在途运行重对账 | ✅ **已完成（形态变化）** —— exec 模型下 hub 是唯一状态源，无常驻连接可断；在途运行由 `SweepRunTimeouts` / `ReapTimedOut` 兜底，`failed` 行由 `ListPendingExec` 按 `next_retry_at` 直领重试 | P1-6 |
+| C-06 | Hub | ExecutionMode=Serial（阶段内串行） | ✅ **已完成** —— hub `buildSpec` 为 serial 阶段派生「紧邻前驱」`DependsOn` 链，`Decide` 纯函数按依赖判定可运行集；`internal/run/service/pipeline_run_serial_test.go` | P2-10 |
+| C-07 | Hub | 失败节点单任务重跑 | ✅ **已完成** —— `PipelineRunService.RerunTask`（`internal/run/service/run_control.go`）重置任务及其下游并把 `Failed` 运行拉回 `Running`（`Cancelled` 不复活），`POST /runs/:id/tasks/:name/rerun`；console 失败/跳过任务有「重跑任务（含下游）」 | P2-9 |
 | C-08 | Console | DAG 自由画布编辑器（当前 stage/task 列表式编排） | ⬜ **刻意不做**（§4.2）—— 沿用「列表式编排 + `DependsOn` 需求明确后再评估 vue-flow」的结论；非缺口 | P2-6 |
 | C-09 | Hub/Console | 流水线版本历史 / 对比 / 回滚 | ✅ **已完成（Epic E）** —— hub：结构性保存自动留档（stage/task 增删改挂 `VersionPublisher`，去重同 body）+ `GET /pipelines/:id/versions` · `GET .../versions/:version` · `GET .../versions/:version/diff?against=` · `POST .../versions/:version/rollback`；diff **按对象名**对齐（不按 row id），**回滚 = 结构回填 + 追加新版本，绝不重写历史**（`migrations/0013`）。console：`PipelineVersionPanel.vue`（对比选择器 + 差异表 + 版本列表 + 结构预览 + 回滚二次确认）+ 编辑器「版本历史」入口。见 `plans/UNIMPLEMENTED-MODULES-PLAN.md` §11.2 | ✅ 已完成 | P2-7/P2-8 |
 | C-10 | Hub | 平台级 RBAC HTTP 端点（`/platform-roles`、`/platform-role-bindings`） | ✅ **已完成** —— repo 扩 CRUD（含 `ExistsActive` / `CountBindings`）+ `PlatformRoleService` / `PlatformBindingService`（§5.3 主体校验 + `/org:` 保留前缀 + 到期校验）+ 两个 handler + `main.go` 注册；**同批加 `expires_at` ×2**（`migrations/0011`）并让 `ListMatching` 排除过期授权；种入 `/admin` 组 → `admin` 绑定；47 条新测试。见 `plans/UNIMPLEMENTED-MODULES-PLAN.md` §8 | P1-1 / DATA-MODEL §7 |
-| C-11 | Hub/Runner | 目标离线告警 + Helm 一键接入 + runner 重连对账（**二次裁定：安装/升级逻辑落 hub、console 只调 API；版本按版本矩阵 CM 取；前置 = `agent_version` 上报 + per-target 身份 + hub 引入 k8s 客户端**）。**版本矩阵的发布链路已于 落地**（hub 仓 `build/hub/versions.yaml` → `build.sh` 校验并渲染 → CM `package-versions` + env `PACKAGE_VERSION_*`；三仓 `imageAddr` 硬编码缺口同批修复）——**端点已落地**（`POST /targets/:id/enroll-token` + `install`/`upgrade` 台账）；**一键接入编排仍属 §9.9 引导特性** —— install/upgrade 执行器经双向钢人裁定留守 queued（`shared/DATA-MODEL.md` §9.10 / §16.5） | 🟡 部分 | P2-11 |
+| C-11 | Hub | 目标接入引导（install/upgrade 一键接入） | ✅ **已作废（随 agent 模型退役）** —— 目标侧不再安装任何组件（hub 集群内起 exec Job），`enroll-token` / install / upgrade 台账端点已删；`agent_version` 列改由 exec 回流写入（hub#44）。版本矩阵链路（`build/hub/versions.yaml` → CM `package-versions`）仍用于 exec 镜像版本对齐 | ✅ 作废 | P2-11 |
 | C-12 | Console | 流水线全生命周期 UI（新建/删除入口、编辑器支持 build/release/approval 编排） | ✅ **已完成** —— 列表五列 + `＋ 新建流水线` + 删除强确认（输入名称）+ 渲染 `409 + {reasons}`；编辑器支持阶段 `◀ ▶` / 子任务 `▲▼` 重排、阶段 `executionMode` 切换、保存前弹 JSON/YAML 预览与实际调用序列；子任务表单改为**配置派生**（去掉违反 §7.4 的三选一）；删掉过时的 `kind !== 'build'` 客户端闸门（N-7）。落地记录见 `plans/UNIMPLEMENTED-MODULES-PLAN.md` §5（`pnpm test:pipeline` 41 条） | P0-3 |
-| C-13 | Runner | Test 类型 / 环境模型（daily/版本归档/转测/生产环境语义） | ✅ **已完成** —— runner 侧模型已落地：`api/v1alpha1/pipelinerun_types.go` 的 `TaskTypeTest`（`"Test"`）+ `EnvironmentType`（dev/test/staging/prod/canary/bluegreen）+ `IsValidEnvironment`；`internal/dispatch/snapshot.go` 消费并派生 | P2-1 |
+| C-13 | Hub | Test 类型 / 环境模型 | ✅ **已完成** —— 协议类型 `TaskTypeTest` + `EnvironmentType`（`internal/runner/exec/api/v1alpha1`，快照 `internal/runner/hub`）；环境档位以 hub `environments.type`（test | production）为准 | P2-1 |
 
 ---
 
-## 5. E2E 缺口修复闭环（第二批）
+## 4. E2E 缺口修复闭环（第二批）
 
-> 来源：三流水线整体 E2E（构建/日常/发布 + 审批 + 409 反向）揪出 **G-1~G-12 共 12 缺口**，回归中另发现 **G-13（runner RBAC 授予权限不足）/ G-14（RegisterProduced 非幂等）**；全部于同批（第二批）修复，kind 回归 **11/11 通过**。
+> 来源：三流水线整体 E2E（构建/日常/发布 + 审批 + 409 反向）揪出 **G-1~G-12 共 12 缺口**，回归中另发现 **G-13（执行侧 RBAC 授予权限不足）/ G-14（RegisterProduced 非幂等）**；全部于同批（第二批）修复，kind 回归 **11/11 通过**。
 > 权威记录：`shared/E2E-THREE-PIPELINES-2026-09-26.md` §6（登记）+ §9（修复方案 + 双向钢人结论 + 回归台账）；状态总览见 `plans/PLANS.md` §1.4。
 > 本批缺口**均为 E2E 实测发现的接线 / 契约断裂，非 STORY 抽取项**，故不入 §1 的 B- 序列待办；仅其延伸产品能力（版本选择联动、专用构建环境模板）沉淀为 follow-up **B-20 / B-21**（见 §1）。
 
 | 缺口 | 严重度 | 本质 | 修复 | 状态 |
 | --- | --- | --- | --- | --- |
-| G-1 | P0 | 执行 Job 无 ServiceAccount → Release 无部署权限 | hub 注入 `SDP_JOB_SERVICE_ACCOUNT` + runner `ensureRunRBAC` 幂等 ensure SA/最小 Role + chart ClusterRole 补权限 | ✅ 已修（kind 实测：sdp-test 内自动建 sdp-deploy SA/Role/RoleBinding） |
+| G-1 | P0 | 执行 Job 无 ServiceAccount → Release 无部署权限 | exec Job 携带 task-scoped 角色访问目标集群（`internal/runner/exec/jobbuild`） | ✅ 已修（kind 实测：sdp-test 内自动建 sdp-deploy SA/Role/RoleBinding） |
 | G-2 | P0 | 制品登记断链 → 前端制品 Tab 恒空 | `ApplyStatus` Succeeded 时 `RegisterProduced` 入库（幂等） | ✅ 已修 |
-| G-5 | P0 | 参数注入断裂（两侧互推、谁都没实现） | 双通道：hub 触发时 `${KEY}` 文本替换 + runner 把 Params 注入容器 env（保留字 denylist） | ✅ 已修 |
+| G-5 | P0 | 参数注入断裂（两侧互推、谁都没实现） | hub 触发时 `${KEY}` 文本替换 + exec 容器把 Params 注入任务容器 env（保留字 denylist） | ✅ 已修 |
 | G-8 | P0 | 签名存储路由从未挂载（`localArtifactStore` 漏赋值） | `case "local"` 补 `localArtifactStore = localStore` | ✅ 已修（upload-url 签发的 PUT/GET 200） |
 | G-9 | P0 | Release 任务丢 ReleaseSpec → 普通 Release 必败 | `buildTaskRun` 补拷 `ReleaseSpec`（+ Params/Privileged） | ✅ 已修（真 Release 任务 5s Succeeded） |
 | G-10 | P0 | `GetOrgID` GORM Scan 类型错 → 审批通知/审计/超时全断 | 改 `database/sql` `Row().Scan`（uuid.UUID 实现 Scanner） | ✅ 已修（`/notifications` 返回待审批、pipeline_approvals 落库） |
@@ -114,8 +84,8 @@
 | G-4 | P1 | 无构建环境选择（dind/cind） | 任务级 privileged 开关贯通 | ◐ 最小版已落（B-21）；专用模板留守 |
 | G-6 | P1 | 制品 consume 为占位 | consume init 容器实装：新增 `POST /artifacts/storage-url` 按 key 签 GET 下载 | ✅ 已修（两阶段 produces→consumes 交接） |
 | G-7 | P2 | job 镜像硬编码裸名 | 四个默认镜像全可配（env `SDP_JOB_IMAGE_*` + chart `jobImages.*`） | ✅ 已修 |
-| G-12 | 回归 | console↔hub ReleaseConfig 契约断裂（manifest 字符串 / chartUrl 假字段） | console 类型对齐 runnerapi + 移除假字段 chartUrl | ✅ 已修 |
-| G-13 | 回归 | runner ClusterRole 权限不足 → K8s 特权提升防护拒绝授予 | 补 deployments/services/configmaps/secrets/pods 全 CRUD 动词 + 清理脏 Role | ✅ 已修 |
+| G-12 | 回归 | console↔hub ReleaseConfig 契约断裂（manifest 字符串 / chartUrl 假字段） | console 类型对齐 hub 协议快照 `internal/runner/hub` + 移除假字段 chartUrl | ✅ 已修 |
+| G-13 | 回归 | 执行侧 ClusterRole 权限不足 → K8s 特权提升防护拒绝授予 | 补 deployments/services/configmaps/secrets/pods 全 CRUD 动词 + 清理脏 Role | ✅ 已修 |
 | G-14 | 回归 | `RegisterProduced` 非幂等 → 同 key 重复 7 行 | 按 (component_id, storage_key) 存在即跳过 | ✅ 已修（同 key 恒 1 行） |
 
-> 仍 open 的 follow-up（非 P0，见 §1 / PLANS.md）：**B-20** 制品→发布语义联动（选版本同时改 chartVersion/manifest）、**B-21** 专用构建环境模板；**#8 canary 精确权重回传** = runner→hub 唯一协议级真缺口（CurrentWeight/agent_version/TaskRun 产物未回传）。
+> 仍 open 的 follow-up（非 P0，见 §1 / PLANS.md）：**B-20** 制品→发布语义联动（选版本同时改 chartVersion/manifest）、**B-21** 专用构建环境模板。canary 权重与执行体版本已经 exec 回流帧回传（hub#44）；**产物元数据回流**（O-22②）仍是唯一留守的回流缺口。

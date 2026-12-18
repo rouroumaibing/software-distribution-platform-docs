@@ -524,34 +524,28 @@ environment_groups ──1:N──▶ environments  (environments.group_id，可
 
 ### 9.1 `targets` 是「目标侧」注册表，不是「平台自身」注册表
 
-> **退役注记（现行）**：agent 接入模型已整体退役。`targets` 一行 = **一个被管目标**（`env_type` = `kubernetes` / `vm`），hub 以其连接材料（kubeconfig / ssh，落 `credentials` 表经 `credential_ref` 引用）拉起一次性 Job 执行，目标侧无常驻进程。下表 `agent_os` / `agent_arch` / `agent_go_version` / `enroll_token*` / `runner_credential*` 为 agent 时代列，AutoMigrate 只加不删故保留，**不再写入、不再读取**；`agent_version` / `last_heartbeat_at` 两列**改由 exec 回流写入**（容器在 status 帧自报构建版本，hub 落 `targets` 行，语义变为「该目标上一次实际运行的执行体版本及时间」）。详见 [https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/target-access-modes.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/target-access-modes.md) 变更历史。
-
-`targets` 一行 = **一个部署在被管集群里、出站回连 hub 的 Runner Agent**（退役前定义，保留作历史：`internal/target/models/target.go` 注释：*"a matching runner Agent connects back to the hub for each row here"*；DDL 见 `migrations/0001_init_schema.sql` §5）。
+`targets` 一行 = **一个被管目标**。`env_type` 判别目标类别（`kubernetes` / `vm`），`access_mode` 判别接入通道（`kubeconfig` / `ssh`），连接材料落 `credentials` 表、经 `credential_ref` 引用，**本表不含任何连接凭据列**。hub 以这些材料在自身集群拉起一次性 exec Job 执行任务；目标侧没有常驻进程，平台也没有入站暴露面（`internal/target/models/target.go`、DDL 见 `migrations/0001_init_schema.sql` §5）。
 
 | 列 | 类型 | 说明 |
 | --- | --- | --- |
-| `name` | varchar(128) unique | 目标名。Runner 连网关注自报（`X-Target-Name` header），hub 据此 `GetByName` 定位；**首连自注册（ADR-0001）**：持有效 gateway token 且携带 `X-Target-Vendor` / `X-Target-Region` 的未注册 target 由 hub 自动建行（`Enroll`），仅缺 target 名或缺注册属性才返回 `404 unknown target`（`internal/gateway/gateway.go:154-178`） |
+| `name` | varchar(128) unique | 目标名。console 创建，全局唯一；流水线触发与目标选择均以此展示 |
 | `vendor` / `region` | varchar | `aliyun` / `tencent` / `aws` / `self-hosted` …；**多厂商、多 region 是设计前提** |
-| `status` | varchar(32) | `online` / `offline`，由网关连接 / 断开触发 `Heartbeat` 翻转 |
-| `agent_version` / `last_heartbeat_at` | | 执行体版本与最近上报时间（现行：exec status 帧自报 `runnerVersion`，hub 经 `TargetRepository.RecordExecVersion` 两列 UPDATE 写入；空 = 尚无 exec 上报） |
-| `target_kind` | varchar(16) not null default `k8s` | 目标类型判别列：`k8s` / `host`（§9.5 / §9.7，落地；`target/models/target.go:17`） |
-| `enroll_token` / `enroll_token_expire_at` | 可空 | 一次性引导令牌及其过期时间（`POST /targets/:id/enroll-token` 签发，24h；json 序列化恒为 `-`，**永不回显给客户端**，`target.go:23-26`） |
-| `runner_credential` / `credential_prev` | 可空 | per-target 网关凭据（enroll token 首拨换发，json 恒 `-`）+ 凭据轮换宽限列（旧值驻留至 runner ack，指纹配对清列；RUNNER-ENROLL-ONLY-2026-12-16 §1） |
-| （其余列） | | 除上列外**本表不含任何连接凭据列**：无 kubeconfig、无 kube-apiserver 地址、无 SSH（直连凭据落 `credentials` 表，§9.7；`enroll_token` 是一次性引导令牌，非连接凭据） |
+| `env_type` | varchar(16) not null default `kubernetes` | 目标类别：`kubernetes`（kubeconfig 建任务 Job）/ `vm`（ssh 跑脚本）。流水线按同名列作用域化：`env_type` 不一致的目标在 Trigger 入口被 400 拒绝（§6.1 第 0 步） |
+| `status` | varchar(32) not null default `offline` | console 管理的可达性标记；hub 不再按连接状态自动翻转（无常驻连接可感知） |
+| `access_mode` | varchar(16) not null | 接入通道：`kubeconfig` / `ssh`；无默认值，服务边界拒绝 `agent`（退役通道不得因缺省复活） |
+| `credential_ref` | varchar(255) | 指向 `credentials` 表中 kubeconfig / ssh 凭据的不透明引用（§9.7）；创建时要求非空 |
+| `agent_version` / `last_heartbeat_at` | 可空 | **现行语义**：该目标上一次实际运行的执行体版本及时间。exec 容器在 status 帧自报 `runnerVersion`，hub 经 `TargetRepository.RecordExecVersion` 两列 UPDATE 写入（不走整行 Save，不与 console PUT 竞争）；空 = 尚无 exec 在该目标上跑过。列名沿用 agent 时代，`agent` 不再表示常驻代理 |
 
-**为什么没有凭据列——执行方向决定的**：在 `agent` 通道下，平台**从不入站访问目标**（⚠️ **直连通道 `kubeconfig` / `ssh` 例外** —— hub 侧发起连接并持有目标凭据，见 §9.5）。
+#### Legacy 列（agent 时代，AutoMigrate 只加不删）
 
-- **下发**：hub 经 Runner 的**出站长连接**（WS）推 `ApplyPipelineRunPayload`（§6.1）；
-- **回流**：状态 / 日志由 Runner 出站推回（`status_update` / `MessageLogChunk`），hub 落 `task_runs` 后 `GET /runs/:id/log` **只读 hub 自己持久化的日志分片**，不连集群；
-- **制品**：落在平台的制品存储后端——默认文件系统（制品 PVC 挂载，单副本 RWO / 多副本 RWX），可选客户自备 S3 兼容对象存储（presigned URL）；不捆绑任何对象存储产品。平台管理员可切换 S3 后端，配置存平台设置、凭据加密落库；上传走两阶段状态机、下载统一入口分治，详见 `shared/features/object-storage-switch.md`。
+下列列由已退役的 runner 长连接模型遗留，**无写入者、禁止新增读者**；保留仅为 schema 稳定与旧行展示：
 
-因此**唯一存在的凭据是反向的**：Runner 持 **per-target 凭据**（bearer）连 hub 网关。凭据生命周期（RUNNER-ENROLL-ONLY-2026-12-16）：
+| 列 | 说明 |
+| --- | --- |
+| `agent_os` / `agent_arch` / `agent_go_version` | 原 runner agent 自报的运行时身份。exec Job 不携带 OS / Arch 身份帧，无写入者；仍序列化供 console 展示退役前的行 |
+| `enroll_token` / `enroll_token_expire_at` | 原一次性引导令牌（`POST /targets/:id/enroll-token` 已随 agent 通道删除）。无写入者，json 恒 `-`，永不回显 |
 
-1. **签发**：console 注册 target 后经 `POST /targets/:id/join-bundle` 取一次性 enroll token（24h 单次）→ 随 helm 部署注入 `SDP_ENROLL_TOKEN`。
-2. **首拨换发**：runner 首拨消费 enroll token，hub 原子换发 per-target 凭据（101 响应头 `X-SDP-Runner-Credential`）落库 `runner_credential`；runner 落盘 0600。
-3. **自续期**：hub 周期轮换（`GATEWAY_CREDENTIAL_ROTATION`，默认 24h）经 WS 帧 `credential_rotate` 下发新凭据，旧值驻留宽限列 `credential_prev`；runner 落盘后回 `credential_ack`（指纹配对）清宽限——丢帧/落盘失败不失联（宽限回查放行 + 补推）。
-4. **身份源**：目标身份 = 服务端按凭据反查（`GetByCredential`），自报 `X-Target-Name` 仅一致性断言；共享 `GATEWAY_TOKEN` 与首连自注册已摘除。
-5. 现有安全性另来自两处：① **平台无入站路径**（对目标零攻击面）；② **集群侧 k8s RBAC 最小权限**（runner 实现 Story §4.4（已删档，git 历史可查）：hub 为每个"组件 × 环境"签发 `RoleBinding`，Runner SA 只碰该组件命名空间）。
+> 原文中的 `target_kind`（`k8s` / `host`）与 `runner_credential` / `credential_prev` 列已不在模型中：前者被 `env_type` 取代，后者随网关凭据轮换通道整体删除。历史定义见 `shared/features/target-access-modes.md` 变更历史。
 
 ### 9.2 关系与不变式
 
@@ -580,7 +574,7 @@ targets ──1:N──▶ environments   (environments.target_id，NOT NULL)
 
 ### 9.4 平台自身不进产品模型（**范围 = hub / console + 数据库 + 内置执行体**）
 
-> **退役注记**：runner 执行体已并入 hub（`internal/runnerexec/`），随 hub chart 部署（`EXEC_IMAGE`），**属平台自身**。以下「runner 是接入侧代理组件」描述为退役前形态。
+> **退役注记**：runner 执行体已并入 hub（`internal/runner/exec/`），随 hub chart 部署（`EXEC_IMAGE`），**属平台自身**。以下「runner 是接入侧代理组件」描述为退役前形态。
 
 平台自身 = **hub / console（+ 其数据库 + 内置执行体）**。平台自身**不进服务树 / 组件 / 环境**模型：
 
