@@ -8,7 +8,7 @@
 
 | # | 目标 | 现状判定 | 证据 |
 | --- | --- | --- | --- |
-| T-1 | 触发 → segment Job 创建亚秒级 | **不成立** | executor 是 1s 固定 ticker（`config.go:374` `EXEC_TICK_MS=1000`），`enqueueDispatch` 无唤醒信号；触发到被领取平均等 500ms、最坏 1000ms，再叠加 Job 创建 |
+| T-1 | 触发 → segment Job 创建亚秒级 | **代码已落（hub `bc4dbee`，hub#49）** | executor 改为 wake channel + 5s ticker 兜底；`enqueueDispatch` 落 pending 即唤醒，`ReleaseHeld` 后唤醒。度量门（P95 <200ms）待云上跑 |
 | T-2 | 事件推送 ≤ 100ms，轮询兜底 | **已达成** | hub 三路 SSE（`run/handler/progress_stream.go` / `run_stream.go` / `notification/handler_stream.go`）+ `releases/snapshot/stream`；console `api/run.ts` / `api/notification.ts` 全部消费，`setInterval` 仅作兜底；`main.go:850` 注明轮询端点保留为降级 |
 | T-3 | 冷构建命中共享缓存 ≤ 30s | **未实施，且无基线** | 节点只有单 buildkitd，无跨构建缓存层；从未度量过冷构建耗时 |
 | T-4 | 制品 1→N P2P 扇出 | **未实施，前提待核** | 设计时假设「hub 中转 = 带宽单点」；现行 exec 模型下制品由 exec Job 直接从 OCI 仓拉取（`jobbuild`），hub 不再中转——单点前提已变，需先确认是否仍有瓶颈 |
@@ -29,7 +29,7 @@
 
 ## 2. 剩余项实施路径
 
-### 2.1 第一优先：T-1 executor 唤醒（低成本、可度量）
+### 2.1 T-1 executor 唤醒（已落码，hub `bc4dbee`）
 
 **问题**：executor 只靠 1s ticker 盲轮询，`enqueueDispatch` 写完 pending 行后没有任何通知。
 
@@ -40,7 +40,7 @@
 - 多副本同时被唤醒时由 `MarkDispatching` 的 CAS 保证只有一个实例领到行，与现行一致。
 - `Wake()` 必须非阻塞（`select default`），不能让 run service 的写路径被 executor 背压。
 
-**验收门**：
+**验收门**（第 3 项单测已落 `internal/executor/wake_test.go`；第 1/2 项度量待云上）：
 1. 基线：触发 100 次，记录 `dispatch_jobs.created_at` 到 `exec_pod_ref` 首次非空的间隔分布（P50 / P95）。
 2. 改后同一负载重测，P95 从 ≥1s 降到 <200ms。
 3. `go test ./internal/executor/...` 新增 wake 用例：写入即唤醒、channel 满不阻塞、standby 不触发 round。
@@ -66,7 +66,7 @@
 | 项 | 处置 |
 | --- | --- |
 | P-1、P-2、P-4、T-2、T-6 | 在 hub#39 评论中对账证据后标为已完成 / 不再适用，从 issue 正文移除 |
-| T-1 | 拆成独立 issue「executor 唤醒：消除 1s 轮询等待」，本文件 §2.1 作为设计 |
+| T-1 | 已拆 [hub#49](https://github.com/rouroumaibing/software-distribution-platform-hub/issues/49) 并落码（hub `bc4dbee`）；P95 度量留云上 |
 | T-3、T-4、T-5 | 各拆一个「先落基线」issue，度量后决定是否继续 |
 | P-3 剩余面 | 并入 §2.5 的索引审计 issue |
 
@@ -75,3 +75,4 @@
 | 日期 | 变更 |
 | --- | --- |
 | 2026-12-18 | 首版：对账 hub `5750880` / console `64bd65f` / pytest `34194b4` |
+| 2026-12-18 | T-1 落码（hub `bc4dbee`，hub#49）；P95 度量待云上 |

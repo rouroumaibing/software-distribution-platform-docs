@@ -27,6 +27,8 @@
 
 `RunExecutionRound` 每轮 `ListPendingExec(batch)` 取候选行，逐行 `MarkDispatching` CAS 占坑（`RowsAffected == 0` 即他实例已赢，静默跳过）。领取后的每个终局都落标记：`MarkLaunched`（成功）/ `MarkFailed`（退避重试）/ `MarkDead`（预算耗尽）。退避从 5s 指数增长、上限 2m；`maxExecAttempts = 10`。
 
+一轮的触发有两个来源：run service 在 dispatch 行落 `pending` 时直接唤醒 executor（`Executor.Wake`，非阻塞、容量 1 可合并），以及 `EXEC_TICK_MS`（默认 5s）的兜底 ticker。ticker 只服务无人发信号的行——hub 重启留下的孤儿行、queued-run sweep 释放的 held 行、退避到期的 failed 行。standby 实例由 gate 拦住不跑 round，多副本同时被唤醒时由同一套 CAS 去重。
+
 Executor 受协调框架门控：`SetSweepGate` 使 standby 实例整轮静默跳过，接管后续跑。
 
 ### 2.3 Job 物化
