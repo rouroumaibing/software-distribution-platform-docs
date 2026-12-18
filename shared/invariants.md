@@ -51,7 +51,7 @@ gate 检查与执行之间存在租约转移窗口（检查时是主、执行时
 | C1 | AutoMigrate 只加不删（schema SSOT 单向演进） | 无机制强制，靠 review | **CONVENTION** |
 | C2 | run 终态不可逆（phase 一旦终态不再迁移） | hub 侧全部相位写（ApplyStatus/超时清扫/唤醒/取消/Redispatch）走 `WHERE phase` 条件更新，终态吸收由 DB 级守卫保证 | **VERIFIED**（2026-12-14 收口） |
 | C3 | 防自审 + 生产环境强制审批 fail-closed | handler 比对 + guard，未逐行验证 | 待验证 |
-| C4 | 制品/日志 GC 只删「终态 + 超龄」双保险 | retention artifact GC 先删对象后删行（失败留行重试）；task_run_logs 随 run GC 一并清理；Cancelled 拼写已对齐 runnerproto 常量 | **VERIFIED**（2026-12-14 收口） |
+| C4 | 制品/日志 GC 只删「终态 + 超龄」双保险 | retention artifact GC 先删对象后删行（失败留行重试）；task_run_logs 随 run GC 一并清理；Cancelled 拼写已对齐 runner 常量 | **VERIFIED**（2026-12-14 收口） |
 | C5 | 存储后端标识 fail-closed（`.store-id` 与 DB 比对不符拒启） | object-storage-switch §6/§7 记载 | 待验证 |
 | C6 | hub 唯一权限权威（主体=token `sub`，KC 仅身份） | 架构裁定，全局成立 | **CONVENTION**（架构级） |
 

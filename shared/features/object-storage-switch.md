@@ -290,7 +290,7 @@ artifact:
 | 配置模型 / 加密 / 切换 API | `hub/internal/platform/objectstore/` |
 | chart | `hub/build/hub/charts/software-distribution-platform-hub/{values.yaml,templates/artifact-*.yaml,templates/nfs-server.yaml,templates/artifacts-pvc.yaml}` |
 | runner 上传/消费脚本 | `runner/pkg/executor/job_builder.go`：main 容器注入 `SDP_RUN_ID` + `SDP_RUN_TOKEN`（per-run 机器 token，共享 `SDP_HUB_TOKEN` 已随 #29-R1 退役），任务脚本 `curl -T <file> $SDP_HUB_BASE_URL/api/v1/runs/$SDP_RUN_ID/artifacts/<name>`；consume 下载保留 G-6 storage-url 通道（过渡期） |
-| runId 透传链 | hub `runnerproto.ApplyPipelineRunPayload.RunID`（dispatch 时取 run.ID）→ runner `PipelineRun.spec.hubRunID`（apply_handler 落 CR）→ `TaskRun.spec.hubRunID`（buildTaskRun 拷贝）→ Job env `SDP_RUN_ID`；CRD bases 同步 `hubRunID` 字段 |
+| runId 透传链 | hub `runner.ApplyPipelineRunPayload.RunID`（dispatch 时取 run.ID）→ runner `PipelineRun.spec.hubRunID`（apply_handler 落 CR）→ `TaskRun.spec.hubRunID`（buildTaskRun 拷贝）→ Job env `SDP_RUN_ID`；CRD bases 同步 `hubRunID` 字段 |
 | 孤儿宽限期删除 | hub `internal/artifact/service/reconcile.go`（`WithDeletion(deleter, grace)`，mtime 早于宽限期才删，mtime 未知一律保留）+ `ARTIFACT_ORPHAN_GRACE_SECONDS`；deleter 缺省时退化为 report-only |
 | `.store-id` 原子创建 + DB 比对 | hub `internal/artifact/storage/local.go`（`ensureStoreID` O_EXCL + 空标记等待/残骸重写）；wiring 层 `cmd/hub/wire.go`（`ensureFsStoreIdentity` 四状态决策 + 集群租约等待）+ `internal/platform/setting_store.go`（`Load/SaveArtifactFsIdentity` 受限 CAS 访问器，键 `artifact_fs_identity`） |
 | 预置静态 NFS PV/PVC（形态 A 产品化） | chart `templates/artifacts-pvc.yaml`（source=pvc 动态供给 + RWO×多副本 fail-fast / source=nfs 静态 PV+volumeName 绑定 PVC，PV 带 `helm.sh/resource-policy: keep` 与 Retain）+ values `artifact.source` / `artifact.nfs.*` |

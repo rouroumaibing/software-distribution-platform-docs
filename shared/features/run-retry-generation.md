@@ -41,7 +41,7 @@ stage 层没有任何操作：stage 在 console 是展示分组（`stageGroups`�
 
 | 事实 | 位置 |
 |---|---|
-| 状态帧 wire 真源（含 `TaskRunStatusSummary.UID`）；`internal/runnerproto` 为派生快照，经 `go run ./hack/protocol-contract` 对账 | hub `internal/runnerexec/api/v1alpha1/protocol.go` |
+| 状态帧 wire 真源（含 `TaskRunStatusSummary.UID`）；`internal/runner` 为派生快照，经 `go run ./hack/protocol-contract` 对账 | hub `internal/runnerexec/api/v1alpha1/protocol.go` |
 | `task_runs` 一任务一行；`UID` 为当前代标识；`awaiting_generation` 由 rerun 端点置位、新代首帧清除 | hub `internal/run/models/task_run.go`、`internal/run/repository/task_run.go` |
 | `task_run_attempts` 以 `(task_run_id, uid)` 联合唯一，`ON CONFLICT DO NOTHING` 幂等归档 | hub `internal/run/models/task_run.go`、`internal/run/repository/task_run.go` |
 | 三个外键指向 `task_runs` 当前行：`approval.TaskRunID`、`pipeline_approval.TaskRunID`、`rollout_run.TaskRunID` | hub `internal/run/models/approval.go`、`pipeline_approval.go`、`rollout_run.go` |
@@ -62,7 +62,7 @@ stage 层没有任何操作：stage 在 console 是展示分组（`stageGroups`�
 ### 4.2 协议
 
 - 状态帧 `TaskRunStatusSummary.UID`（`json:"uid,omitempty"`）：执行侧构造 summary 时附带任务实例 UID；空 UID（老版本）时跳过代际判定，按原有逻辑回流。
-- 协议真源为 hub `internal/runnerexec/api/v1alpha1`，`internal/runnerproto` 为派生快照；变更须跑 `go run ./hack/protocol-contract`。
+- 协议真源为 hub `internal/runnerexec/api/v1alpha1`，`internal/runner` 为派生快照；变更须跑 `go run ./hack/protocol-contract`。
 
 ### 4.3 hub 行为
 

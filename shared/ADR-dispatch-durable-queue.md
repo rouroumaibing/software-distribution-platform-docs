@@ -102,12 +102,12 @@ hub 触发流水线时需要把「在某目标环境上执行这份 spec」这�
 ### 8.1 事实来源（SSOT）
 
 - **hub 仓 `internal/runnerexec/api/v1alpha1` 是 hub↔exec 执行体线协议的唯一事实来源**：协议类型、枚举值、JSON tag、`MessageType` 常量、各 `*Payload` 的信封结构。
-- `internal/runnerproto/` 是**派生快照**：仅含 hub 实际引用的类型及其传递闭包；不是第二真相源。`doc.go` 头注释标注来源与变更流程。
+- `internal/runner/` 是**派生快照**：仅含 hub 实际引用的类型及其传递闭包；不是第二真相源。`doc.go` 头注释标注来源与变更流程。
 
 ### 8.2 变更同步流程
 
 1. 在 `internal/runnerexec/api/v1alpha1` 改类型 / 枚举 / JSON tag；
-2. 镜像到 `internal/runnerproto`（JSON tag 与常量值逐字照抄、传递闭包完整）；
+2. 镜像到 `internal/runner`（JSON tag 与常量值逐字照抄、传递闭包完整）；
 3. 运行 `go run ./hack/protocol-contract` 对账（36 个 wire 类型）；
 4. 对账失败 = 副本与源不一致，必须先修副本再合并。
 
@@ -119,7 +119,7 @@ hub 触发流水线时需要把「在某目标环境上执行这份 spec」这�
 
 ### 8.4 守卫
 
-`internal/runnerproto` 与 `internal/runnerexec/api/v1alpha1` 必须保持字节级 JSON 一致；一致性由 `go run ./hack/protocol-contract` 守护，不一致即 CI 失败。
+`internal/runner` 与 `internal/runnerexec/api/v1alpha1` 必须保持字节级 JSON 一致；一致性由 `go run ./hack/protocol-contract` 守护，不一致即 CI 失败。
 
 ### 8.5 退役常量说明
 

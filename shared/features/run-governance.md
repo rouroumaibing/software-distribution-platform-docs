@@ -19,7 +19,7 @@
 
 ## 3. 运行级超时（O-39）
 
-- **字段链**：触发体可选 `timeoutSeconds` → `TriggerRequest.TimeoutSeconds` → `PipelineRunSpec.TimeoutSeconds`（runnerproto 既有协议字段）→ `pipeline_runs.timeout_seconds`（迁移 0021）。`0`/缺省 = 不限。
+- **字段链**：触发体可选 `timeoutSeconds` → `TriggerRequest.TimeoutSeconds` → `PipelineRunSpec.TimeoutSeconds`（runner 既有协议字段）→ `pipeline_runs.timeout_seconds`（迁移 0021）。`0`/缺省 = 不限。
 - **计时口径**：`COALESCE(start_time, created_at) + timeout_seconds`——run 未被 runner 领取（仍 Pending）也计时，从创建时刻起算。
 - **清扫作业**：hub `SweepRunTimeouts`（ticker `RUN_SWEEP_INTERVAL`，默认 **0=关闭**，与 `ARTIFACT_GC_INTERVAL` 同款"会改状态的作业不由部署悄悄打开"约定）把超时且非终态的 run 批量置 `Failed`，`Message=PipelineRunTimeout`（无独立 reason 列，前端按 Message 展示"超时失败"），写 `CompletionTime`。终态写走相位 CAS（`WHERE phase IN 非终态`）：快照与写回之间已回流真实终态的 run 更新零行被跳过，失败通知只在实写时发出。
 - **副作用链**：与任何其他终态转换一致——finished-hook（trigger 评估）与通知订阅 sink 照常触发，panic 隔离。
