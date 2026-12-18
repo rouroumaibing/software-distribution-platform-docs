@@ -6,7 +6,7 @@
 
 ## 1. 设计目的
 
-当前系统 hub 侧指标埋点已就绪——hub `internal/metrics`（自研 0.0.4 文本导出器：`sdp_hub_http_requests_total` / `sdp_hub_http_request_duration_seconds_total` / `sdp_hub_in_flight_requests` / `sdp_hub_uptime_seconds` / `sdp_hub_build_info`）。exec 模型下执行体是一次性短任务（无长连、无 `/metrics` 抓取面），执行失败直接经 exec 回调落 `task_runs` 状态，不产生常驻指标。本设计目的是补齐「指标 → 告警规则 → 通知流」的最后一环，使 hub 异常**主动可发现**。
+当前系统 hub 侧指标埋点已就绪——hub `internal/metrics`（自研 0.0.4 文本导出器：`sdp_hub_http_requests_total` / `sdp_hub_http_request_duration_seconds_total` / `sdp_hub_in_flight_requests` / `sdp_hub_uptime_seconds` / `sdp_hub_build_info`，以及 exec 路径事件计数器 `sdp_hub_exec_launch_failures_total` / `sdp_hub_exec_reaped_stale_total` / `sdp_hub_approval_timeout_rejects_total`）。exec 模型下执行体是一次性短任务（无长连、无 `/metrics` 抓取面），容器内的执行结果经 exec 回调落 `task_runs` 状态；但**hub 自身发起执行的那一段**（Job 拉起、执行轮确认、审批超时关单）发生在回调之前、没有 run 级通知承载，只能靠 hub 进程内计数器暴露。本设计目的是补齐「指标 → 告警规则 → 通知流」的最后一环，使 hub 异常**主动可发现**。
 
 ## 2. 设计逻辑
 
@@ -15,10 +15,13 @@
 | 规则 | 表达式（要点） | 级别 | 说明 |
 |---|---|---|---|
 | `HubErrorSpike` | `sum(rate(sdp_hub_http_requests_total{status_class="5xx"}[5m])) / sum(rate(sdp_hub_http_requests_total[5m])) > 0.05`，`for: 5m` | critical | hub 5xx 占比超过 5% 持续 5 分钟；分母为零时结果为 NaN，比较不成立——低流量时段不会误报 |
+| `ExecLaunchFailing` | `increase(sdp_hub_exec_launch_failures_total[10m]) >= 3`，`for: 5m` | critical | exec Job 持续拉起失败（token 铸造 / 目标连接解析 / Job create 任一环节）。单次失败会退避重试；持续失败意味着凭据、镜像或 RBAC 坏了，流水线会静默卡在 pending |
+| `ExecRoundsLost` | `increase(sdp_hub_exec_reaped_stale_total[30m]) >= 2` | warning | dispatch 行卡在 dispatching 被 reaper 回收：hub 在 launch 两步 API 调用间崩溃或 API server 不可达。与发布重叠可忽略 |
+| `ApprovalTimeouts` | `increase(sdp_hub_approval_timeout_rejects_total[1h]) >= 1` | warning | 审批因超时被系统自动拒绝。流程信号而非故障：审批人未及时处理或时限过短 |
 
-runner 常驻指标类告警（`RunnerOffline` / `TargetDown` / `RunnerFlapping` / `PipelineFailBurst`）已随出站长连通道退役摘除：exec Job 为一次性短任务，无 WS 长连与 `/metrics` 抓取面；执行失败经 exec 回调直接落 `task_runs` 状态，由 run 级失败通知（`internal/notification`）承载，不走 Prometheus 告警。
+runner 常驻指标类告警（`RunnerOffline` / `TargetDown` / `RunnerFlapping` / `PipelineFailBurst`）已随出站长连通道退役摘除：exec Job 为一次性短任务，无 WS 长连与 `/metrics` 抓取面；**容器内**执行失败经 exec 回调直接落 `task_runs` 状态，由 run 级失败通知（`internal/notification`）承载，不走 Prometheus 告警；**hub 侧发起执行**的失败由上表 exec 三条规则承载。
 
-**分级启用（钢人裁定）**：规则文件按 `groups:` 分 critical / warning 两组，部署时可按组分级启用（helm / 模板裁剪）；预发环境先启用 warning 组验证通知流，灰度再放开 critical 组——避免新规则误报直接打扰生产值班。当前只有 critical 组有规则；新增 warning 级规则时落入 warning 组。
+**分级启用（钢人裁定）**：规则文件按 `groups:` 分 critical / warning 两组，部署时可按组分级启用（helm / 模板裁剪）；预发环境先启用 warning 组验证通知流，灰度再放开 critical 组——避免新规则误报直接打扰生产值班。
 
 ### 2.2 投递链路（AlertmanagerConfig CR 接线 + hub 通知中枢）
 
@@ -36,7 +39,7 @@ runner 常驻指标类告警（`RunnerOffline` / `TargetDown` / `RunnerFlapping`
 ## 3. 核心数据结构 / 接口定义
 
 - **hub 侧**：指标由 `internal/metrics` 文本导出器暴露（`sdp_hub_http_requests_total{method,status_class}` 等）；通知流注入复用 `internal/notification` 既有写入路径。
-- **hub 仓（真源）**：`scripts/alerting/sdp-alerts.yaml`（rules）+ `sdp-alert-test.yaml`（promtool 用例）；hub chart 经 `files/alerting/` 副本渲染 PrometheusRule（`alerting.rules.enabled` 开关默认 false，CRD 前提见 values 注释），副本与真源一致性由 `make alerts-check` 校验；pytest 仓 `scripts/alerting/` 为测试用例消费副本。
+- **hub 仓（真源）**：`scripts/alerting/sdp-alerts.yaml`（rules）+ `sdp-alert-test.yaml`（promtool 用例，每条规则覆盖「不触发 → 触发」生命周期，并断言已退役规则不再存在）；hub chart 经 `files/alerting/` 副本渲染 PrometheusRule（`alerting.rules.enabled` 开关默认 false，CRD 前提见 values 注释）；pytest 仓 `scripts/alerting/` 为测试用例消费副本，与真源的逐字节一致性由 pytest 用例 `RECONCILED_ASSETS` 清单对账。
 - **Alertmanager webhook → hub**：`POST /api/v1/alerts/webhook`（已实现：免 JWT pre-auth 端点 + 共享 token 门 `HUB_ALERT_WEBHOOK_TOKEN`，body 为 Alertmanager webhook JSON，按 fingerprint 去重落 `alert_notifications`。token 门为 fail-closed：token 未配置时 hub **不挂载该路由**；chart `alertIngest.enabled=true` 时 `token`/`tokenRef` 两通道全空即 helm install 失败。token 生成与两端投递由部署方完成：`openssl rand -base64 32`，一端经 `alertIngest.tokenRef`（部署用例指向 `sdp-platform-secrets` 的 `alert-webhook-token` key）进 hub、一端进 Alertmanager `webhook_config` 的 `http_config`（`Authorization: Bearer <token>`）——站内铃铛聚合 firing 告警，订阅 `alert_firing` 主体在状态翻转时经 email/webhook 广播外发，见 §2.2）。
 
 ## 4. 一致性校验
