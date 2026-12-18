@@ -523,7 +523,7 @@ environment_groups ──1:N──▶ environments  (environments.group_id，可
 
 ### 9.1 `targets` 是「目标侧」注册表，不是「平台自身」注册表
 
-> **退役注记（现行）**：agent 接入模型已整体退役。`targets` 一行 = **一个被管目标**（`env_type` = `kubernetes` / `vm`），hub 以其连接材料（kubeconfig / ssh，落 `credentials` 表经 `credential_ref` 引用）拉起一次性 Job 执行，目标侧无常驻进程。下表 `agent_version` / `last_heartbeat_at` / `enroll_token*` / `runner_credential*` 为 agent 时代列，AutoMigrate 只加不删故保留，**不再写入、不再读取**。详见 [https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/target-access-modes.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/target-access-modes.md) 变更历史。
+> **退役注记（现行）**：agent 接入模型已整体退役。`targets` 一行 = **一个被管目标**（`env_type` = `kubernetes` / `vm`），hub 以其连接材料（kubeconfig / ssh，落 `credentials` 表经 `credential_ref` 引用）拉起一次性 Job 执行，目标侧无常驻进程。下表 `agent_os` / `agent_arch` / `agent_go_version` / `enroll_token*` / `runner_credential*` 为 agent 时代列，AutoMigrate 只加不删故保留，**不再写入、不再读取**；`agent_version` / `last_heartbeat_at` 两列**改由 exec 回流写入**（容器在 status 帧自报构建版本，hub 落 `targets` 行，语义变为「该目标上一次实际运行的执行体版本及时间」）。详见 [https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/target-access-modes.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/target-access-modes.md) 变更历史。
 
 `targets` 一行 = **一个部署在被管集群里、出站回连 hub 的 Runner Agent**（退役前定义，保留作历史：`internal/target/models/target.go` 注释：*"a matching runner Agent connects back to the hub for each row here"*；DDL 见 `migrations/0001_init_schema.sql` §5）。
 
@@ -532,7 +532,7 @@ environment_groups ──1:N──▶ environments  (environments.group_id，可
 | `name` | varchar(128) unique | 目标名。Runner 连网关注自报（`X-Target-Name` header），hub 据此 `GetByName` 定位；**首连自注册（ADR-0001）**：持有效 gateway token 且携带 `X-Target-Vendor` / `X-Target-Region` 的未注册 target 由 hub 自动建行（`Enroll`），仅缺 target 名或缺注册属性才返回 `404 unknown target`（`internal/gateway/gateway.go:154-178`） |
 | `vendor` / `region` | varchar | `aliyun` / `tencent` / `aws` / `self-hosted` …；**多厂商、多 region 是设计前提** |
 | `status` | varchar(32) | `online` / `offline`，由网关连接 / 断开触发 `Heartbeat` 翻转 |
-| `agent_version` / `last_heartbeat_at` | | Runner 版本与心跳 |
+| `agent_version` / `last_heartbeat_at` | | 执行体版本与最近上报时间（现行：exec status 帧自报 `runnerVersion`，hub 经 `TargetRepository.RecordExecVersion` 两列 UPDATE 写入；空 = 尚无 exec 上报） |
 | `target_kind` | varchar(16) not null default `k8s` | 目标类型判别列：`k8s` / `host`（§9.5 / §9.7，落地；`target/models/target.go:17`） |
 | `enroll_token` / `enroll_token_expire_at` | 可空 | 一次性引导令牌及其过期时间（`POST /targets/:id/enroll-token` 签发，24h；json 序列化恒为 `-`，**永不回显给客户端**，`target.go:23-26`） |
 | `runner_credential` / `credential_prev` | 可空 | per-target 网关凭据（enroll token 首拨换发，json 恒 `-`）+ 凭据轮换宽限列（旧值驻留至 runner ack，指纹配对清列；RUNNER-ENROLL-ONLY-2026-12-16 §1） |

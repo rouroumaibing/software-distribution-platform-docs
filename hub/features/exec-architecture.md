@@ -73,7 +73,7 @@ ConfigMap 不存在 → 用内置默认形状（与 chart 默认模板等价）�
 
 ### 2.5 回调
 
-容器以 `SDP_RUN_TOKEN`（`sdp_run_` 前缀 per-run token，兼作制品上传身份）为 Bearer，经 https POST 帧。hub **不信任容器自报身份**：中间件校验 token 作用域，且 token 自带的 RunID 必须等于路径 `:id`；status 帧的 `TargetID` / `PipelineRunName` / `PipelineRunNamespace` 由 hub 按 run 行覆写，容器声明一律丢弃。帧类型：`status_update` / `log_chunk` / `segment_done`。`segment_done` 触发段终结标记（dispatch 行清理）并推进状态机；run 终态时 `onTerminal` 钩子接管后续清理。
+容器以 `SDP_RUN_TOKEN`（`sdp_run_` 前缀 per-run token，兼作制品上传身份）为 Bearer，经 https POST 帧。hub **不信任容器自报身份**：中间件校验 token 作用域，且 token 自带的 RunID 必须等于路径 `:id`；status 帧的 `TargetID` / `PipelineRunName` / `PipelineRunNamespace` 由 hub 按 run 行覆写，容器声明一律丢弃。status 帧的 `runnerVersion` 是**唯一按容器自报采信**的字段：它是执行体二进制的构建标识（ldflags 注入，SemVer.stamp），hub 配置的是镜像 tag、无法得知实际运行的二进制，故以容器自报为准，经 `TargetRepository.RecordExecVersion` 写入该 run 所属 target 行的 `agent_version` / `last_heartbeat_at`（best-effort，写失败不影响状态回写）。帧类型：`status_update` / `log_chunk` / `segment_done`。`segment_done` 触发段终结标记（dispatch 行清理）并推进状态机；run 终态时 `onTerminal` 钩子接管后续清理。
 
 ### 2.6 退役通道（不再存在）
 
@@ -141,7 +141,7 @@ canary / stable 工作负载由用户的 release task Job 部署，hub **只观�
 
 ## 6. 验证 gate
 
-- hub `go build / vet / test` + `gofmt`（含 `orchestrator_test.go` 决策矩阵、`callback_test.go` token 校验、`poller_test.go` 串行化）。
+- hub `go build / vet / test` + `gofmt`（含 `orchestrator_test.go` 决策矩阵、`callback_test.go` token 校验与 `runnerVersion` 转发、`poller_test.go` 串行化）。
 - `go run ./hack/protocol-contract`：`runnerexec/api/v1alpha1` 与 `runnerproto` 快照对账 PASS。
 - helm template：`execImage` 为 required，缺失即渲染失败；`execRbac.enabled=true` 渲染 SA/Role/RoleBinding 三件套且 hub Deployment 挂 `serviceAccountName`，关闭时三者均不渲染。
 - `executor` 包 `job_template_test.go`：无模板走内置默认、模板 pod 形态保留 + 契约字段改写、非法模板 / 缺 key / API 错误三种失败路径均不创建资源。
