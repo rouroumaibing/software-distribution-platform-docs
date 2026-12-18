@@ -83,3 +83,33 @@
 **事实源**：令牌与控件配方在 console 仓 `src/styles/tokens.css`，布局在 `src/layout/MainLayout.vue`；原型 `CONSOLE-UI-prototype.html` 为交互示意，与设计文档同为派生物，手改生成块（`// @sdp-contract BEGIN/END`）会被 `pnpm contract:check` 判 FAIL。
 
 ---
+
+## 9.7-R1 玻璃质感视觉层修订（桌面端）
+
+> 本节为 §9.7 的追加修订，按只追加铁律不改写原文；**与本节冲突之处以本节为准**。变更缘由与决策记录见 [CONSOLE-UI-DESIGN.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/CONSOLE-UI-DESIGN.md) 变更历史。
+
+**Z3 表镜控件的前景与底色**
+
+| 令牌 | 亮色 | 暗色 | 说明 |
+| --- | --- | --- | --- |
+| `--glass-ctl-fg` | `--text-sub` | `--text` | 控件静止态前景；悬停统一升到 `--text`。暗底上次级灰与亮棱对比不足，故升到一级色 |
+| `--glass-ctl-bg` | `rgba(255,255,255,.28)` | `rgba(255,255,255,.06)` | 控件底色为半透明；不透明实色会把 1px 亮棱衬成一圈描边，失去切割玻璃的通透感 |
+
+**降低透明度的两条触发路径**（共用同一组回退值，任一成立即回退）
+
+| 路径 | 判据 | 回退内容 |
+| --- | --- | --- |
+| 系统 | `@media (prefers-reduced-transparency: reduce)` | `--glass-*` 回实底、天光底与噪点移除、全部 `backdrop-filter` 关闭 |
+| 用户 | `<html data-glass="off">`，存储键 `sdp.console.glass`，取值 `off` | 同上；入口在顶栏个人中心下拉的「玻璃透明效果」开关 |
+
+首屏绘制前由 `index.html` 内联脚本按存储落 `data-glass`，与主题的防白闪同机制；运行时状态与切换动作在 `src/composables/useTheme.ts`，纯逻辑在 `src/utils/theme.ts`。
+
+**间距令牌**：在 `--sp-1`…`--sp-8` 之外补充壳层组合令牌——`--shell-row` 36px（导航行高）、`--shell-pad-x` 12px、`--shell-pad-y` 8px、`--shell-gutter` 16px、`--shell-icon` 20px（图标槽）。壳层不再出现 9 / 11 / 14 / 22 / 28 这类非 4 倍数取值。
+
+**主角数字**：32px / 字重 400 / 行高 1.02 / `margin-left:-2px` / 字距 `-0.03em`。字号取 §9.3 字号阶的 display 档（32），字重取轻量档——玻璃质感靠字号与留白建立层级，粗字重会把 KPI 卡压成黑块。本条取代 §9.7「30px」的表述。
+
+**输入框防缩放判据**：按主输入方式判定而非视口宽度——`@media (pointer: coarse)` 下输入框字号提到 16px。触摸聚焦才触发页面缩放，窄桌面窗口不应被放大输入框，宽屏平板也不应被漏掉。本条取代 §9.7「窄屏 ≤768px」的表述。
+
+**折叠按钮**：内联 SVG 双箭头，折叠态经 `scaleX(-1)` 镜像指向「展开」；图标槽与导航图标同为 20×20，共用一条垂线。
+
+---
