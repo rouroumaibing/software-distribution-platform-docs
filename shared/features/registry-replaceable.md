@@ -27,8 +27,8 @@
 |------|------------|------|------|
 | registry 地址 | `HARBOR_REGISTRY` / `HARBOR_PROJECT` | `harbor.sdpworkflow.com` / `sdp` | 仓库域名与项目名 |
 | 任务镜像（4 件） | `SDP_JOB_IMAGE_GIT` / `_ARTIFACT` / `_HELM` / `_KUBECTL` | `alpine/git` 等 | 受限 registry 换成私有 mirror；由 exec 执行体在构造 task Job 时读取 |
-| exec 镜像 | hub chart `execImage`（required，`--set execImage=...`） | 构建时渲染 | hub 拉起的 exec Job 所用镜像（执行体入口 `cmd/runner`） |
-| 组件镜像 | chart `image.imageAddr`（`--set image.imageAddr=...`） | `harbor.sdpworkflow.com/sdp/*` | hub / console 部署镜像 |
+| exec 镜像 | hub chart `execImage`（required，`--set execImage=...`） | **无（必填）** | hub 拉起的 exec Job 所用镜像（执行体入口 `cmd/runner`）；裸 chart 渲染不传即 `helm template` 报错 |
+| 组件镜像 | chart `image.imageAddr`（required，`--set image.imageAddr=...`） | **无（必填）** | hub / console 部署镜像；仓库地址属部署环境而非 chart 属性，不再内置 harbor 默认 |
 | 拉取凭据 | chart `image.imagePullSecrets` | `default-secret` | 无鉴权场景留空不渲染 |
 
 > 组件镜像已改扁平命名 `harbor.sdpworkflow.com/sdp/*`，覆盖位不变（PLANS.md O-22① 收口）。
@@ -57,9 +57,9 @@
 
 ## 7. 测试与验收
 
-- **静态**：values 覆盖位与 chart 注入点齐全；`helm template` 全绿。
+- **静态**：values 覆盖位与 chart 注入点齐全；`helm template` 全绿（hub / console chart 均带 `imageAddr` / `execImage` required 守门，裸渲染不传即明确报错）。
 - **部署**：全栈 5 pod 自 harbor 拉取 Running（云上已验）。
-- **可替换验证**：换 `imageAddr` 指向其他 OCI 仓库 + 配 `imagePullSecrets` 拉取成功（属运维验收，待首个非 harbor 仓库需求时补）。
+- **可替换验证**：`helm template` 层已验（`imageAddr` / `execImage` 指向非 harbor 仓库可渲染通过，输出零 harbor 残留）；集群拉取 + `imagePullSecrets` 端到端属运维验收，待首个非 harbor 仓库需求时补。
 
 ## 8. 决策记录（指针）
 
