@@ -1,6 +1,6 @@
 > **来源**：行为规格唯一权威（原 plans/target-runtime.md 草案已随 O-40 落地删档，裁定记录见 UNIMPLEMENTED-ANALYSIS-2026-10-23（已删档，git 历史可查））；上游裁决 `DATA-MODEL.md` §9（targets 语义）与 `shared/ADR-0001-runner-first-connect-enrollment.md`（agent 通道身份）。
 > **拆分说明**：本文件是**行为规格**（target 三种接入模式如何注册、校验、与 agent 通道共存）；设计起草证据与钢人记录见 UNIMPLEMENTED-ANALYSIS-2026-10-23（已删档，git 历史可查）。
-> **铁律**：本文件**只追加**——新增修订轮次追加到文件尾，禁止改写历史段落；状态判断一律以 [plans/PLANS.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/PLANS.md) 为准，本文件只维护行为规格。
+> **维护规则（双区制）**：正文各章节是**规格区**，只描述当前有效的设计，**就地改写**使其与现状一致——不新增「R1 / 修订」并列章节，不在正文保留被取代的旧表述。决策缘由与「从什么改成什么」记入 shared 域的 ADR（`shared/ADR-*.md`）与 [CROSS-COMPONENT-ALIGNMENT.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/CROSS-COMPONENT-ALIGNMENT.md)，**那是档案区，只追加**。两条硬约束：**章节号一经分配永久不变**（新增内容用新编号，废弃章节保留编号并标注去向）；**改写前先检索机器引用**（console 仓 `scripts/*.mjs` 会按文案与 `§N.x` 断言本目录文档）。状态判断一律以 [plans/PLANS.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/PLANS.md) 为准。
 
 ---
 

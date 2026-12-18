@@ -52,4 +52,4 @@
 ---
 
 > 状态变更纪律：新增/收口任何待办，**先改本清单**，再在对应域文档补行为规格；状态标记只由本清单自持，各文档不自持，防止再次出现「正文过时 ⬜」。  
-> 指针协议：本清单同时是**全局总索引**——已完成项的既成设计落 `<域>/features/`（各自只追加），带实质设计内容的活跃计划落 `<域>/plans/` 并由本清单对应条目指针指向；**裸待办（无设计内容）只准活在本清单，禁止为其建文档**。形态论 / 归属原则 / shared 入住门槛见根 [README §6](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/README.md)。
+> 指针协议：本清单同时是**全局总索引**——已完成项的既成设计落 `<域>/features/`（双区制：规格区就地改写，决策记录与变更历史只追加），带实质设计内容的活跃计划落 `<域>/plans/` 并由本清单对应条目指针指向；**裸待办（无设计内容）只准活在本清单，禁止为其建文档**。形态论 / 归属原则 / shared 入住门槛见根 [README §6](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/README.md)。

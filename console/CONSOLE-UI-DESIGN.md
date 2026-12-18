@@ -43,7 +43,7 @@
 
 ## 0.4 章节拆分布局
 
-原文 1686 行，正文按章节拆入 `console/features/`（每份文件头部标注来源与只追加铁律）；本文件保留为**事实源索引 stub**。章节号全局唯一且不变，文本引用「§N.x」按下表定位：
+原文 1686 行，正文按章节拆入 `console/features/`（每份文件头部标注来源与双区制维护规则）；本文件保留为**事实源索引 stub**。章节号全局唯一且不变，文本引用「§N.x」按下表定位：
 
 | 原文章节 | 拆分后文件 |
 | --- | --- |
@@ -109,6 +109,7 @@
 | 35 | 设计+实现 | 2026-12-11 | **玻璃质感视觉层（桌面端，glass-style-ui）**：四层材质分家（Z0 天光底+1.8% 纸纹 / Z1 安静阅读卡 / Z2 连续毛玻璃侧栏与顶栏 / Z3 表镜切割玻璃控件）；顶栏控件关 `backdrop-filter` 禁玻璃叠玻璃；补 4/8px 间距令牌、1px 45° 亮棱与 pointermove 追光、`100dvh` / `viewport-fit` / Reduce Transparency 与 prefers-reduced-motion 实底回退、内联 SVG 图标替换 Emoji、开源字体栈。事实源 `src/styles/tokens.css` + `src/layout/MainLayout.vue`，原型与 ui-07 §9.7 同步 | ui-07 §9.7、`CONSOLE-UI-prototype.html`、`src/styles/tokens.css`、`src/layout/MainLayout.vue` |
 | 36 | 退役 | 2026-12-17 | **S5 agent 通道整体摘除（PLANS #41 / hub S5）**：runner 出站回连模型作废（hub gateway/WS/claim 已删，exec 成为唯一通道——hub 底座 Job 连目标侧一次性 task Job / ssh 脚本）。console 同步删除 `AgentOpsView.vue`、`AdminUpgradeApprovalsView.vue`、`api/agentOp.ts`、`utils/agentOp.ts`、`utils/runnerInstall.ts`、`utils/runnerVersion.ts`；`AdminTargetsView.vue` 去 Runner tab / enroll-token / join-bundle / install / upgrade / 心跳聚合，收敛为「目标登记 + 连接测试」；左栏「升级审批」移除（4 组 13 项 → 12 项）；`api/target.ts` 去 enrollToken/joinBundle。通用纯函数保留并迁中立命名：`parseSSERawEvent`→`utils/sse.ts`（运行/通知日志流复用）、`copyText`→`utils/clipboard.ts`（用户与权限页复用）。契约链同步：`prototype-contract-smoke` 契约 7 改为「无 agent 残留符号」正向断言、`contract-lib` NAV 映射去 upgrade-approvals、`target-smoke` 收敛为 copyText、`utils-pure-smoke` 去 agentOp 断言；删 `agent-op-smoke`。原型叙事改为 exec 唯一通道 + 新架构迁移声明。gate：typecheck/build/test(全绿) + contract:check PASS | §接入管理 Runner 升级按钮基线（历史）、`CONSOLE-UI-prototype.html`、ui-12、PLANS #41/#6 |
 | 37 | 设计+实现 | 2026-12-18 | **玻璃质感视觉层修订（桌面端，glass-style-ui v2）**：①Z3 表镜控件补前景与底色令牌——`--glass-ctl-fg`（亮色次级 / 暗色一级色）与 `--glass-ctl-bg`（半透明），修正暗色下控件文字对比不足、以及不透明实底把 1px 亮棱衬成描边的问题；②降低透明度补用户入口——个人中心下拉新增「玻璃透明效果」开关，落 `<html data-glass="off">`、存储键 `sdp.console.glass`，与系统 `prefers-reduced-transparency` 取并集共用同一组实底回退，首屏由 `index.html` 内联脚本防闪；③输入框防缩放判据由视口宽度改为主输入方式（`pointer: coarse`），窄桌面窗口不再被放大输入框；④壳层间距令牌化（`--shell-row/pad-x/pad-y/gutter/icon`），清除 9 / 11 / 14 / 22 / 28 等随手数；⑤折叠按钮由文本字符改内联 SVG 双箭头，折叠态镜像指向「展开」；⑥主角数字统一为 32px / 字重 400——此前代码 32px/700、原型 30px/400、文档两处表述不一，按事实源与 §9.3 字号阶裁定。新增冒烟断言 2 条（玻璃开关存储键与属性、`index.html` 同步落 `data-glass` 及回退层级叠顺序）。gate：typecheck / lint / test / build / contract:check 全绿 | ui-07 §9.7-R1、`CONSOLE-UI-prototype.html`、`tokens.css`、`MainLayout.vue`、`useTheme.ts`、`utils/theme.ts`、`index.html`、`DashboardView.vue` |
+| 38 | 治理 | 2026-12-18 | **features 文档维护规则改为双区制**：原「本文件只追加——禁止改写历史段落」铁律（2026-09-24 拆分时下放）把整份 feature 文件当档案，导致设计修订只能以「R1 / 修订」并列章节追加、正文保留被取代的旧表述，文件随迭代线性膨胀且读者需自行比对多轮才知现状。改为：**规格区**（正文各章节）就地改写以反映现状；**档案区**（ui-10 决策记录、ui-11 落地记录、各文变更历史）只追加。铁律真正要保的两件事转为显式硬约束：**章节号一经分配永久不变**、**改写前先检索机器引用**（console 仓 `scripts/*.mjs` 按文案与 `§N.x` 断言本目录文档）。本次落地：①ui-07 的 `§9.7-R1` 并入 `§9.7` 成单一现状描述（#37 所引 `§9.7-R1` 去向即 `§9.7`）；②console `ui-01`~`ui-09`、`ui-12` 与 shared 5 份 features 文件头同步换规则，`ui-10` / `ui-11` 保持只追加（档案区本职）；③根 README、PLANS 指针协议、console/index 的旧表述同步；④清除 #37 ④ 项中无消费方的 `--shell-pad-x` / `--shell-pad-y` / `--shell-gutter` 令牌（定义后从未被引用），壳层间距令牌收敛为 `--shell-row`（36px）与 `--shell-icon`（20px） | ui-07 §9.7、console `features/ui-01`~`ui-09`/`ui-12`、shared `features/`、README、PLANS、console/index、`tokens.css`、`CONSOLE-UI-prototype.html` |
 
 ### 变更历史 · 0.3 修订史原文（v1 → v4.5，逐条保留）
 

@@ -1,6 +1,6 @@
 > **来源**：plans/HARBOR-REGISTRY-INTEGRATION-2026-09-28.md（已删档，git 历史可查）（harbor 默认对接现状）、plans/HARBOR-DEPENDENCY-GAP-2026-10-20.md（已删档，git 历史可查）（镜像仓库可替换 Gap 跟踪）；状态权威为 [plans/PLANS.md O-22](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/PLANS.md)。
 > **拆分说明**：两份 GAP 文档是**对接现状/缺口跟踪**（结论 + 剩余 open 项 + 解耦改点清单），本文件是**行为规格**（镜像仓库如何被配置为可替换后端、默认与边界）。② Build→Harbor 对接为开放留守项，不进本规格。
-> **铁律**：本文件**只追加**——新增修订轮次追加到文件尾，禁止改写历史段落；状态判断一律以 [plans/PLANS.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/PLANS.md) 为准，本文件只维护行为规格。
+> **维护规则（双区制）**：正文各章节是**规格区**，只描述当前有效的设计，**就地改写**使其与现状一致——不新增「R1 / 修订」并列章节，不在正文保留被取代的旧表述。决策缘由与「从什么改成什么」记入 shared 域的 ADR（`shared/ADR-*.md`）与 [CROSS-COMPONENT-ALIGNMENT.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/CROSS-COMPONENT-ALIGNMENT.md)，**那是档案区，只追加**。两条硬约束：**章节号一经分配永久不变**（新增内容用新编号，废弃章节保留编号并标注去向）；**改写前先检索机器引用**（console 仓 `scripts/*.mjs` 会按文案与 `§N.x` 断言本目录文档）。状态判断一律以 [plans/PLANS.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/PLANS.md) 为准。
 
 ---
 

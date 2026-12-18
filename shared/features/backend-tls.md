@@ -1,6 +1,6 @@
 > **来源**：`GAP-BACKEND-TLS-2026-10-22`（audits 已清理，git 历史可查）（后端 TLS 化 Gap 跟踪：缺口清单 + 验证 gate + 业界方案对比）；权威证书/secret 契约为 [shared/CERTIFICATES.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/CERTIFICATES.md) 与 [shared/KEYCLOAK.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/KEYCLOAK.md)。
 > **拆分说明**：GAP 文档是**跟踪记录**（哪些缺口、验证状态、置信度），本文件是**行为规格**（hub/runner 后端 TLS 如何工作、信任如何锚定）。A–F 全部闭环（A 代码 + B–E 真集群 + F 仓 README 扫描），验收证据见 §6 与 `GAP-BACKEND-TLS-2026-10-22`（audits 已清理，git 历史可查）。
-> **铁律**：本文件**只追加**——新增修订轮次追加到文件尾，禁止改写历史段落；状态判断一律以 [plans/PLANS.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/PLANS.md) 为准，本文件只维护行为规格。
+> **维护规则（双区制）**：正文各章节是**规格区**，只描述当前有效的设计，**就地改写**使其与现状一致——不新增「R1 / 修订」并列章节，不在正文保留被取代的旧表述。决策缘由与「从什么改成什么」记入 shared 域的 ADR（`shared/ADR-*.md`）与 [CROSS-COMPONENT-ALIGNMENT.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/CROSS-COMPONENT-ALIGNMENT.md)，**那是档案区，只追加**。两条硬约束：**章节号一经分配永久不变**（新增内容用新编号，废弃章节保留编号并标注去向）；**改写前先检索机器引用**（console 仓 `scripts/*.mjs` 会按文案与 `§N.x` 断言本目录文档）。状态判断一律以 [plans/PLANS.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/PLANS.md) 为准。
 
 ---
 

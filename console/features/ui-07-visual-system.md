@@ -1,6 +1,6 @@
 > **来源**：[CONSOLE-UI-DESIGN.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/CONSOLE-UI-DESIGN.md) · §9 视觉设计系统（双主题）
 > **拆分说明**：原文 1686 行按章节拆分归档至 `console/features/`，**章节号与原文一致**，外部引用「CONSOLE-UI-DESIGN §N.x」仍有效（章节→文件映射见原文档 §0.4）。
-> **铁律**：本文件**只追加**——新增修订轮次追加到文件尾，禁止改写历史段落；状态判断一律以 [plans/PLANS.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/PLANS.md) 为准，本文件只维护行为规格。
+> **维护规则（双区制）**：正文各章节是**规格区**，只描述当前有效的设计，**就地改写**使其与现状一致——不新增「R1 / 修订」并列章节，不在正文保留被取代的旧表述。决策缘由与「从什么改成什么」记入 [ui-10-decision-records.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/features/ui-10-decision-records.md) 与主文档变更历史，**那是档案区，只追加**。两条硬约束：**章节号一经分配永久不变**（新增内容用新编号，废弃章节保留编号并标注去向）；**改写前先检索机器引用**（console 仓 `scripts/*.mjs` 会按文案与 `§N.x` 断言本目录文档）。状态判断一律以 [plans/PLANS.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/PLANS.md) 为准。
 
 ---
 
@@ -72,44 +72,30 @@
 | Z2 | 毛玻璃托底 | 左栏 / 顶栏 / 通知与个人中心浮层 | 左栏 `blur(36px)` 一整片连续、顶栏 `blur(64px)` 视觉收口、浮层 `blur(32px)`；均带微噪点 |
 | Z3 | 表镜玻璃控件 | `.lg-rim` / `.lg-btn`（搜索、主题、通知） | 静止近透明；1px 45° 亮棱靠 `mask-composite: exclude` 切出；仅 `pointermove` 写入 `--mx/--my` 后交互态追光 |
 
-**禁玻璃叠玻璃**：顶栏本身已为 Z2，故 `.topbar .lg-btn` 关闭 `backdrop-filter`，只保留亮棱与追光；卡片内不叠第二层透光玻璃。全屏视觉主角控制在 1–3 处，其余卡片保持中性干净。
-
-**桌面容器**：左栏 268px（折叠 64px）连续毛玻璃从顶到底，图标锁死 20×20 槽、所有文字左缘钉在同一垂线；顶栏 56px；主区 24px 内边距 + 1280px 限宽。选中项为胶囊高亮，不用 3px 竖条。
-
-**排版与对齐**：四档字阶——主角数字 30px / 字重 400 / 行高 1.02 / `margin-left:-2px` 抵消字形留白、页标题 28px、正文 14px、辅助 11–12px；全局 `font-variant-numeric: tabular-nums`。4/8px 令牌 `--sp-1`…`--sp-8`（4 / 8 / 12 / 16 / 20 / 24 / 32）；组内紧（2–4px）< 行距（12px）< 卡外留白（16–24px）。控制台主角数字保持 30px 而非移动端大数字档，以维持 KPI 卡片四列并排的信息密度。
-
-**安全底座**：`100dvh`、`viewport-fit=cover`、`overscroll-behavior: contain`、`-webkit-tap-highlight-color: transparent`、`:focus-visible` 2px 描边；`prefers-reduced-motion` 关闭装饰动效；`prefers-reduced-transparency` 关闭全部 `backdrop-filter` 并把 `--glass-*` 回退实底；图标统一内联 SVG 线宽 1.8，不用 Emoji；字体只用开源 Inter / Noto Sans SC，无外链字体；用户输入不拼 `innerHTML`。窄屏（≤768px）输入框字号提到 16px，避免触摸聚焦放大整页。
-
-**事实源**：令牌与控件配方在 console 仓 `src/styles/tokens.css`，布局在 `src/layout/MainLayout.vue`；原型 `CONSOLE-UI-prototype.html` 为交互示意，与设计文档同为派生物，手改生成块（`// @sdp-contract BEGIN/END`）会被 `pnpm contract:check` 判 FAIL。
-
----
-
-## 9.7-R1 玻璃质感视觉层修订（桌面端）
-
-> 本节为 §9.7 的追加修订，按只追加铁律不改写原文；**与本节冲突之处以本节为准**。变更缘由与决策记录见 [CONSOLE-UI-DESIGN.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/CONSOLE-UI-DESIGN.md) 变更历史。
-
-**Z3 表镜控件的前景与底色**
+**Z3 控件的前景与底色**
 
 | 令牌 | 亮色 | 暗色 | 说明 |
 | --- | --- | --- | --- |
-| `--glass-ctl-fg` | `--text-sub` | `--text` | 控件静止态前景；悬停统一升到 `--text`。暗底上次级灰与亮棱对比不足，故升到一级色 |
+| `--glass-ctl-fg` | `--text-sub` | `--text` | 控件静止态前景，悬停升到 `--text`；暗底上次级灰与亮棱对比不足，故取一级色 |
 | `--glass-ctl-bg` | `rgba(255,255,255,.28)` | `rgba(255,255,255,.06)` | 控件底色为半透明；不透明实色会把 1px 亮棱衬成一圈描边，失去切割玻璃的通透感 |
 
-**降低透明度的两条触发路径**（共用同一组回退值，任一成立即回退）
+**禁玻璃叠玻璃**：顶栏本身已为 Z2，故 `.topbar .lg-btn` 关闭 `backdrop-filter`，只保留亮棱与追光；卡片内不叠第二层透光玻璃。全屏视觉主角控制在 1–3 处，其余卡片保持中性干净。
 
-| 路径 | 判据 | 回退内容 |
+**降低透明度**：系统偏好与用户开关两条触发路径取并集，任一成立即回退——`--glass-*` 回实底、天光底与噪点移除、全部 `backdrop-filter` 关闭。
+
+| 路径 | 判据 | 入口 |
 | --- | --- | --- |
-| 系统 | `@media (prefers-reduced-transparency: reduce)` | `--glass-*` 回实底、天光底与噪点移除、全部 `backdrop-filter` 关闭 |
-| 用户 | `<html data-glass="off">`，存储键 `sdp.console.glass`，取值 `off` | 同上；入口在顶栏个人中心下拉的「玻璃透明效果」开关 |
+| 系统 | `@media (prefers-reduced-transparency: reduce)` | 由操作系统设置决定 |
+| 用户 | `<html data-glass="off">`，存储键 `sdp.console.glass`，取值 `off` | 顶栏个人中心下拉的「玻璃透明效果」开关 |
 
 首屏绘制前由 `index.html` 内联脚本按存储落 `data-glass`，与主题的防白闪同机制；运行时状态与切换动作在 `src/composables/useTheme.ts`，纯逻辑在 `src/utils/theme.ts`。
 
-**间距令牌**：在 `--sp-1`…`--sp-8` 之外补充壳层组合令牌——`--shell-row` 36px（导航行高）、`--shell-pad-x` 12px、`--shell-pad-y` 8px、`--shell-gutter` 16px、`--shell-icon` 20px（图标槽）。壳层不再出现 9 / 11 / 14 / 22 / 28 这类非 4 倍数取值。
+**桌面容器**：左栏 268px（折叠 64px）连续毛玻璃从顶到底，图标锁死 20×20 槽、所有文字左缘钉在同一垂线；顶栏 56px；主区 24px 内边距 + 1280px 限宽。选中项为胶囊高亮，不用 3px 竖条。折叠按钮为内联 SVG 双箭头，折叠态经 `scaleX(-1)` 镜像指向「展开」，图标槽与导航图标同为 20×20、共用一条垂线。
 
-**主角数字**：32px / 字重 400 / 行高 1.02 / `margin-left:-2px` / 字距 `-0.03em`。字号取 §9.3 字号阶的 display 档（32），字重取轻量档——玻璃质感靠字号与留白建立层级，粗字重会把 KPI 卡压成黑块。本条取代 §9.7「30px」的表述。
+**排版与对齐**：四档字阶——主角数字 32px / 字重 400 / 行高 1.02 / `margin-left:-2px` / 字距 `-0.03em`、页标题 28px、正文 14px、辅助 11–12px；全局 `font-variant-numeric: tabular-nums`。主角数字的字号取 §9.3 字号阶的 display 档，字重取轻量档——玻璃质感靠字号与留白建立层级，粗字重会把 KPI 卡压成黑块。间距令牌 `--sp-1`…`--sp-8`（4 / 8 / 12 / 16 / 20 / 24 / 32），壳层另用 `--shell-row` 36px（导航行高）与 `--shell-icon` 20px（图标槽）；组内紧（2–4px）< 行距（12px）< 卡外留白（16–24px）。
 
-**输入框防缩放判据**：按主输入方式判定而非视口宽度——`@media (pointer: coarse)` 下输入框字号提到 16px。触摸聚焦才触发页面缩放，窄桌面窗口不应被放大输入框，宽屏平板也不应被漏掉。本条取代 §9.7「窄屏 ≤768px」的表述。
+**安全底座**：`100dvh`、`viewport-fit=cover`、`overscroll-behavior: contain`、`-webkit-tap-highlight-color: transparent`、`:focus-visible` 2px 描边；`prefers-reduced-motion` 关闭装饰动效；图标统一内联 SVG 线宽 1.8，不用 Emoji；字体只用开源 Inter / Noto Sans SC，无外链字体；用户输入不拼 `innerHTML`。输入框防缩放按主输入方式判定——`@media (pointer: coarse)` 下字号提到 16px，避免触摸聚焦放大整页；精确指针设备维持与正文一致的字号。
 
-**折叠按钮**：内联 SVG 双箭头，折叠态经 `scaleX(-1)` 镜像指向「展开」；图标槽与导航图标同为 20×20，共用一条垂线。
+**事实源**：令牌与控件配方在 console 仓 `src/styles/tokens.css`，布局在 `src/layout/MainLayout.vue`；原型 `CONSOLE-UI-prototype.html` 为交互示意，与设计文档同为派生物，手改生成块（`// @sdp-contract BEGIN/END`）会被 `pnpm contract:check` 判 FAIL。
 
 ---
