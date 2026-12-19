@@ -68,8 +68,7 @@ software-distribution-platform-docs/
     ├── DONE.md                    # 已落地清单（域级，含证据落点）
     ├── CLOUD-GATE-CHECKLIST.md    # 云上验收 gate 待确认清单（执行编排）
     ├── console-ui-verification-testcases.md
-    ├── PERF-REASSESS-2026-12-18.md
-    └── GAP-GATEWAY-POLICY-2026-10-26.md
+    └── PERF-REASSESS-2026-12-18.md
 ```
 
 ## 4. 文档索引

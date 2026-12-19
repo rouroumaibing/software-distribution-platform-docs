@@ -93,12 +93,12 @@
 - **证据**：`UI-B05.json` 含五组 `url/breadcrumb/activeMenu/exitCount`。
 - **关联**：`ui-08` 验收 B N-13（①②④⑤ 已有静态覆盖，③ 本用例补人工点验）。
 
-### UI-B06 组件详情 11 Tab 切换
-- **前置**：存在任一组件 id。
-- **步骤**：进 `/components/:id/overview` → 逐 Tab 点击 `概览/配置/流水线/运行/发布/制品/环境/权限/审计/日志/变量与密钥` → 每 Tab 读 URL、标题、首屏接口。
-- **判据**：11 Tab 全部可切换、URL 与内容同步、无空白页；面包屑按现状降级（component→repoUrl）不误判为失败。
+### UI-B06 组件详情 12 Tab 切换
+- **前置**：存在任一组件 id；当前用户持有 `component:component:manage`（否则「审批策略」「权限」两 Tab 按能力收敛不渲染）。
+- **步骤**：进 `/components/:id/overview` → 逐 Tab 点击 `概览/配置/流水线/运行/发布/制品/环境/审批策略/权限/审计/日志/变量与密钥` → 每 Tab 读 URL、标题、首屏接口。
+- **判据**：12 Tab 全部可切换、URL 与内容同步、无空白页；面包屑按现状降级（component→repoUrl）不误判为失败。
 - **证据**：`UI-B06.json` 含逐 Tab `url/title/apiCalls[]`。
-- **关联**：`ui-08` 验收 B「组件详情 Tab」（按现状 11 Tab；7 Tab 收敛后复核）。
+- **关联**：`ui-08` 验收「组件详情 Tab」。
 
 ### UI-B07 流水线 CRUD 与 409 verdict 强确认
 - **前置**：组件存在、`component:component:manage` 角色。
@@ -302,10 +302,10 @@
 | 二：行为与守卫 | UI-B02 / B03 / B06~B12、UI-P01~P05 | 一批 | 各用例判据全绿；`feature_map` 细化到选择器 / 快捷键级 | 无 |
 | 三：五态异常 | UI-S00~S10 | 二批 | 16 组视图映射表齐全；403 三策略各取样；`known-gap` 转缺陷 | 无 |
 | 四：视觉基线 | UI-V01~V05 | 三批 | 基线首版人确认、`diff_metric` 可机判、基线入 `protected_paths` | 容差阈值（拍板项③） |
-| 五：业务链路 | UI-F01~F06 | 四批 | 六条链路纯 UI 达成；runner 回流缺口按现状标注 | 无 |
+| 五：业务链路 | UI-F01~F06 | 四批 | 六条链路纯 UI 达成 | 无 |
 | 六：稳定性压测 | 全量重跑 ≥3 轮 | 五批 | 多轮结果一致、无 flaky；E2E 入 CI 提交边界 | observe→enforce 切换时机 |
 
-- 与 `audits/2026-11-18-console-verification-system.landing-plan.md（audits 已清理，git 历史可查）` 的批次对应关系：本计划第一批 = 落地计划第二批「跑通 verify 循环」的深化；第三 / 四批 = 落地计划第三批「建前端视觉判据」的用例展开；第六批对应 V2「harness 压测」。
+**执行现状**：按计划用例口径 **18 PASS + 4 known-gap（B03 单层树 / F02 无部署阶段 / P02 org_admin fixture / V01 基线待人审）+ 16 未展开**。判据契约 SSOT = `console/scripts/criteria.mjs`（覆盖全部 38 条 + 套件归属，`assertCoverage()` 启动强制校验），唯一判定点 = `console/scripts/contract-runner.mjs`（脚本只产出观测事实）；五套件均由 runner 驱动，每份 manifest 记规范引用与逐条正向证据命中。未展开项集中在需真实造数的 S06~S10、B07~B11、F03~F06 与 V03/V05。
 
 ---
 
@@ -326,19 +326,7 @@
 | `RunCenterView.vue:308` | 全局聚合端点待补，按最近 N 条聚合 | UI-B04 判据注明 |
 | `RunMonitorView.vue:95` | 日志端点缺失静默占位 | UI-B10 / UI-S09 判据注明 |
 | `ConfigTab.vue:83` | 删除配置后端不支持 | UI-F01 环境准备时记录 |
-| `constants/runCenter.ts:34` | 「待我审批」assignee=me 未落地 | UI-B08 判据注明 |
 | `ArtifactsTab.vue` + `ui-05:220` | 制品库错误态未实现 | UI-S08 标 `known-gap` 转缺陷 |
-| `MainLayout.vue:124-156` | 左栏平台管理员实见 7 项，设计文档要求恒 5 项 | 单列文档—实现漂移项，待裁定后再定 UI-B12 断言 |
 | `api/http.ts`（403 统一出口） | 路由守卫类 403 跳 `/forbidden`；API 偶发越权按 ui-05 §7.9 就地错误态（dashboard 已落地，其余视图仍走全局跳页） | UI-S05 判据按就地「操作被拒绝，请申请」；其余视图的就地化待逐项展开 |
 | `DashboardView.vue` + `visual-diff.mjs` | dashboard 含 KPI / 最近运行 / target 在线状态等动态数据，字节级 sha 无法判定视觉回归 | dashboard 归入 volatile，只留 diff 与实际截图供人审；像素级区域比对待接入 |
-
----
-
-## 变更历史
-
-| 时间 | 变更 |
-| --- | --- |
-| 2026-11-20 | 初版：按四层 DoD（行为 / 五态 / 视觉 / 业务链路）规划 38 条 UI 验证用例，附执行批次、证据留存边界与已知降级点清单。 |
-| 2026-11-20 | 六批按取样执行（本地 kind）：26/38 条用例全绿——UI-B 8/12、UI-S 5/10（连续 3 轮 5/5）、UI-V 5/5、UI-F 4/6、UI-P 4/5，集群模式 harness 9/9；其余 12 条（UI-S00 映射表、403 三策略全集、部分 CRUD / 深链 / 异常回归与 auth bypass）未展开。期间修复 hub 未 seed 内置 component 角色导致的组件子资源 403。UI-S 改用通配拦截 + 命中计数断言消除「注入未生效」的假绿；S05 判据按 403 全局跳转实现修正；dashboard 归入 volatile。视觉基线 `confirmedBy` 待人审。**「26/38」为按脚本 record 数拼凑的历史口径，已被 2026-11-21 行更正为失真，以该行「18 PASS + 4 known-gap + 16 未展开」为准。** |
-| 2026-11-21 | 第一性原理根因修复：最本质根因是判据来源错置（PASS 定义权在脚本、判据从实现反推），S03/S05/S10/F02a 同根。新增 `console/scripts/criteria.mjs` 判据契约 SSOT + `assertContract` 守卫 + `verdict` 统一判定，`e2e-states.mjs` 只引用契约；接入后 S03/S05 诚实 FAIL 暴露此前假绿。产品修复 dashboard 错误态（500 吞成空态、403 全局跳页 → 就地错误态，符合 ui-05 §7.9 与五态规范 §1），runs 请求透传 `skip403Redirect`。新镜像 `v0.0.2-ui` 部署后 UI-S 5/5 真通过（pos=2/2），UI-P 4/4 / UI-F 4/4 / UI-B 8/8 回归全绿。遗留：契约当前仅覆盖 UI-S 5 条，其余套件待契约化。 |
-| 2026-11-21 | 判据执行权收口与全套件推广：遗留项的本质是「契约是可选库、判定权仍分散」，且旧报「26/38」按脚本 record 数拼凑、口径失真。新增 `console/scripts/contract-runner.mjs` 唯一判定点（脚本只产出观测事实，自带 `ok/spec/target/positive/forbidden` 即抛错）；`criteria.mjs` 扩展到计划全部 38 条 + 套件归属，`assertCoverage()` 与套件声明完整性在启动时强制校验。UI-B/UI-S/UI-V/UI-F/UI-P 五套件全部改由 runner 驱动，每份 manifest 记规范引用与逐条正向证据命中。两轮全量压测统计一致、`failed=0` 无 flaky；按计划用例口径 **18 PASS + 4 known-gap（B03 单层树 / F02 无部署阶段 / P02 org_admin fixture / V01 基线待人审）+ 16 未展开**，不虚报为全量完成。未展开项集中在需真实造数的 S06~S10、B07~B11、F03~F06 与 V03/V05；本地 KC 写 `org_admin` 属性后 password grant 重置为 `UPDATE_PASSWORD` 的组织管理员 fixture 阻塞已取证。 |
+ |

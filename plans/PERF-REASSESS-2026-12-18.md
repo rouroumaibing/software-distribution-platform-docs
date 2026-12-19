@@ -29,7 +29,7 @@
 
 ## 2. 剩余项实施路径
 
-### 2.1 T-1 executor 唤醒（已落码，hub `bc4dbee`）
+### 2.1 T-1 executor 唤醒
 
 **问题**：executor 只靠 1s ticker 盲轮询，`enqueueDispatch` 写完 pending 行后没有任何通知。
 
@@ -69,10 +69,3 @@
 | T-1 | 已拆 [hub#49](https://github.com/rouroumaibing/software-distribution-platform-hub/issues/49) 并落码（hub `bc4dbee`）；P95 度量留云上 |
 | T-3、T-4、T-5 | 各拆一个「先落基线」issue，度量后决定是否继续 |
 | P-3 剩余面 | 并入 §2.5 的索引审计 issue |
-
-## 4. 变更历史
-
-| 日期 | 变更 |
-| --- | --- |
-| 2026-12-18 | 首版：对账 hub `5750880` / console `64bd65f` / pytest `34194b4` |
-| 2026-12-18 | T-1 落码（hub `bc4dbee`，hub#49）；P95 度量待云上 |
