@@ -321,5 +321,4 @@ console 编排器「保存」时生成的标准请求体，统一映射：
 - **方向正确**：现 hub 的资源导向 + 父作用域 + 复数统一 CRUD，是支撑"多租户 + 组件为锚 + 运行 / 发布编排"目标的更优形态，且与 console 导航、RBAC action 一一对应；old 的扁平 / 分组 URL 与散落 auth 不适合该目标。
 - **两类真实代价须记录而非忽视**：
   - **能力回退（需决策）**：product / change 是否需要在现模型补回（产品分组、变更历史视图）——若 console 路线图需要，应在 hub 加 `products` 或在 component 加 `changelog` 视图；当前当作"有意精简"，但须在 console 文档显式说明不再提供产品 / 变更一级入口，避免旧前端 / 用户预期落空。
-  - ~~**短期缺口（须补）**：`DELETE-CONTRACT.md` 的 service/component 级联 409 校验、`platform_roles` 端点、`stage-progress`~~ —— 前两项**已于 落地**（级联 409 见 `DELETE-CONTRACT.md` §6.6；`platform_roles` 端点见本文件「权限」小节 / `STORY-BACKLOG.md` C-10）。
-- **文档漂移（本次修正）**：附 A N-3 / 校准 S2 称"无全局 /pipelines、无 /releases 端点"已不成立（代码已加）；`DATA-MODEL.md` 的 `POST /runs`、`DELETE-CONTRACT.md` 的 `DELETE /api/servicetree/:id`、`STORY-hub-implementation.md` 的 `POST /api/pipelines/:pipelineId/runs` 均为旧形态，本次一并修正（见各文档变更记录）。
+  - 已补齐的缺口：service / component 级联 409 校验（`DELETE-CONTRACT.md` §6.6）、`platform_roles` 端点（本文件「权限」小节 / `STORY-BACKLOG.md` C-10）。

@@ -33,7 +33,6 @@
 - console 设计文档：<https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/CONSOLE-UI-DESIGN.md>
 - hub 数据模型：<https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/DATA-MODEL.md>
 - hub 内置执行架构：<https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/features/exec-architecture.md>
-- hub 控制面 Story：<https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/STORY-hub-implementation.md>
 - hub Backlog：<https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/STORY-BACKLOG.md>
 - hub 下发队列 ADR：<https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/ADR-dispatch-durable-queue.md>
 - 平台状态权威：未落地 = <https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/PLANS.md>；已落地 = <https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/DONE.md>
@@ -56,7 +55,6 @@ software-distribution-platform-docs/
 ├── hub/
 │   ├── index.md                   # hub 域入口索引
 │   ├── features/                  # hub 既成设计事实（exec-architecture / coordination-design）
-│   ├── STORY-hub-implementation.md
 │   ├── STORY-BACKLOG.md           # B-/C- 编号定义
 │   ├── STORY-TEMPLATE.md
 │   └── user-stories.md

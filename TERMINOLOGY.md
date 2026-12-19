@@ -11,7 +11,7 @@
 | --- | --- | --- |
 | **pipeline environment**（流水线环境） | 领域对象 `environments`：挂在组件下的一行，绑定 `target_id` + `namespace`，是流水线运行级参数 `targetEnvironment` 的指向对象。dev / test / prod 在这里是用途区分，不是平台运行环境。 | `shared/DATA-MODEL.md` §9.0 术语消歧表「环境」含义 A、§9.2（`environments.target_id` NOT NULL） |
 | **production target flag**（生产目标标记） | 平台级策略标记：按「目标是否关联了 production 类型环境」判定，命中则生产强审批 fail-closed，返回 `409 + reasons`（`ERR.08409005`）。不是一条环境记录，也不是部署目标本身。 | hub `run/service/production_guard.go`、`environment/repository.ProductionTargets`；编号 B-11 见 `hub/STORY-BACKLOG.md` §1；E2E 反向用例见 `shared/E2E-THREE-PIPELINES-2026-09-26.md` §3.5-4 |
-| **EnvironmentType**（环境类型枚举） | 协议枚举 `EnvironmentType`（`dev/test/staging/prod/canary/bluegreen`）与 `IsValidEnvironment`，用于 CR / spec 层标注任务运行环境；与 `environments` 表行不是同一层概念。 | runner `api/v1alpha1/pipelinerun_types.go`；编号 C-13 见 `hub/STORY-BACKLOG.md` §4 |
+| **EnvironmentType**（环境类型枚举） | 协议枚举 `EnvironmentType`（`dev/test/staging/prod/canary/bluegreen`）与 `IsValidEnvironment`，用于 spec 层标注任务运行环境；与 `environments` 表行不是同一层概念。 | hub `internal/runner/exec/api/v1alpha1/pipelinerun_types.go`；编号 C-13 见 `hub/STORY-BACKLOG.md` §3 |
 | **deployment env**（部署环境） | 运维概念：本机 Docker Desktop K8s 与云上托管 K8s 两套部署拓扑，含各自的镜像仓库、网关、DNS、证书链路。不是领域对象。 | 部署入口与配置真源：pytest 仓 `config.yaml` + `node_pool.yaml`；证书链路见 `shared/CERTIFICATES.md` |
 
 写法约定：裸「环境」→ 写 `pipeline environment`；裸「生产环境」→ 按语境写 `production target flag`（策略判定）或 `production pipeline environment`（领域对象）；讲本地/云上部署时写 `deployment env`。
