@@ -1,6 +1,6 @@
 # 认证架构（AUTH-ARCHITECTURE）
 
-> 平台认证架构单一真源。落地状态见 §10；决策记录见本文「变更历史」（旧「浏览器持 KC token + oidc-client-ts」模型的废止记录亦在变更历史）。
+> 平台认证架构单一真源。落地状态见 §10。
 
 ## 1. 两层模型
 
@@ -214,16 +214,6 @@ hub 拿到 KC 登录 client token（Flow A password grant / Flow B code 交换�
 
 ## 11. 相关文档
 
-- [KEYCLOAK.md](KEYCLOAK.md) —— Keycloak 部署 / realm 种子 / client 配置事实（§6 交互时序图已由本文取代）
+- [KEYCLOAK.md](KEYCLOAK.md) —— Keycloak 部署 / realm 种子 / client 配置事实（§6 为 KC 侧配置与 BFF 交互概览）
 - [ui-05-page-layouts.md §7.15](../console/features/ui-05-page-layouts.md) —— bootstrap admin 首登强制改密闭环（console 侧 UX，机制指向本文）
 - [ACCOUNT-PERMISSION-MODEL.md](ACCOUNT-PERMISSION-MODEL.md) §2 —— hub 令牌校验 / UserContext（session 路径新增其上）
-
-## 12. 变更历史
-
-| 日期 | 决策 |
-|---|---|
-| 2026-12-04 | 文档优化：正文头部「取代旧 oidc-client-ts 浏览器持 token 模型」的变更叙述移入本表（KEYCLOAK.md §6 时序图与 ui-05 §7.15 createdDate 检测均为旧模型产物，已废弃）；§2 两条 Flow 速写与 §2.1/§2.2 端到端链路去重，详细链路为唯一权威。 |
-| 2026-11-16 | **建号/改密 profile 姓名补全 + KC26 组成员端点适配**：控制变量定位 KC 26.7.4 token endpoint 在 requiredActions 清空后仍要求 `email`/`firstName`/`lastName` 三者均非空（`emailVerified` 非关键），缺字段返回 `Account is not fully set up`，UI 新建用户完成强制改密后仍进不了系统。裁定：`NewUser`/`kcUserRep` 增加三个字段，建号与改密均对空值兜底补全；同步校正 §3/D10 与实现的既有偏差（建号实际挂 `UPDATE_PASSWORD`）。另：`PUT/DELETE /groups/{gid}/members/{uid}` 在 KC26 返回 404，改用 `PUT/DELETE /users/{uid}/groups/{gid}`（204），`GET /groups/{gid}/members` 保持原端点。 |
-| 2026-11-16 | **坑 1 补充 `enabled` 零值覆盖约束**：实测 bootstrap admin 首登改密后账号被禁用（`Account disabled`）——`ClearRequiredActions` 经 `kcUserRep` 对 Keycloak `PUT /users/{id}` 做全量替换，而 `Enabled bool json:"enabled"` 无 `omitempty`，零值 `false` 被显式发送致 KC 把用户置 `enabled=false`。裁定：`kcUserRep.Enabled` 改为可空指针 `*bool` + `omitempty`，仅建号/显式启停传值；清 requiredActions 等部分更新不携带该字段，交由 KC 保留原值。root cause 定位与修复同步落 `internal/keycloak`。 |
-| 2026-11-04 | 两层设计定版：身份存储层恒为 Keycloak；协议层 `login=default\|keycloak` 互斥、默认 default，login 模式存 ConfigMap（`sdp-login-config`），未鉴权公开端点 `/api/v1/auth/config` 驱动登录页单入口，管理员 Radio 单选切换。推翻 D2「单 client 无 LoginClientImpersonate」拍板，改为双 client（登录 sdp-console / 资源 sdp-backend）+ LoginClientImpersonate 二次签发（token exchange，必做）。CreateUser 语义变更：`temporary=false` 无 requiredActions，建号直接可登录不触发改密（首登强制改密仅保留 bootstrap admin）。新增 IDP 扩展：`/realmsettings/identityprovider` 透传 KC `IdentityProviderRepresentation`，checkProviderID 白名单预留，新 IDP 走同一 code flow 链路；配已启用 IDP 禁切回 default（防 SSO 用户失联）。端点沿用 `/api/auth/*` 现有命名，不按参考项目命名（/users/login 等）重构。 |
-| 2026-11-04 | login 模式存储由 ConfigMap（sdp-login-config）改为 **hub DB（`settings` 表）+ env 种子 `LOGIN_MODE`**（`SettingLoginMode`：DB 持久化 + 内存缓存），免 kube client、可单测、避免第二真源。文档校正：realmsettings 端点实际挂在 `/api/v1`（platformGroup，iam:user:manage 守卫），路径不含 `/realmsettings/` 前缀——`identityprovider*` 与 `login` 均为 `/api/v1` 下直连；补充 `GET /api/v1/identityprovider/types`。上述代码已全部落地（hub + console 双端 gate 通过）。 |

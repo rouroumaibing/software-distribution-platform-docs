@@ -35,7 +35,7 @@
 
 ### 3.0 基座准备
 1. `SKIP_AUTH=1 ./deploy-local.sh v0.0.1` 部署全栈（postgres → keycloak → hub → runner → console）。
-2. **预注册 target**：`POST /targets {"name":"local-dev","vendor":"kind","region":"local","targetKind":"k8s"}`——ADR-0001 首连自注册已落地：持有效 gateway token 且携带 `X-Target-Vendor` / `X-Target-Region` 的未知 target 由网关自动建行（`gateway.go:154-178`），本步预注册非必需（显式预注册可固定 vendor/region 属性）。
+2. **预注册 target**：`POST /targets {"name":"local-dev","vendor":"kind","region":"local","envType":"kubernetes","accessMode":"kubeconfig","credentialRef":"<ref>"}`——目标须先注册并配好凭据（`env_type` / `access_mode` 两态必填）。
 3. 验证 runner 握手：`GET /targets` → `local-dev` `status=online`、心跳更新。
 4. 应用 §2 的 SA shim（Role + RoleBinding × 3 ns）。
 
@@ -121,7 +121,7 @@ G-9 修复前，部署场景用 **Build 任务 + kubectl 镜像 + 内嵌 manifes
 
 1. `nohup ./deploy-local.sh &` 会被会话回收杀死（log 0 字节）→ 必须以前台阻塞方式或托管后台任务跑。
 2. console 镜像构建：vite 清 `output/dist/assets`（63 文件）触发批量删除守卫（阈值 50）→ 部署前 `find <三仓>/output -depth -delete`。
-3. `SKIP_AUTH=1` 只旁路 Keycloak API 鉴权，不旁路 runner 网关鉴权：runner 握手须持 per-target 凭据（enroll token 首拨换发，宽限列兜底；RUNNER-ENROLL-ONLY-2026-12-16）。历史行为（共享 `GATEWAY_TOKEN` + vendor/region 首连自动建行）已随 ADR-0001 Superseded 摘除——未知 target 一律 401，需先经 console/join-bundle 注册。
+3. `SKIP_AUTH=1` 只旁路 Keycloak API 鉴权，不旁路 exec 回调鉴权：exec Job 回灌 `exec-callback` 须持 per-run token（`SDP_RUN_TOKEN`）。
 4. hub 无 `/api/v1/health` 路由（404 正常）；探活用 `GET /api/v1/targets`。
 5. `docker.io/bitnami/kubectl:1.30` tag 不存在。
 6. kind 节点仅 mirror `localhost:5000`，裸名镜像（G-7）一律拉不动。

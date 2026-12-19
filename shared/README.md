@@ -66,8 +66,6 @@
 
 | 文件 | 性质 |
 | --- | --- |
-| [ADR-0001-runner-first-connect-enrollment.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/ADR-0001-runner-first-connect-enrollment.md) | **Superseded**：runner 首连自注册 |
-| [ADR-0002-runner-install-bootstrap.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/ADR-0002-runner-install-bootstrap.md) | **Superseded**：runner 安装引导 join-bundle |
 | [E2E-THREE-PIPELINES-2026-09-26.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/E2E-THREE-PIPELINES-2026-09-26.md) | 三流水线 E2E 记录与 G-1 ~ G-14 缺口登记（编号落点见 ID-INDEX） |
 | [ACCOUNT-PERMISSION-STEELMAN-2026-10-27.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/ACCOUNT-PERMISSION-STEELMAN-2026-10-27.md) | 权限模型钢人论证记录 |
 | [IDENTITY-RENAME-ADMIN-VIEWER.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/IDENTITY-RENAME-ADMIN-VIEWER.md) | admin / viewer 角色改名迁移记录 |

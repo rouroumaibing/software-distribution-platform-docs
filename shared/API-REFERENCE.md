@@ -2,13 +2,13 @@
 
 > **权威端点清单（单一真相源）**。本文档由直接读取 `software-distribution-platform-hub/cmd/hub/main.go` 与各 `internal/*/handler/*.go` 的 `RegisterRoutes` 得出（非推测，核对日期）。
 > Swagger（`hub/docs/docs.go` / `swagger.json` / `swagger.yaml`）是同一清单的自动生成产物，不在此重复。
-> 关联文档：`shared/DATA-MODEL.md`（数据模型）、`shared/DELETE-CONTRACT.md`（删除契约）、`console/CONSOLE-UI-DESIGN.md`（前端 IA / 运行中心）、`runner/STORY-runner-implementation.md`（WS 线协议）。
+> 关联文档：`shared/DATA-MODEL.md`（数据模型）、`shared/DELETE-CONTRACT.md`（删除契约）、`console/CONSOLE-UI-DESIGN.md`（前端 IA / 运行中心）、[hub/features/exec-architecture.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/features/exec-architecture.md)（执行通道契约）。
 
 ---
 
 ## 0. 总览
 
-- **基路径**：`/api/v1`（由 `main.go` 的 `api := r.Group("/api/v1")` 统一承载）。除 Runner WebSocket 网关与本地制品签名路由外，**所有 REST 端点都在该组下**。本文 path 省略 `/api/v1` 前缀，与 `DATA-MODEL.md` 约定一致。
+- **基路径**：`/api/v1`（由 `main.go` 的 `api := r.Group("/api/v1")` 统一承载）。除本地制品签名路由外，**所有 REST 端点都在该组下**。本文 path 省略 `/api/v1` 前缀，与 `DATA-MODEL.md` 约定一致。
 - **鉴权**：Keycloak OIDC 中间件恒开（`middleware.Authenticator` + `UserContext`；fail-closed：`KEYCLOAK_ISSUER` / `KEYCLOAK_ADMIN_CLIENT_SECRET` 缺失即启动失败）。组件级路由由 `RequireResourceOwnership` + `RequirePermission` 双守卫包裹。
 - **执行回调**：`POST /api/v1/runs/:id/exec-callback`——hub 拉起的 exec Job 容器经 https 回灌状态 / 日志 / 段终结；Bearer = per-run token（`sdp_run_` 前缀），中间件校验 token 作用域且 RunID 必须等于路径 id。机器路由，不在用户面清单。
 - **通用 CRUD 形状**：`services` / `targets` / `environments` 经 `common.RegisterCRUD[T]` 生成 `POST /x` · `GET /x/:id` · `PUT /x/:id` · `DELETE /x/:id`；列表端点是否额外暴露见各资源说明。`orgs` 是例外——显式注册（`org/handler/org.go`）：读写面挂 `api` 组，`DELETE /orgs/:id` 单独挂平台管理员组（删除是平台级高危动作）。
@@ -42,27 +42,23 @@
 - ⚠️ **无全局 `GET /services` 列表端点**（列表只走 `GET /service-trees/:id/services` 或服务树）；与 console 经树导航的使用方式一致。
 
 ### 接入管理（目标注册表）
-- `POST /targets` · `GET /targets`（列表）· `GET /targets/:id` · `PUT /targets/:id` · `DELETE /targets/:id`
-- **语义见 `DATA-MODEL.md` §9**：`targets` 一行 = 一个部署在被管集群内、出站回连 hub 的 Runner Agent（**目标侧**注册表，**不含任何凭据列**）；`environments.target_id` 为 **NOT NULL** 引用本表，故"注册目标"是建环境的前置步骤。
+
+- **语义见 `DATA-MODEL.md` §9**：`targets` 一行 = 一个被管目标（`env_type` = `kubernetes` / `vm`），接入通道 `access_mode` = `kubeconfig` / `ssh`，凭据经 `credential_ref` 指向 `credentials` 行（**本表不含凭据值**）。`environments.target_id` 为 **NOT NULL** 引用本表，故"注册目标"是建环境的前置步骤。目标侧无常驻组件，hub 在自身集群拉起一次性 exec Job 出站连到目标。
 - ⚠️ **删被环境引用的目标**现为 **FK 报错（500）**，非 `409`（`DELETE-CONTRACT.md` §6 已登记、未修）。
-- ✅ **网关鉴权（已收口）**：per-target 凭据是唯一机器身份——一次性 enroll token 首拨换发（101 响应头 `X-SDP-Runner-Credential`）+ WS 凭据轮换帧自续期（宽限列兜底），目标身份由服务端按凭据反查，自报 `X-Target-Name` 仅一致性断言；共享 `GATEWAY_TOKEN` 与首连自动建行（原 ADR-0001）已整体摘除（`DATA-MODEL.md` §9.1、`runner/features/per-target-auth.md` §11）。
-- **单机版**（平台与目标同集群）下那一行目标指向的集群**恰好也是平台自身所在集群**，仍是**一行**、不新增对象；**但 runner 的组件身份不因此改变**（二次裁定，`DATA-MODEL.md` §9.3）。Gen0 安装时 console / hub / runner **同批装齐**，故**平台自身集群那一行在接入管理里天然呈"已装 runner"**、动作是**升级**（`DATA-MODEL.md` §9.3 / §9.9）。
-- **runner 的安装 / 升级是 ① 能力层动作**（二次裁定）：**逻辑全部落在 hub**，console 只调用 API；runner 是接入侧代理组件、**不属"平台自身"**，故不触发 §5.4 的自升级禁令。目标版本取自**版本矩阵 CM**（`DATA-MODEL.md` §9.9 / §9.10）。
-- `access_mode` **已落地（O-40，迁移 0022；两态必填）**：`targets.access_mode` = `kubeconfig` / `ssh` + `credential_ref` 凭据引用（必填）；创建/更新时校验一致性，`agent` 与空值 400。`credential_ref` 当前为引用字符串，`credentials` 表存在性校验与直连执行器待后续立项。
+- `access_mode`（迁移 0022；两态必填）：创建 / 更新时校验一致性，`agent` 与空值 400。`credential_ref` 必填，当前为引用字符串，`credentials` 表存在性校验未做。
+- **单机版**（平台与目标同集群）下那一行目标指向的集群**恰好也是平台自身所在集群**，仍是**一行**、不新增对象（`DATA-MODEL.md` §9.3）。
 
-**凭据 / 直连 / 接入编排端点（✅ 均已在 hub 落地，通道归属见 `DATA-MODEL.md` §9.5）**
+**凭据 / 连接测试 / 版本矩阵端点**（通道归属见 `DATA-MODEL.md` §9.5）
 
-> 下表原为「待补端点（尚未实现）」，逐项按实际代码审计后**已全部收口**——「状态」列即逐项证据。曾误记为「未实现」的 `parse-kubeconfig`、`/targets` CRUD、`/environments/:id/test` 实为**既有实现**（文档 stale）；`package-versions`、`stage-progress`、`exec` 为本轮新开发。`install`/`upgrade` 的 **runner 侧执行器**属 §9.9 接入引导特性，经钢人裁定**留守 queued**（§16.5）。
-
-| 端点 | 用途 | 通道 | 状态 |
+| 端点 | 用途 | 通道 | 代码落点 |
 | --- | --- | --- | --- |
-| `POST /credentials` · `GET /credentials` · `GET /credentials/:id` · `PUT /credentials/:id` · `DELETE /credentials/:id` | 凭据托管：**AES-GCM 信封加密落库**（`internal/credentials/codec`，写加密/读解密，明文兼容 legacy），API 只回显 `xxxSet: bool`、永不返回明文；`10_credentials.sql` 幂等种子。`❌只存 ref 方案因项目无外部 secret store 未采用`（见 §16.4 Task #7 裁定） | `kubeconfig` / `ssh` | ✅ 已落地（Task #7） |
-| `POST /credentials/parse-kubeconfig` | 解析粘贴的 kubeconfig（请求体 `{"raw": "<kubeconfig 原文>"}`），回显 `server` / `caPresent` / `insecureSkipTLS` / `authMethod` / `currentContext` / `defaultNamespace` + `errors`（**拒绝 `exec:` 插件**、缺认证材料；结构化解析，hub 无 client-go）。真集群 E2E 通过（：合法 kubeconfig `errors:[]`，exec 插件被拒）。曾修 `reHasClusters` 缺 `(?m)` 多行标志致 `clusters:` 段误报缺失（回归测试 `credential_test.go`） | `kubeconfig` | ✅ 已落地（`internal/credentials/handler` `ParseKubeconfig`，路由 `POST /credentials/parse-kubeconfig`） |
-| `POST /environments/:id/test` | 连接测试（**逐项 checklist**，见 console §7.12.5）：配置完整性项结构校验，连通性项如实返回 `skip`（hub 无出站能力），结果持久化到 env | 全部 | ✅ 已落地（`EnvironmentService.Test` / `TestReport`） |
-| `POST /targets` · `GET /targets` · `GET /targets/:id` · `PUT /targets/:id` · `DELETE /targets/:id` | 非容器 / 直连目标注册表（`DATA-MODEL.md` §9.7），经 `common.RegisterCRUD` 通用注册，runner 注册 / enroll / join-bundle / agent-ops 路由已随 agent 接入模型退役删除 | `kubeconfig` / `ssh` | ✅ 已落地（`common.RegisterCRUD[models.Target]`） |
-| `GET /package-versions`（暂名） | **版本矩阵**：返回 `console` / `hub` 两个版本号（`runner` 键已删，执行体版本由 hub chart `execImage` 独立指定）（读 `package-versions` ConfigMap 注入的 `PACKAGE_VERSION_*` env，只读；三值由**人工维护**在 `build/hub/versions.yaml`，遵循 SemVer 2.0.0；dev 无 CM 时回 `dev`） | 全部 | ✅ 已落地（`internal/packageversion`） |
+| `POST /credentials` · `GET /credentials` · `GET /credentials/:id` · `PUT /credentials/:id` · `DELETE /credentials/:id` | 凭据托管：**AES-GCM 信封加密落库**（`internal/credentials/codec`，密钥 `CREDENTIAL_ENCRYPTION_KEY`），API 只回显 `xxxSet: bool`、永不返回明文；`10_credentials.sql` 幂等种子 | `kubeconfig` / `ssh` | `internal/credentials` |
+| `POST /credentials/parse-kubeconfig` | 解析粘贴的 kubeconfig（请求体 `{"raw": "<kubeconfig 原文>"}`），回显 `server` / `caPresent` / `insecureSkipTLS` / `authMethod` / `currentContext` / `defaultNamespace` + `errors`（**拒绝 `exec:` 插件**、缺认证材料；结构化解析，hub 无 client-go） | `kubeconfig` | `internal/credentials/handler` `ParseKubeconfig` |
+| `POST /environments/:id/test` | 连接测试（逐项 checklist，见 console §7.12.5）：配置完整性项结构校验，连通性项返回 `skip`（hub 自身无出站能力，可达性由 exec Job 执行时验证），结果持久化到 env | 全部 | `EnvironmentService.Test` / `TestReport` |
+| `POST /targets` · `GET /targets` · `GET /targets/:id` · `PUT /targets/:id` · `DELETE /targets/:id` | 目标注册表 CRUD，经 `common.RegisterCRUD` 通用注册 | `kubeconfig` / `ssh` | `common.RegisterCRUD[models.Target]` |
+| `GET /package-versions` | **版本矩阵**：返回 `console` / `hub` 两个版本号（执行体版本由 hub chart `execImage` 独立指定）。读 `package-versions` ConfigMap 注入的 `PACKAGE_VERSION_{CONSOLE,HUB}` env；两值由**人工维护**在 `build/hub/versions.yaml`，遵循 SemVer 2.0.0；dev 无 CM 时回 `dev` | 全部 | `internal/packageversion` |
 
-> ⚠️ **安全提示**：`kubeconfig` / `ssh` 通道下 **hub 持有"进入目标"的凭据**。风险是**按条线性叠加**、**不是"爆炸半径反转"**（二次裁定）：凭据与条目**一一对应**、**无共享万能凭据**，单条失守**不横向扩散**；前提是只存 ref、且 ref 指向 hub 信任域之外（`DATA-MODEL.md` §9.5-2 / §9.7）。安全边界重述见 [README.md §5.6](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/README.md)。
+> ⚠️ **安全提示**：`kubeconfig` / `ssh` 通道下 **hub 持有"进入目标"的凭据**（加密落 hub DB）。风险**按条线性叠加**：凭据与条目**一一对应**、无共享万能凭据，单条失守不横向扩散到其他目标；但 hub DB 整体失守时全部直连目标同时暴露（`DATA-MODEL.md` §9.5 / §9.7）。
 
 ### 组件 / 配置 / 环境 / 制品 / 权限绑定
 - `POST /components` · `GET /components/:id` · `PUT /components/:id` · `DELETE /components/:id`
@@ -97,7 +93,7 @@
 - `GET /pipelines/:id/versions/:version/diff?against=<基准版号>`（以 `against` 为基准看 `:version` 改了什么；**方向性**：`:version` 更旧时 added/removed 互换。两者都必填）
 - `POST /pipelines/:id/versions/:version/rollback`（把**结构**回填到该版，并**记为新的一版**）
 
-### 组件可部署版本（4.2 指定版本回滚目标来源，已实现 · O-38）
+### 组件可部署版本（指定版本回滚目标来源）
 - `GET /components/:id/versions`：组件可部署版本列表（新→旧），为 console 灰度「回滚到指定版本」提供目标来源。数据源 = 该组件下 `cleanup_state<>pending_deletion` 的制品，按版本去重、每条取该版本最新一条制品；`?limit=` 默认 50、上限 100。响应 `data` 为 `[]DeployableVersion{ version, publishedAt, source("artifact"), artifactRef(制品 ID) }`。与 `GET /pipelines/:id/versions` **同构不同体**：前者制品/部署版本，后者结构快照。契约见 [ui-09 附 A · N-33](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/features/ui-09-backend-deps-api-contract.md)
 
 **语义（与实现一致，勿按其它工具的心智模型推断）**
@@ -137,9 +133,9 @@ console 编排器「保存」时生成的标准请求体，统一映射：
 | `stages[]` | array | 阶段列表，**按 `sequence` 顺序执行** |
 | `stages[].name` | string | 阶段名（→ `pipeline_stages.name`） |
 | `stages[].sequence` | int | 执行顺序，从 1 递增 |
-| `stages[].executionMode` | string | `parallel` \| `serial`：阶段内子任务并行 / 串行（→ `pipeline_stages.execution_mode`）。✅ **已落地**：字段可写可读（迁移 `migrations/0010`）；✅ **serial 调度行为已落地（backlog C-06 闭口）**：`buildSpec` 为 serial 阶段内任务派生「同阶段紧邻前驱」依赖链（手写 `DependsOn` 完全优先），parallel 语义不变 |
+| `stages[].executionMode` | string | `parallel` \| `serial`：阶段内子任务并行 / 串行（→ `pipeline_stages.execution_mode`，迁移 `0010`）。`serial` 时 `buildSpec` 为阶段内任务派生「同阶段紧邻前驱」依赖链（手写 `DependsOn` 完全优先）；`parallel` 不派生阶段内依赖 |
 | `stages[].tasks[]` | array | 子任务，**按 `displayOrder` 排序** |
-| `stages[].tasks[].type` | string | `Build` \| `Release` \| `Approval`（→ `pipeline_task_templates.type`，runner 派发码）。**派生字段，产品层不暴露为「类型」**：有 `release_config`/`rollout_config` → `Release`（产品语言＝「发布任务」，即阶段任务在做什么），有 `approval_config` → `Approval`（产品语言＝「人工审核阶段」），否则 `Build`（产品语言＝「构建/运行任务」）。三者均为对阶段任务的描述，并非用户可选的类别；`type` 仅作请求体序列化产物进入 hub 供 runner 派发（用户拍板：UI 不出现 Build/Release/Approval 原词、改用产品语言描述；不引入模版目录） |
+| `stages[].tasks[].type` | string | `Build` \| `Release` \| `Approval`（→ `pipeline_task_templates.type`，执行体按此分支）。**派生字段，产品层不暴露为「类型」**：有 `release_config`/`rollout_config` → `Release`（产品语言＝「发布任务」，即阶段任务在做什么），有 `approval_config` → `Approval`（产品语言＝「人工审核阶段」），否则 `Build`（产品语言＝「构建/运行任务」）。三者均为对阶段任务的描述，并非用户可选的类别；`type` 仅作请求体序列化产物进入 hub 供 runner 派发（用户拍板：UI 不出现 Build/Release/Approval 原词、改用产品语言描述；不引入模版目录） |
 | `stages[].tasks[].name` | string | 子任务展示名（→ `pipeline_task_templates.name`） |
 | `stages[].tasks[].displayOrder` | int | 阶段内顺序，从 1 递增 |
 | `stages[].tasks[].image` | string? | Build 类型：镜像（如 `localhost:5000/toolchain/go:1.22`） |
@@ -188,7 +184,7 @@ console 编排器「保存」时生成的标准请求体，统一映射：
 - `POST /runs/:id/redispatch` · `POST /runs/:id/tasks/:name/rollout`
 - `POST /runs/:id/cancel`（**取消运行**：Runner 把 PipelineRun 置 `Cancelled` 并清掉在途 TaskRun；仅 `Pending`/`Running`/`WaitingApproval` 可取消，终态 → `409` + `{reasons}` `ERR.09409001`）
 - `POST /runs/:id/tasks/:name/rerun`（**单任务重跑**：只重跑该任务及其下游，不重投整个 run。**会把 `Failed`/`Succeeded` 的运行拉回 `Running`** —— 否则 reconciler 对终态短路，重跑静默无效；`Cancelled` 的运行不会复活）
-  - **代际与 token**：hub 受理时 CAS 翻转 run phase、best-effort 铸造**新的 per-run token** 放入 `RerunTaskPayload.RunToken`，并把目标 TaskRun 行归档+置 `awaiting_generation`（供状态回流挡掉携带旧 UID 的尾帧）。runner 把 token 写回 `pr.Spec.HubRunToken`，重建的 TaskRun 因此继承新 token 而非已失效的首代 token。铸造失败时 payload 不带 token、runner 保持 Spec 不变（降级为旧 token）。历史代可用上面的 attempts 端点查询。
+  - **代际与 token**：hub 受理时 CAS 翻转 run phase、best-effort 铸造**新的 per-run token** 放入 resume 段 payload，并把目标 TaskRun 行归档 + 置 `awaiting_generation`（供 `exec-callback` 挡掉携带旧 token 的尾帧）。铸造失败时拒绝受理，不产生半更新状态。
 - `POST /runs/:id/redispatch`（**整 run 重投**：复用同名 PipelineRun CR 幂等，不产生新 TaskRun 代际）与单任务 rerun 是两个颗粒度。redispatch 复制上次 apply payload 时同样**重新铸造 per-run token**，避免长 run 重投撞上首代 token 的 `exp`。
 - `POST /pipelines/:id/runs/:runId/tasks/:taskName/decision`（审批）
 
@@ -197,7 +193,7 @@ console 编排器「保存」时生成的标准请求体，统一映射：
 
 **触发期策略校验（B-11，均在 `buildSpec` 之后、创建 Run 之前）**
 - **生产强审批**：目标是生产环境时要求该流水线含审批门；不满足 → `409 + {reasons}`（`ERR.08409005`）。**fail-closed** —— 目标环境类型解析不出来时**拒绝触发**，而不是放行（放行等于静默绕过审批）。console `TriggerRunDialog` 把该结构化拒绝**原样渲染**在对话框内，不只弹一句 toast。
-- **审批超时**：等待审批超过该任务审批配置的时限后自动判超时；作业 `APPROVAL_TIMEOUT_INTERVAL`（默认 `60s`）扫描。**顺序是先派发 runner 拒绝、再记 hub 侧关闭**（状态 `Cancelled`），目标离线则**顺延**重试，不写坏状态。运维主体记为 `system:approval-timeout`。
+- **审批超时**：等待审批超过该任务审批配置的时限后自动判超时；作业 `APPROVAL_TIMEOUT_INTERVAL`（默认 `60s`）扫描。**hub 本地判负**：审批决定写 `Cancelled`，并由 hub 本地 `advance()` 推进（控制指令不入队）。运维主体记为 `system:approval-timeout`。
 
 ### 跨资源搜索
 - `GET /search?q=&type=&limit=`（**新增**；console 服务树页搜索与 ⌘K 浮层的导航数据源）
@@ -216,9 +212,9 @@ console 编排器「保存」时生成的标准请求体，统一映射：
 
 ### 制品
 - `GET /components/:id/artifacts` · `GET /artifacts/:id` · `GET /artifacts/:id/download` · `POST /artifacts/upload-url` · `POST /artifacts/storage-url` · `DELETE /artifacts/:id`
-- `POST /artifacts/storage-url`（G-6）：按 storage key 签发 GET URL（**不要求登记过制品行**），runner 的 consume init 容器用它跨流水线任务搬运产物。用 POST 而非 GET 是为避免与 `/artifacts/:id` 在 gin 路由树上冲突。
-- **upload-url / storage-url 签发契约（runner-auth，#28/#29-D）**：两端点请求体均为 `{"key": "...", "runId": "<uuid>"}`（`runId` = hub `pipeline_runs` 行 ID；runner consume 脚本在 `SDP_RUN_ID` 存在时同批携带）。鉴权语义（`shared/runner-auth.md` §4 矩阵摘要，fail-closed）：per-run token（`sdp_run_<JWT>`）→ key ∈ 本 run produces（storage-url 含 consumes）；bearer + runId → 同左；**无 run 身份（无 token / 无 runId / 用户 JWT）→ `403 ERR.11403006`**，响应带 reasons 迁移指引（机器流用 `$SDP_RUN_TOKEN` + `$SDP_RUN_ID`，人工下载走 `GET /artifacts/:id/download`）。**`403` 语义**：无身份（seq 6）或 key 不在该 run 声明集（seq 5，`ERR.11403005`）均拒签，归属校验沿用 `RunSource` 解析面。P1 全局声明集桥与 200 弃用信号 `ERR.11200001` 已随 #29-D 移除。
-- 旧版 HMAC 签名路由（绕过 `/api/v1` 鉴权，浏览器凭签名直下）仅为 runner G-6 consume 通道保留，console 制品下载不使用。
+- `POST /artifacts/storage-url`（G-6）：按 storage key 签发 GET URL（**不要求登记过制品行**），exec Job 的 consume init 容器用它跨流水线任务搬运产物。用 POST 而非 GET 是为避免与 `/artifacts/:id` 在 gin 路由树上冲突。
+- **upload-url / storage-url 签发契约**：两端点请求体均为 `{"key": "...", "runId": "<uuid>"}`（`runId` = hub `pipeline_runs` 行 ID；exec consume 脚本在 `SDP_RUN_ID` 存在时同批携带）。鉴权（fail-closed）：per-run token（`SDP_RUN_TOKEN`）随 `Authorization: Bearer` 携带，hub 校验 token 与 `runId` 匹配；无 token 或不匹配即 401/403。
+- 旧版 HMAC 签名路由（绕过 `/api/v1` 鉴权，浏览器凭签名直下）仅为 exec consume 通道保留，console 制品下载不使用。
 - **下载（跟随响应）**：`GET /artifacts/:id/download` 鉴权后直接跟随响应——对象存储后端 `302` 到短时效预签名 URL（大文件流量不经 hub），文件系统后端由 hub 流式回传二进制（`Content-Disposition: attachment` + `ETag`）。console 以 XHR blob 接收后本地导出（对象存储凭据只出现在 XHR 请求内），失败 toast。
 - **孤儿对象对账（B-16 对账，周期性、仅报告）**：非 HTTP 端点，是 hub 内后台作业。`ARTIFACT_RECONCILE_INTERVAL`（默认 `0` = **关闭**）> 0 时按该间隔扫描，比对 DB 的 `storage_key` 与对象存储的实际对象，报告"有行无对象 / 有对象无行"。**只报告，绝不删除**（孤儿可能来自进行中的上传）。`ARTIFACT_RECONCILE_PREFIX` 可限定扫描前缀。**驱动未实现 `Enumerator` 接口时不报"干净"，而是告警"未启用对账"** —— 避免把"查不了"读成"没问题"。
 - **保留期 GC（B-16 收口，`expires_at` 生效）**：非 HTTP 端点，hub 内后台作业（`artifact/service/gc.go`）。`ARTIFACT_GC_INTERVAL`（默认 `0` = **关闭**）> 0 时按该间隔执行一轮；每轮取 `expires_at IS NOT NULL AND expires_at < now()` 的制品（**最久远优先**），条数由 `ARTIFACT_GC_BATCH` 封顶（默认 `100`）。删除顺序 = **先对象、后元数据行**：对象删成功 ⇒ 删行；对象删失败 ⇒ 行**保留**并标记 `cleanup_state='pending_deletion'`，**下一轮自动重试**（行不删所以重试得到机会；两个驱动的 `Delete` 对不存在的键都幂等）。行删除失败单独计数，不改报成功。
@@ -235,9 +231,9 @@ console 编排器「保存」时生成的标准请求体，统一映射：
 ### 权限（主体 / 角色 / 组件角色 / 绑定）
 - `GET /roles` · `GET /component-roles` · `GET /component-roles/:id`
 - ⚠️ **hub 自身不存用户表**（D3）：绑定主体一律以 Keycloak `sub` / 组路径出现（§5.3）。主体目录来自下面的**目录代理**端点（N-34）；目录代理不可用时（KC 未配置 / 无 `iam:user:manage`）控制台授权表单退化为「**下拉已绑定主体 + 手输 `sub`**」。`GET /roles` 保留但**不可用于新建绑定**（无 `role_id` 列）。
-- ✅ **组件级自定义角色**（本轮，B-11）：`POST /component-roles` · `PUT /component-roles/:id` · `DELETE /component-roles/:id`。**读**挂裸 `api`（console 角色选择器要用）；**写**与平台级角色同组，开启鉴权后要求平台级 `iam:user:manage`（角色是权限来源，能改角色 = 能给自己加权限）。`orgId` 为空 = 内置（不可改不可删）、非空 = 组织自定义；唯一性 `(org_id, name)`（内置角色名全局唯一）；`orgId` 不可通过 PUT 迁移；`actions` 必须非空；仍被绑定引用时删 `409 + {reasons}`。详见 §2「组件级角色」。
+- **组件级自定义角色**：`POST /component-roles` · `PUT /component-roles/:id` · `DELETE /component-roles/:id`。**读**挂裸 `api`（console 角色选择器要用）；**写**与平台级角色同组，开启鉴权后要求平台级 `iam:user:manage`（角色是权限来源，能改角色 = 能给自己加权限）。`orgId` 为空 = 内置（不可改不可删）、非空 = 组织自定义；唯一性 `(org_id, name)`（内置角色名全局唯一）；`orgId` 不可通过 PUT 迁移；`actions` 必须非空；仍被绑定引用时删 `409 + {reasons}`。详见 §2「组件级角色」。
 - `POST/GET/DELETE /components/:id/role-bindings`（见上）
-- ✅ **平台级**（注册，C-10 已落地）：`GET/POST /platform-roles` · `GET/PUT/DELETE /platform-roles/:id` · `GET/POST /platform-role-bindings` · `DELETE /platform-role-bindings/:id`（`GET` 支持 `?orgId=` / `?subjectType=` / `?subjectId=`，且**一并返回已过期的绑定**以便清理）。内置角色（`isSystem`）不可改不可删；角色仍被绑定引用时删除返回 `409 + {reasons}`；主体按 §5.3 校验（`user` = token `sub`；`group` = claim **逐字**、带前导斜杠；`/org:` 为保留前缀，不得作绑定主体）。
+- **平台级**：`GET/POST /platform-roles` · `GET/PUT/DELETE /platform-roles/:id` · `GET/POST /platform-role-bindings` · `DELETE /platform-role-bindings/:id`（`GET` 支持 `?orgId=` / `?subjectType=` / `?subjectId=`，且**一并返回已过期的绑定**以便清理）。内置角色（`isSystem`）不可改不可删；角色仍被绑定引用时删除返回 `409 + {reasons}`；主体按 §5.3 校验（`user` = token `sub`；`group` = claim **逐字**、带前导斜杠；`/org:` 为保留前缀，不得作绑定主体）。
 - ✅ **用户/组目录代理**（N-34，D3 重估后的管理面）：`GET/POST /keycloak/users` · `PUT /keycloak/users/:id`（启停 / 邮箱）· `PUT /keycloak/users/:id/password`（重置；body 省略 = 生成 16 位临时口令，**响应返回一次**，临时凭证 + `requiredActions=[UPDATE_PASSWORD]` 首登强制改密）· `GET/POST /keycloak/groups` · `GET /keycloak/groups/:id` · `GET/PUT/DELETE /keycloak/groups/:id/members(/:userId)`。经 `internal/keycloak` Admin 客户端代理（SA 凭据集：`manage-users` / `query-groups` / `query-users` / `view-users`）；挂平台组（`iam:user:manage`）；`/org:*` 组对代理只读（建组 `403`、成员变更 `403`，由 handler 强制）；KC 未配置时不挂载。**过期绑定清理无专用端点**（N-35 消解）：`BindingReaper` 定期回收 + 上述绑定 `DELETE` 逐条清理（删除不筛过期）。
 - ✅ **权限模型四表 / 审计 / 申请流**（第八批，`ACCOUNT-PERMISSION-MODEL.md` §3 / §5.1③ / §6 / §7.2）：
   - `GET/PUT/DELETE /resource-ownership`（`?resourceType=&resourceId=`）—— 资源归属**权威源**（§3）；`PUT` 体 `{resourceType, resourceId, ownerOrg, allowedOrgs[]}`。
@@ -248,7 +244,7 @@ console 编排器「保存」时生成的标准请求体，统一映射：
   - **审计**：所有 `POST/PUT/PATCH/DELETE` 由 `middleware/audit.go` 统一写 `audit_log`（§6），业务代码零手写。
 
 ### 执行回调（exec-callback）
-- `POST /api/v1/runs/:id/exec-callback`：exec Job 容器回灌（status / log_chunk / segment_done），per-run token 鉴权。原 `/gateway/ws` WebSocket 已退役。
+- `POST /api/v1/runs/:id/exec-callback`：exec Job 容器回灌（status / log_chunk / segment_done），per-run token 鉴权。
 
 ### /api/v1 之外的非业务端点（main.go，补录）
 - `GET /healthz` / `GET /readyz`（**始终挂载**，`cmd/hub/main.go` 的 `r.GET(…)`，实现 `internal/health`）：Kubernetes 探针端点，均免鉴权、不进 swagger（与 `/metrics` 同一立场）。`/healthz`=存活（纯进程，不碰 DB——外部依赖故障不得触发重启风暴）；`/readyz`=就绪（DB ping，不可达返 503，经 probe 把副本从网关后端池摘除）。`/api/v1/ops/health` 恒返 200 且挂平台权限中间件，不能作探针目标。hub chart 据此声明 startup/readiness/liveness 三探针（`build/hub/…/templates/deployment-hub.yaml`）。
@@ -295,9 +291,10 @@ console 编排器「保存」时生成的标准请求体，统一映射：
 
 ## 6. 已知缺口（backlog，非文档错误）
 
-- `GET /runs/:id/stage-progress`：`DATA-MODEL.md` §6.5 已确认新增、✅ **已落地**——derive-on-read 按 `StageName` 聚合（含定义漂移合成行），供 console §7.6 顶部阶段卡；既有 `GET /runs/:id/progress` 保持不变。
-- ~~`platform_roles` / `platform_role_bindings` HTTP 端点：待补（P1-1）~~ ✅ **已补（C-10）** —— 见本节上一行。
-- 全局 `/pipelines` 与 `/releases` 列表：**已实现**（之后的代码新增）。`console/CONSOLE-UI-DESIGN.md` 附 A N-3 的"无全局 /pipelines、无 /releases 端点"与代码不符，N-3 已同步更正；两处冲突时以本文为准。
+- `DELETE /targets/:id`：被环境引用时 FK 报错 500，未改 `409 + {reasons}`（`DELETE-CONTRACT.md` §6 / `DATA-MODEL.md` §9.2）。
+- `POST /targets` / `PUT /targets/:id`：`credential_ref` 只校验非空，不校验 `credentials` 行存在。
+- `POST /environments/:id/test`：连通性项返回 `skip`，真实可达性只在 exec Job 执行时验证。
+- SSH 通道执行的逐条命令无独立审计表（`task_runs` 状态回流可依）。
 
 ---
 

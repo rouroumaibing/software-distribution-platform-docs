@@ -49,7 +49,7 @@ Gateway listener（pytest 部署用例内嵌模板）：http 80 + https 443（ho
 | 路由 | chart | 规则 | 后端 | 后端 TLS（BackendTLSPolicy） |
 | --- | --- | --- | --- | --- |
 | HTTPRoute `console` | console | `/`（前端 SPA） | console svc:externPort（TLS） | CA=`console-tls` 的 ca.crt；hostname=`console.<ns>.svc.cluster.local` |
-| HTTPRoute `hub` | hub | `/api`（用户面 API）、`/gateway`（runner 回流 WS） | hub svc:externPort | CA=`hub-tls`；hostname=`hub.<ns>.svc.cluster.local` |
+| HTTPRoute `hub` | hub | `/api`（用户面 API + `exec-callback` 机路回调）、`/keycloak`（认证） | hub svc:externPort | CA=`hub-tls`；hostname=`hub.<ns>.svc.cluster.local` |
 | HTTPRoute `keycloak` | hub | `/keycloak` | `hub-keycloak-http:8443`（keycloakx HTTPS） | CA=`hub-keycloak-tls`；hostname=keycloak svc FQDN |
 
 共性约束：
@@ -63,7 +63,7 @@ Gateway listener（pytest 部署用例内嵌模板）：http 80 + https 443（ho
 | 流量策略 | Gateway API 载体 | 平台现状 |
 | --- | --- | --- |
 | 后端 TLS 校验 | BackendTLSPolicy | **已用**：console / hub / keycloak 三后端全量（见 backend-tls.md） |
-| 超时 / 重试 | BackendTrafficPolicy | **已用（超时）**：hub chart 对 `/gateway` 规则（runner 回流 WS）挂 `timeout.http.streamIdleTimeout`（默认 `3600s`，`gatewayRoute.streamIdleTimeout` 可覆盖），sectionName 精确到 rule、`/api` 不受影响；重试未配置 |
+| 超时 / 重试 | BackendTrafficPolicy | 未配置（执行通道为 https 短连接回调，无长连超时需求）；重试未配置 |
 | 认证 / CORS | SecurityPolicy | 未用：认证链由 hub + keycloak 承担（KC 只做身份、hub 唯一权限权威），网关层不做 JWT 校验 |
 | Header / 客户端策略 | ClientTrafficPolicy | 未用：issuer 推导依赖 `X-Forwarded-*`，由 EG 按 listener 端口自动生成，无额外改写需求 |
 
@@ -88,7 +88,7 @@ Policy 体系是 Gateway API 对旧一代 Ingress annotations 的正解替代：
 ### 7.3 观察项
 
 - Gateway / HTTPRoute status：`Accepted`、`Programmed`。
-- 上游 4xx/5xx 比例；WS 长连（`/gateway` 回流通道）存续时长。
+- 上游 4xx/5xx 比例；SSE 长连（`/api` 下的 progress / notification 流）存续时长。
 - 证书轮换须同步 listener secret（`console-ingress-tls`）与后端 CA secret（`console-tls` / `hub-tls` / `hub-keycloak-tls`）。
 
 ### 7.4 回滚 / 重建
@@ -106,13 +106,3 @@ kind 无云上插件预装，按以下顺序补齐（资产真源均为 pytest �
 4. 后端 TLS 的 `validation.hostname` 必须命中后端证书 SAN。本地自签证书（cert-build 生成）SAN 是 `hub.<ns>.svc` / `console.<ns>.svc`，**不含** `.svc.cluster.local`，因此本地验证要按短域名回填，不能直接套用 §5 的云上 FQDN。
 5. 本地 `kubectl port-forward` 到 Envoy 数据面 443 后，curl 必须用 `--resolve www.sdpworkflow.com:<localPort>:127.0.0.1` 给出正确 SNI；只传 `Host` 头会命中 `filter_chain_not_found`。策略/证书变更后需等数据面 Pod 重建完再重建 port-forward。
 6. 收敛判据：console `/` 200、hub `POST /api/v1/auth/login` 200、Keycloak discovery 200，Envoy 日志 `upstream_transport_failure_reason` 为空。
-
-## 8. 变更历史
-
-| 日期 | 变更 |
-| --- | --- |
-| 2026-10-22 | 网关边界裁定：Gateway 级资源（GatewayClass/EnvoyProxy/Gateway）不搬进三仓 chart，留 env 仓脚手架；三仓只带各自 HTTPRoute + BackendTLSPolicy，按名引用 `sdp-gateway`（原记录见 env `gateway-sdp.yaml` 头注释与 GAP-BACKEND-TLS 跟踪文档）。 |
-| 2026-10-26 | 首次成文（内容汇编自 env 脚手架注释、plans/GAP-BACKEND-TLS-2026-10-22、plans/FIDELITY-KIND-VS-CLOUD-2026-10-09 与三仓 chart 实现事实）。 |
-| 2026-12-04 | 清理本地 kind 脚手架：双环境入口形态收敛为云上 CCE 形态，Gateway 真源=pytest 部署用例内嵌模板。 | 用户指令移除 local-kind-dev，引用真源收敛 |
-| 2026-12-15 | 新增 §7.5：本机 kind 自建网关的补齐顺序与四个踩坑（标准 CRD 不在安装脚本内、镜像 tag 对齐、资源字段层级、本地证书 SAN 与 SNI）。 | 本机部署实测回填 |
-| 2026-12-17 | `/gateway` 路由退役：hub HTTPRoute 仅保留 `/api`（用户面 API + `exec-callback` 机路）；原 `/gateway` WS 回流规则、`wsIdlePolicy` 双模式（ClientTrafficPolicy / BackendTrafficPolicy）与 `streamIdleTimeout` 配置项随 runner 仓退役整体删除。§3 路由清单、§5 Policy 表中涉及 `/gateway` 的行描述的是退役前形态，现行以本行为准。G2（ELB 探针归因）转 [pytest#8](https://github.com/rouroumaibing/software-distribution-platform-pytest/issues/8)。 | runner 仓 Archive，exec 通道走 https 短连接回调，无长连超时需求 |

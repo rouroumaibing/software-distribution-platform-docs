@@ -177,14 +177,13 @@
 
 ---
 
-## 11. 与既有规范的关系与修订项
+## 11. 与既有规范的关系
 
 | 对象 | 关系 |
 | --- | --- |
-| ACCOUNT-PERMISSION-MODEL **D1**（组织载体 = `/org:<slug>` 保留前缀、平级组；「组织不作 RBAC 主体」） | **修订**：组载体升级为层级模型 `/{org}/{group}`；`/{org}` 与 `/{org}/{group}` 均可作 `subject_type=group` 绑定主体。`/org:<slug>` 保留前缀规则废止（迁移时存量组须转换）。 |
+| ACCOUNT-PERMISSION-MODEL **D1**（组织载体组） | 组载体为层级模型 `/{org}/{group}`；`/{org}` 与 `/{org}/{group}` 均可作 `subject_type=group` 绑定主体。 |
 | ACCOUNT-PERMISSION-MODEL **D2**（角色权威全在 hub 表，token 角色仅对账/展示） | **维持且强化**：L1 realm role 的消费面 = 前端菜单可见性（属 D2 已许可的「展示」）；hub 鉴权路径不读 realm role 的 conformance 门禁不变。 |
-| ACCOUNT-PERMISSION-MODEL §1 时序 / §2.4 / D5（Bearer token、localStorage） | **已被 AUTH-ARCHITECTURE（BFF cookie session）实际取代**，该文档相应章节待修订（登记为待办，不在本文档展开）。 |
-| AUTH-ARCHITECTURE | 上游：本文档所有「当前用户是谁」来自 BFF 会话（cookie + `/api/userinfo`）。 |
+| AUTH-ARCHITECTURE | 上游：本文档所有「当前用户是谁」来自 BFF 会话（cookie + `/api/userinfo`）；浏览器不持 Bearer token。 |
 | KEYCLOAK.md | realm 预置（五 role + 层级组 + attributes mapper）落地图纸。 |
 
 ## 12. 现状对账（Conformance）
@@ -224,10 +223,3 @@
 | [shared/ACCOUNT-PERMISSION-MODEL.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/ACCOUNT-PERMISSION-MODEL.md) | 下游地基：hub API 鉴权（安全层） |
 | [shared/KEYCLOAK.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/KEYCLOAK.md) | realm 预置落地图纸 |
 | [shared/CERTIFICATES.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/CERTIFICATES.md) | 平台自身 TLS（与本文档的用户集群 kubeconfig 证书分属两域） |
-
-## 15. 变更历史
-
-| 日期 | 决策 | 内容 |
-| --- | --- | --- |
-| 2026-11-03 | **初版（用户设计裁定）** | 用户提出 12 点访问控制设计（双层角色 + 组织模型 + K8s RBAC 授权层），对照既有代码（hub org/permission/keycloak 包、realm 配置、console 路由）后落地本 SSOT。三项架构裁定：**A** 组载体从 `/org:<slug>` 平级保留前缀修订为 `/{org}/{group}` 层级（修订 ACCOUNT-PERMISSION-MODEL D1，组织组可作绑定主体）；**B** L1 realm role 仅喂前端可见性，hub 鉴权不消费（D2 维持，conformance 门禁不变）；**C** K8s RBAC 下发通道复用 environment kubeconfig 凭据，kubeconfig 签发走目标集群 CSR API（hub 不持目标集群 CA）。三坑写入 §10。 |
-| 2026-12-13 | **组织归属收归 hub（用户裁定）** | 组织维度不再依赖 Keycloak：① 拆除组织载体组 provisioning（`/{slug}`、`/{slug}/admins`、legacy `/org:` 迁移与 reconcile 全部下线），`org_admin` attribute 停写；② 新表 `org_members`（subject_type/subject_id/org_id/role）为归属唯一真源，归属经 `org-memberships` 显式 API 落库，用户/组/资源创建端点一律不携带组织；③ `UserContext` 挂 resolver，`userinfo.orgs`/`orgAdmins` 与 ownership 链改读 org_members（token groups 仅作 resolver 故障回落）；④ bootstrap admin 经 `/admin` 组路径写默认组织 admin 成员；⑤ 删除用户/组级联清 org_members。§1.2 L2 载体、§3、§10 坑 1、§12 对账同步修订。存量迁移：当前部署无真实归属数据（无载体组、attribute 未启用），无迁移动作；存量 legacy `/org:` 组保留只读。 |

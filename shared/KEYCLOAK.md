@@ -232,7 +232,7 @@ realm 由 [`templates/keycloak-realm-secret.yaml`](https://github.com/rouroumaib
 - 浏览器 / console 用 **`sdp-console`**（public + PKCE）登录或换码，拿到的是 `sdp-console` 令牌；
 - hub 在拿到 `sdp-console` 令牌后，**以资源 client `sdp-backend` 做 token-exchange 二次签发**，会话持有 `azp`/`aud` = `sdp-backend` 的资源令牌；
 - hub 中间件只校验 `azp`/`aud` == `sdp-backend`（即 `KEYCLOAK_RESOURCE_CLIENT_ID`）；
-- 该模型下 `sdp-console` 与 `sdp-backend` 是**两个独立 client**，用途不同，**刻意不相等**，不是配置漂移。旧的「hub 被动验签、复用 console client ID、不需要单独建 client」结论已作废。
+- 该模型下 `sdp-console` 与 `sdp-backend` 是**两个独立 client**，用途不同，**刻意不相等**，不是配置漂移。
 
 **E2E 揪出的三个 KC26 集成坑（均已修/规避）**：
 1. **realm JSON 的 `realmRoles` 装不下 realm-management 客户端角色**：`query-groups` / `manage-users` 是 realm-management **client roles**，写在 user 的 `realmRoles` 里会被 `--import-realm` **静默丢弃**（导入不报错），provisioner 调 Admin API 时 403。realm JSON 对 user 写的是 **`clientRoles`: {"realm-management": ["query-groups","manage-users","query-users","view-users"]}**（`build/hub/charts/.../keycloak-realm-secret.yaml`，仅新 realm 首次导入生效）；存量 realm 用 kcadm 对 `role-mappings/clients/<realm-management-uuid>` POST 角色数组补授（`add-roles` 在此场景报 `Role not found`，须走 REST）。
@@ -247,7 +247,7 @@ realm 由 [`templates/keycloak-realm-secret.yaml`](https://github.com/rouroumaib
 
 ## 6. 与 console、hub 的交互逻辑
 
-> **认证架构已迁移到 BFF 模型**（hub 是会话权威，浏览器不持 KC token）：完整架构、端点契约、强制改密闭环、三坑约束见 [shared/AUTH-ARCHITECTURE.md](AUTH-ARCHITECTURE.md)。本节 KC↔console **时序图**描述的是旧「浏览器持 token + oidc-client-ts」模型，作为历史参考保留；本节其余部分（当前状态块、配置表、权威代码位置表）为现状口径。旧模型已被 AUTH-ARCHITECTURE.md 取代，新实现以该文为准。本节「realm 角色不参与授权」「授权 = hub DB 绑定行」两条结论与鉴权强制点 id 反查（backlog B-18）**仍然有效**。
+> **认证架构 = BFF 会话模型**（hub 是会话权威，浏览器不持 KC token）：完整架构、端点契约、强制改密闭环、三坑约束见 [shared/AUTH-ARCHITECTURE.md](AUTH-ARCHITECTURE.md)。本节只写 Keycloak 侧的配置与交互；「realm 角色不参与授权」「授权 = hub DB 绑定行」两条结论仍然有效。
 
 **设计原则（见 [README §5.2](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/README.md)）**：**Keycloak 只管身份 + 组**；业务授权与审批全部落 hub（app 内 RBAC + 审批表）。Keycloak 不是授权中心。
 
@@ -323,7 +323,7 @@ realm 由 [`templates/keycloak-realm-secret.yaml`](https://github.com/rouroumaib
 3. **双 client 一致性**：console 用 `sdp-console` 登录、hub 用 `sdp-backend` 验签，这是 BFF 二次签发的设计需要，**两者 clientId 取值不同是正确态**；唯一的硬约束是**两端 issuer 必须一字不差**（见 §3 键名对齐）。
 4. **前置（已完成）**：keycloak 的 `keycloak.ingress` 已关，路由走 Envoy Gateway 的 keycloak HTTPRoute（同域名 `www.sdpworkflow.com`、前缀 `/keycloak`、TLS 复用 `console-ingress-tls`）；`http.relativePath` 已同步为 `/keycloak`，`proxy.mode` 已修为 `xforwarded`（见 §3 坑 4/坑 5）。
 
-### 6.5 真对接已落地（本地 kind 全链 E2E 通过）
+### 6.5 本地全栈部署的 issuer 三方对齐
 
 由 pytest 部署用例的 `helm_extra_sets` 显式注入（`auth.*` 六键，见 pytest `config.yaml`），**issuer 三方一字不差** = `https://www.sdpworkflow.com/keycloak/realms/sdp`：
 
@@ -338,7 +338,7 @@ E2E 证据（全部经网关 https 或 hub API 实测）：discovery 通告 issu
 
 **临时密码强制重置（仅 bootstrap admin）**：realm JSON 预置 admin 的 `credentials[].temporary: true`（存量集群以 `UPDATE_PASSWORD` requiredAction 等价落地——KC26 对临时凭据登录也是加该 action），首次登录被 KC 硬性拦截改密；API 可验证：password grant 返回 `400 invalid_grant "Account is not fully set up"`。
 
-> ⚠️ **双 client 模型澄清（取代旧结论）**：旧的「`sdp-console` 是 public client、hub 不需要单独建 client、被动验签复用 console client ID」**已作废**。新模型下 `sdp-console` 是**登录 client**（浏览器发起登录/换码），`sdp-backend` 是**资源 client**（hub 经 token-exchange 二次签发、并校验其令牌）。hub 持有的是 `sdp-backend` 令牌，`KEYCLOAK_CLIENT_ID` 须等于 `sdp-backend`。详见 §5 双 client 模型与 AUTH-ARCHITECTURE.md §4。
+> ⚠️ **双 client 模型**：`sdp-console` 是**登录 client**（浏览器发起登录 / 换码），`sdp-backend` 是**资源 client**（hub 经 token-exchange 二次签发、并校验其令牌）。hub 持有的是 `sdp-backend` 令牌，校验 `azp`/`aud` 用 `KEYCLOAK_RESOURCE_CLIENT_ID`（默认 `sdp-backend`）；`KEYCLOAK_CLIENT_ID`（默认 `sdp-console`）是登录 client。详见 §5 双 client 模型与 AUTH-ARCHITECTURE.md §4。
 
 ---
 
@@ -373,7 +373,6 @@ E2E 证据（全部经网关 https 或 hub API 实测）：discovery 通告 issu
 
 - **新建用户（`CreateUser` API，含组织载体组预置）**：采用 **`temporary=false`** —— 管理员设的初始密码即**永久有效**，用户首次登录**不触发**强制改密，可直接登录。
 - **适用范围收紧**：强制改密闭环只保留两类——① bootstrap `admin`（realm seed，`temporary:true`，见 §5/§7.1）；② 显式 reset-password 操作（管理员主动重置某用户密码并标记 temporary）。
-- **与旧结论的关系**：旧「管理员建号 `temporary=true`（首登强制改密）」**已作废**——该语义改为 `temporary=false`（见 AUTH-ARCHITECTURE.md 变更历史 D10）。这是 hub `internal/keycloak/directory.go` `CreateUser` 的代码改动（realm JSON 的 bootstrap admin 不受影响）。
 - **实现落点**：`CreateUser` 写 `credential.Temporary=false` 且**不设 `requiredActions`**；存量调用方（org 载体组预置、管理员建号）同步免触发改密。
 
 ## 8. 运维：既有集群补挂 `basic` client scope
@@ -435,17 +434,3 @@ kill %1 2>/dev/null
 - [hub DATA-MODEL](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/DATA-MODEL.md) —— `users` / 授权模型（§7 授权模型）。
 - [README §5.2 授权模型（G7）](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/README.md) —— Keycloak（身份+组）/ k8s RBAC / hub 业务授权三者的边界。
 - 上游：[codecentric/helm-charts · keycloakx](https://github.com/codecentric/helm-charts/tree/master/charts/keycloakx) · [Keycloak 官方](https://github.com/keycloak/keycloak)。
-
-## 10. 变更历史
-
-| 日期 | 变更内容 | 原因 |
-|---|---|---|
-| 2026-12-14 | **secret 随机生成→Secret 持久化→升级继承**：sdp-backend client secret 真源由「`.env` 唯一真源」改为「集群 Secret `sdp-platform-secrets` 兜底、`.env` 优先」（hub env 经 `auth.adminClientSecretRef` Secret 注入；realm CM 仍字面量首导）；admin 口令（master 引导 + sdp realm admin）纳入部署用例随机生成持久化（`SDP_E2E_PASS` 显式覆盖仍优先，取代 2026-12-09「api.password ← SDP_E2E_PASS」单通道裁定）；gateway token 同步改 Secret 注入（hub `gateway.tokenRef` / runner `target.authTokenRef` 成对同 key）；`CREDENTIAL_ENCRYPTION_KEY` 经 Secret 注入并列入备份资产清单（docs shared/backup-restore.md，写过凭据不可换） | 用户裁定（杜绝 sdp-token-2026/sdp@12345 类可采值上生产；一次生成升级全部继承，升级永不轮换 credential-encryption-key；口令改走 KC 管理台或清库重导） |
-| 2026-12-11 | **sdp-backend client secret 真源统一 + 部署幂等对齐（取代本表上条「realm 预置字面量模式不变」）**：realm CM 的 `sdp-backend` secret 由硬编码字面量改为 `required` 渲染 `auth.adminClientSecret`（缺值 helm install 即失败）；pytest 部署用例新增 A-realm-secret 收敛步（`align_sdp_backend_client_secret`）：每次部署后经 master token 读库内 secret，≠ `.env` 真源值即 GET 全量 representation → 改 secret → PUT 回写并复核断言（本地 KC 26.7.4 探针实测：更新 204、字段无丢失、二轮 already-in-sync 幂等）。`--import-realm` 对已存在 realm skip，旧模式下历史硬编码与 `.env` 双真源任一漂移即 hub SA/token-exchange 401 | 用户裁定对齐方向为「配置为准」（config→DB）：Ansible/GitOps/K8s reconcile 标准方向，无需部署前查库与 hub 重启，`.env` 成唯一真源、改 `.env` 即轮换 |
-| 2026-12-11 | **BFF 口径收尾 + sdp-backend client 收紧 + client secret 轮换**：§6 权威代码位置表 console 登录行与 §7 console 登录行改为 BFF 会话口径，banner 明确「时序图 = 历史参考，当前状态块 / 配置表 / 权威表 = 现状」；§7 警告行不再复制 secret 字面值，改指 pytest `.env` 同源；realm 预置 `sdp-backend` client `directAccessGrantsEnabled=false`、`redirectUris` 清空（hub 仅经 client_credentials SA 与 RFC 8693 token exchange 消费，无密码 grant / 浏览器流——`auth/handler/handler.go` 的 `PasswordGrant` 只打登录 client）；client secret 由占位星号字面量轮换为强字面量（与 pytest `.env` `SDP_BACKEND_CLIENT_SECRET` 同步，realm 预置字面量模式不变） | 占位符串充当生产凭据、旧模型文档口径与代码冲突均为诊断确认的缺陷；远端环境已清空、无存量集群受影响 |
-| 2026-12-11 | **删除 dev 认证模式，auth 恒开 + fail-closed**：hub `AuthModeDev`/`DevSubject` 移除（`user_context.go` 不再为无 claims 请求 stamp 伪主体），`Validate` 必查 `KEYCLOAK_ISSUER` + `KEYCLOAK_ADMIN_CLIENT_SECRET`（缺失启动失败）；main.go 全部 `auth != nil` / `kcAdmin != nil` 裸挂分支解包为恒挂守卫；两端 chart 对认证必配键加 `required`（缺任一 helm install 失败）；`setupBFFAuth` 恒挂 BFF 会话层 | 存量 `owner_sub="dev"` 假主体 403 问题的根因处置：认证模式曾被建模成可静默降级的运行时开关（缺省即无鉴权 + 假身份写持久化字段），裁定按生产环境运行——不再存在"未配置也能跑"的降级通道 |
-| 2026-11-04 | 同步认证架构两层设计裁定：① 双 client 模型——`sdp-console`=登录 client（浏览器）、`sdp-backend`=资源 client（hub 经 token-exchange 二次签发并验签其令牌），旧的「hub 不需要单独 client / 复用 console client ID」结论作废；② hub `auth.keycloakClientId` 由 `sdp-console` 改为 `sdp-backend`（与 console 的 `sdp-console` 刻意不同）；③ 新增 §8c：token-exchange 权限走 deploy-local.sh 运行时幂等补丁（不在静态 realm JSON 预置）；④ 新增 §7.2：新建用户 `CreateUser` 改 `temporary=false`（与 bootstrap admin 的 `temporary:true` 区分）；⑤ §5 客户端表 / §6 时序 / §6.5 澄清同步双 client 模型 | 两层设计定版（AUTH-ARCHITECTURE.md 变更历史 D2 推翻 / D7-D10），KEYCLOAK.md 须与认证架构单一真源一致 |
-| 2026-11-03 | 新增 §8b：account client 补 `aud=account` audience mapper（KC 26.7.4 内置缺陷——roles scope audience-resolve 排除自身 client，account 控制台自身 token aud=null → 控制台全 API 401，症状 "Server responded with an invalid status"）；deploy-local.sh stage_components 落幂等自动补丁（实测：删 mapper → 重跑重建 → GET /account/ 200） | 用户浏览器实测报错；master 原生 realm 复现排除种子问题，定位为版本内置缺陷 |
-| 2026-10-22 | 设计裁定：keycloak 后端改真 HTTPS——`keycloak.extraEnv` 增 `KEYCLOAK_HTTPS_CERTIFICATE_FILE`/`KEYCLOAK_HTTPS_CERTIFICATE_KEY_FILE`（keycloakx 检测到该对 env 自动追加 `--https-*` 启动参数）、`extraVolumes/extraVolumeMounts` 挂 `hub-keycloak-tls` 到 `/etc/keycloak-tls`；`keycloak-httproute.yaml` 后端端口 80 → 8443 并新增 `BackendTLSPolicy`（target `hub-keycloak-http:8443`，CA=`hub-keycloak-tls`）；§4 验证命令与端口转发同步指向 8443 | 用户裁定 hub 与 keycloak 后端一并改真 TLS 并各配 BackendTLSPolicy；keycloak 证书由 cert-create.sh 新增 `hub-keycloak-http` 组件生成 |
-| 2026-10-27 | kind 集群端到端验证发现并修复：realm 种子 `defaultClientScopes` 沿用 KC 24 前旧清单、缺 `basic` scope（KC 25+ access token 的 `sub` mapper 在该 scope），导致业务客户端 token 无 `sub`、hub 鉴权路由恒 401；种子两处补 `"basic"` 并加防回退注释，新增 §8 既有集群手工补挂操作（幂等脚本） | hub 对外 401 的根因定位（id_token 有 sub、access_token 无 sub 为判别特征）；`--import-realm` 不覆盖存量 realm，既有集群须手工补挂 |
-| 2026-12-04 | 清理本地 kind 脚手架：token-exchange 补丁与 sdp-ca 自动化真源收敛为 pytest 部署用例；网关 https listener 端口表述改为云上 443。 | 用户指令移除 local-kind-dev，引用真源收敛 |
