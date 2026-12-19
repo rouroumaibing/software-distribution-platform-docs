@@ -2,9 +2,9 @@
 
 软件发布平台 · **统一设计文档库**（设计文档的单一真相源）
 
-## 1. 本仓库与三个代码仓库的关系
+## 1. 本仓库与代码仓库的关系
 
-平台由三个**相互独立的 git 仓库**组成，各自只管自己的**代码**；设计文档统一收口到本仓库。
+平台由多个**相互独立的 git 仓库**组成，各自只管自己的**代码**；设计文档统一收口到本仓库。
 
 | 仓库                                        | 仓库地址（代码库级别）                                                               | 角色                                               | 设计文档现归属       |
 | ----------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------ | ------------- |
@@ -16,7 +16,7 @@
 
 - **本库只放设计文档**，不放代码。
 - hub 仓库 `docs/` 根下的 `docs.go` / `swagger.json` / `swagger.yaml` 是 swaggo **自动生成的 API 文档，非设计文档**，仍留在 hub 仓库，不纳入本库。
-- 设计文档的修改只在本库进行；三个组件仓库的旧 `docs/design/` 仅保留指针指回本仓库、不再承载内容（单一真相源原则，防止双源漂移）。
+- 设计文档的修改只在本库进行；各代码仓库的 `docs/design/` 仅保留指针指回本仓库、不再承载内容（单一真相源原则，防止双源漂移）。
 
 ## 2. 代码库级别关联（Directory ↔ Repository）
 
@@ -45,85 +45,63 @@
 ```
 software-distribution-platform-docs/
 ├── README.md                      # 本索引 + 文档体系规则（§6）
+├── AGENTS.md                      # 本仓 AI 协作约定（三方一致 / 契约 gate / pin 纪律）
 ├── TERMINOLOGY.md                 # 术语规范（全仓唯一入口）
 ├── ID-INDEX.md                    # 编号 → 权威文件映射（全仓唯一入口）
 ├── console/
 │   ├── index.md                   # console 域入口索引
-│   └── features/                  # 前端既成设计事实（一主题一文件）
+│   ├── CONSOLE-UI-DESIGN.md       # 前端设计索引 stub（§0 边界 + §0.4 章节→文件映射）
+│   ├── CONSOLE-UI-prototype.html  # 可交互原型（含 @sdp-contract 生成块）
+│   └── features/                  # 前端设计规格（ui-01 ~ ui-12，章节号与原 CONSOLE-UI-DESIGN 一致）
 ├── hub/
 │   ├── index.md                   # hub 域入口索引
-│   ├── features/                  # hub 既成设计事实（一主题一文件）
-│   └── STORY-BACKLOG.md           # B-/C- 编号定义
+│   ├── features/                  # hub 既成设计事实（exec-architecture / coordination-design）
+│   ├── STORY-hub-implementation.md
+│   ├── STORY-BACKLOG.md           # B-/C- 编号定义
+│   ├── STORY-TEMPLATE.md
+│   └── user-stories.md
 ├── shared/
-│   └── README.md                  # 跨组件文档目录（住户清单权威）
+│   ├── README.md                  # 跨组件文档目录（住户清单权威）
+│   ├── features/                  # 跨组件 feature 规格
+│   ├── governance/                # redlines 同构键权威源 + 同步脚本 + gate 回流记录
+│   └── pins/                      # 跨仓 CI 检出点（console.pin / hub.pin）
 └── plans/
-    ├── PLANS.md                  # 未落地状态权威（#N / O-N 编号登记）+ 刻意不做
-    ├── DONE.md                   # 已落地清单（域级，含证据落点）
+    ├── PLANS.md                   # 未落地状态权威（#N / O-N 编号登记）+ 刻意不做
+    ├── DONE.md                    # 已落地清单（域级，含证据落点）
     ├── CLOUD-GATE-CHECKLIST.md    # 云上验收 gate 待确认清单（执行编排）
-    └── ...                        # 其余 GAP / 审计 / 测试清单文档（完整清单见下方索引表）
+    ├── console-ui-verification-testcases.md
+    ├── PERF-REASSESS-2026-12-18.md
+    └── GAP-GATEWAY-POLICY-2026-10-26.md
 ```
-
-> **E2E 验收脚本**（e2e-smoke.sh / e2e-cancel-rerun.sh / e2e-canary.sh / e2e-coordination.sh）：已全部转译 pytest 仓用例（api/ssh 层，见 `TestCase/api/` 与 `TestCase/ssh/`）；env 仓已退役，真源 env 仓 `test/` 的历史表述见各域文档变更历史。
-
-> **已删档的历史计划文档**（设计信息已迁入各域文档，git 历史可查）：`UNIMPLEMENTED-MODULES-PLAN.md`（批次记录 → 钢人裁定迁 APM §12.1 / DATA-MODEL §6.6·§9.11 / DELETE-CONTRACT §6.6-5）、`PENDING-TASKS-AUDIT-2026-09-23.md`（净结论 → STATUS）、`E2E-VERIFY-PLAN.md`（P6 → DATA-MODEL §9.11）、`ACCOUNT-PERMISSION-DECISIONS.md`（D1–D6 结论 → APM §12）。旧引用中的 §x.y 编号均指删档文档章节；编号映射见 ID-INDEX.md。
-
-> **已删档的历史论证文档**（git 历史可查）：STEELMAN-ADR2-LEFTOVERS-2026-10-22（#1 per-target 鉴权已随 agent 通道退役；#2 → PLANS.md #29、#3 → hub#41）、UNIMPLEMENTED-ANALYSIS-2026-10-23（裁定被 2026-10-26 反转取代 → O-34~O-41 已全部落地，见 `plans/DONE.md` §1）。`old/` 目录与 `plans/STATUS.md` 均于 2026-12-08 删档：STATUS 拆分为 `PLANS.md`（未落地）+ `DONE.md`（已落地）。
 
 ## 4. 文档索引
 
-| 文件（GitHub 链接）                                                                                                                                                 | 组件      | 核心内容                | 关键章节                                                             |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ------------------- | ---------------------------------------------------------------- |
-| [TERMINOLOGY.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/TERMINOLOGY.md) | 跨组件 | **术语规范**：Environment 四义 / target·agent·runner 映射 / Service·component·组件 / Release·Deploy·Rollout·Canary / pipeline run·task·job | —— |
-| [ID-INDEX.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/ID-INDEX.md) | 跨组件 | **编号 → 权威文件映射**：B-/C-/N-/G-/O-/§ 编号族与高频单号落点 | —— |
-| [console/index.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/index.md) | console | **console 域入口索引**（事实源 stub / features / plans / 跨域引用） | —— |
-| [console/CONSOLE-UI-DESIGN.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/CONSOLE-UI-DESIGN.md) | console | **前端设计唯一事实源（索引 stub）**：§0 文档边界与章节约定 + §0.4 章节→文件映射；修订史见文末「变更历史」 | §1 目标/4 类流水线模式 → `features/ui-01`、§5 IA → `ui-03`、§6 执行模型 → `ui-04`、§7.9 权限 UX → `ui-05`、§8.2 四态 → `ui-06`、§10.2/§10.3 验收 → `ui-08` |
-| [console/CONSOLE-UI-prototype.html](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/CONSOLE-UI-prototype.html)                           | console | IA v3 可交互原型         | ——                                                               |
-| [hub/index.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/index.md) | hub | **hub 域入口索引**（自有 Story + 消费的 shared 住户清单 + 按需建立 features/plans 的约定） | —— |
-| [shared/DATA-MODEL.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/DATA-MODEL.md)                                         | 跨组件 | 领域关系链 + 执行/授权模型（hub 写 / runner 写 / console 读）     | §6 下发与进展回收（含 §6.6 取消/重跑裁定）、§7 授权模型、§9 接入拓扑（§9.11 平台自身升级裁决） |
-| [shared/API-REFERENCE.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/API-REFERENCE.md) | 跨组件 | **REST API 权威端点清单** + old→new 映射 + 设计钢人论证 | 全部 hub 端点（按资源分组）、old 接口组成、合理性论证 |
-| [shared/features/object-storage-switch.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/object-storage-switch.md) | 跨组件 | **制品存储抽象规格**：文件系统默认（PVC/RWX）+ 客户自备 S3 兼容存储可插拔、两阶段上传、统一下载（302/流式）、GC 生命周期、凭据加密与热切换 | §4 Store 接口 / §6 FS 要点 / §8 上传 / §9 下载 / §11 GC |
-| [shared/features/run-retry-generation.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/run-retry-generation.md) | 跨组件 | **任务重跑代际可见性 + per-run token 换发**（hub issue #30）：UID 代际门、`task_run_attempts` 历史表、rerun/redispatch token 换发 | §1 问题陈述 / §2 设计决策 D1–D6 / §8 实施清单 |
-| [shared/features/approval-assignee-identity.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/approval-assignee-identity.md) | 跨组件 | **待我审批身份过滤 + Dashboard 三卡**（PLANS #36）：`GET /runs?assignee=me` 身份谓词与审批中心共用、三卡真实 total + 深链 | §1 问题诊断 / §2 设计裁定 |
-| [shared/features/run-initiator-identity.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/run-initiator-identity.md) | 跨组件 | **「我发起的」身份归属 + 自审豁免**（PLANS #38）：`triggered_by_sub` / `requested_by_sub` 认证层注入、服务主体、审计留痕 | §1 问题诊断 / §2 设计裁定 |
-| [shared/features/user-group-delete.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/user-group-delete.md) | hub + console | **hub 用户/用户组删除能力**（PLANS #37）：目录代理 DELETE 路由、`WithCascade` 级联清理、console 删除入口 | §1 问题诊断 / §4 实施与验证 |
-| [shared/features/default-entity-delete-guard.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/default-entity-delete-guard.md) | 跨组件 | **三类默认实体删除保护**：hub 403 拦截 + console 删除入口置灰 | §1 流程拆解 / §2 真源裁定 |
-| [shared/features/org-all-scope.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/org-all-scope.md) | 跨组件 | **组织"All 级别"作用域**：`org_members.org_id` NULL 通配行 + 授权期展开 | §0 结论 / §2 设计裁定 |
-| [shared/features/permission-action-vocabulary.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/permission-action-vocabulary.md) | 跨组件 | **权限点词表（服务 → 资源 → 动作）**：三段式命名、通配能力、内置角色显式枚举 | §1 决策记录 / §2 命名规约 |
-| [shared/DELETE-CONTRACT.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/DELETE-CONTRACT.md) | 跨组件 | **删除端点行为契约：级联校验 + `409 + {reasons}` verdict** | §0 总则 / §1 服务树节点删除（N-15）/ §2 流水线删除（N-5）/ §3 验证 gate / §4 后端实现计划 / §6 双向钢人 + 拍板决策（含 §6.6-5 GC 裁定） |
-| [shared/ACCOUNT-PERMISSION-MODEL.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/ACCOUNT-PERMISSION-MODEL.md) | 跨组件 | **账号与权限规范（治理三端）** | §0 三条不动式 / §2 token 读什么 / §3 资源归属单表 / §5 RBAC 引擎与 Casbin 边界 / §7 审批与到期回收 / §10 现状对账 / §12 决策状态 + §12.1 实施裁定归档 |
-| [shared/KEYCLOAK.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/KEYCLOAK.md) | 跨组件 | **认证子系统：keycloakx 子 chart + realm 预置** | §1 来源 / §2 本地共存 / §3 参数透传 / §4 安装步骤 / §5 realm 预置 / §6 与 console·hub 交互 / §7 账号改密 |
-| [shared/NETWORKING-GATEWAY.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/NETWORKING-GATEWAY.md) | 跨组件 | **平台入口网关（Envoy Gateway / Gateway API）**：控制面/数据面、资源模型与职责分工、双环境入口形态、资产边界、三仓路由清单、Policy 现状、部署顺序与运维 | §1 角色 / §3 双环境形态 / §4 资产边界 / §5 路由清单 / §6 Policy 映射 / §7 部署顺序与运维 |
-| [shared/ADR-dispatch-durable-queue.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/ADR-dispatch-durable-queue.md)         | 跨组件 | 下发持久队列 ADR（hub↔runner 线协议）          | ——                                                               |
-| [shared/CROSS-COMPONENT-ALIGNMENT.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/CROSS-COMPONENT-ALIGNMENT.md) | 跨组件 | **跨组件对齐总览**（北极星 / 授权 G7 / 执行模型 / 三层边界 / 术语 / 接入） | 六块对齐内容 + 逐条权威落点 + 同步纪律 |
-| [hub/STORY-hub-implementation.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/STORY-hub-implementation.md)             | hub     | hub 控制面实现 Story     | ——                                                               |
-| [hub/STORY-BACKLOG.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/STORY-BACKLOG.md)                                   | hub     | 实现 Backlog（B-01~B-21 + 补充 C-01~C-13；编号映射见 ID-INDEX.md） | ——                                                               |
-| [hub/STORY-TEMPLATE.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/STORY-TEMPLATE.md)                                 | hub     | Story 模板            | ——                                                               |
-| [hub/user-stories.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/user-stories.md)                                     | hub     | 用户故事                | ——                                                               |
-| [shared/BUILD-TOOLCHAIN.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/BUILD-TOOLCHAIN.md) | 跨组件 | **三组件镜像构建工具链版本要求**（containerd 路线） | §1 版本要求（nerdctl >= 2.x / buildkit >= v0.34）/ §2 build.sh 行为要点 / §3 buildkitd mirrors / §4 落地位置 |
-| [shared/README.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/README.md) | 跨组件 | **跨组件文档目录**（判据：横跨 ≥2 组件整体迁入，不拆分、不设主从；住户清单以 shared/README.md 为准） | 住户清单 / 维护纪律 / 不入住说明 |
-| [plans/PLANS.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/PLANS.md) | 跨组件 | **平台状态总览（唯一状态权威）**：已完成清单 / 未完成清单 / 刻意不做 | §1 已完成（hub/runner/console/跨组件验证）、§2 未完成（25 项，含性质与前置；云上验收专项执行清单见 `plans/CLOUD-GATE-CHECKLIST.md`）、§3 刻意不做 |
-| [hub/features/exec-architecture.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/features/exec-architecture.md) | hub | **hub 内置执行架构**：exec 执行模型 / 运行态状态机 / 灰度观测（runner 退役后现行架构） |
-| [plans/console-ui-verification-testcases.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/console-ui-verification-testcases.md) | console | **UI 验证测试用例计划**：行为交互 / 五态异常 / 视觉基线 / 业务链路 38 例，逐条步骤+判据+证据落点 | §1 覆盖与 DoD / §3~§7 用例 / §8 批次 gate / §10 已知降级点 |
-| [plans/PERF-REASSESS-2026-12-18.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/PERF-REASSESS-2026-12-18.md) | 跨组件 | **全链路提速重新评估**（hub#39）：六条链路目标与七个杠杆逐项对账现行代码，判定已完成 / 不再适用 / 剩余 | §1 逐项对账 / §2 剩余项实施路径（executor 唤醒、基线度量、索引审计）/ §3 issue 处置 |
-| `plans/HARBOR-DEPENDENCY-GAP-2026-10-20.md`（已删档，git 历史可查） | 跨组件 | 镜像仓库可替换 Gap 跟踪（设计已定；实现改点 A–D 待落实，E 已完成） | §1 Gap 定义 / §3 分层盘点 / §5 改点清单 / §7 gate 总表 |
-| [shared/ADR-0001-runner-first-connect-enrollment.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/ADR-0001-runner-first-connect-enrollment.md) | 跨组件 | Runner 首连自注册 ADR（跨 hub+runner 线协议） | —— |
-| [shared/E2E-THREE-PIPELINES-2026-09-26.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/E2E-THREE-PIPELINES-2026-09-26.md) | 跨组件 | 三流水线整体 E2E 权威记录（场景/流程/缺口 G-1~G-14） | §9 缺口修复 |
-| [shared/ADR-0002-runner-install-bootstrap.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/ADR-0002-runner-install-bootstrap.md) | 跨组件 | Runner 安装引导 ADR（join-bundle API：网关 URL + CA 信任根 + enroll token 一次性下发，安装数据收编为 hub 能力） | §2 备选方案与双向钢人 / §6 遗留项 |
-| [shared/alerting-rules-design.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/alerting-rules-design.md) | 跨组件 | 集群离线告警规则设计（hub/runner 指标 → Prometheus rules → 通知流） | §3 核心数据结构/接口定义 / §5 变更历史 |
-| [shared/backup-restore.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/backup-restore.md) | 跨组件 | 备份与恢复（O-26）：制品（主）+ PG 元数据 + 证书 secrets，远端目标三形态（none/ssh/s3） | §2 备份对象与形态 / §3 远端目标 / §5 变更历史 |
-| [shared/certificate-lifecycle.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/certificate-lifecycle.md) | 跨组件 | 证书生命周期（O-27/O-29）：自签续期 + 正规 CA 替换权威步骤（公网入口替换、后端 svc 链保持自签） | §2 自签续期 / §3 正规 CA 替换 / §5 变更历史 |
-| [shared/VERSIONING.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/VERSIONING.md) | 跨组件 | **平台版本号与制品包命名规范**（SemVer 语法版本号 + 制品包 `{组件}_{版本}_{架构}_{北京时间（UTC+8）时间戳}.tar.gz`） | §1 版本号规则 / §2 制品包命名规则 / §3 版本身份与制品身份 |
-| [shared/FUNCTION-NAMING.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/FUNCTION-NAMING.md) | 跨组件 | **函数命名规则**（跨 hub/runner Go、console TS、pytest/testkit Python 的统一编码约定） | §1 核心原则 / §2 命名内容 / §3 词汇与一致性 / §5 语言格式（三仓映射）/ §6 要避免的 / §7 快速自检 |
+全仓入口与各域入口页；shared 住户清单以 [`shared/README.md`](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/README.md) 为唯一权威，本表不重复维护。
+
+| 入口 | 内容 |
+| --- | --- |
+| [TERMINOLOGY.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/TERMINOLOGY.md) | **术语规范**：Environment 四义 / target 映射 / Service·component·组件 / Release·Deploy·Rollout·Canary / pipeline run·task·job |
+| [ID-INDEX.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/ID-INDEX.md) | **编号 → 权威文件映射**：B-/C-/N-/G-/O-/§ 编号族与高频单号落点 |
+| [console/index.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/index.md) | **console 域入口索引**（事实源 stub / features / plans / 跨域引用） |
+| [console/CONSOLE-UI-DESIGN.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/CONSOLE-UI-DESIGN.md) | **前端设计索引 stub**：§0 文档边界与章节约定 + §0.4 章节→文件映射 |
+| [console/CONSOLE-UI-prototype.html](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/CONSOLE-UI-prototype.html) | 可交互原型（`@sdp-contract` 生成块由 console 仓 `pnpm contract:sync` 写入） |
+| [hub/index.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/index.md) | **hub 域入口索引**（自有 Story + 消费的 shared 住户清单 + 按需建立 features/plans 的约定） |
+| [shared/README.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/README.md) | **跨组件文档目录**（住户清单权威 + 维护纪律 + 不入住说明） |
+| [plans/PLANS.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/PLANS.md) | **未落地状态权威**（唯一）：未完成清单 + 刻意不做 |
+| [plans/DONE.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/DONE.md) | **已落地状态权威**（唯一）：域级清单 + 证据落点 |
+| [plans/CLOUD-GATE-CHECKLIST.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/CLOUD-GATE-CHECKLIST.md) | 云上验收 gate 待确认清单（执行编排） |
+| [plans/console-ui-verification-testcases.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/console-ui-verification-testcases.md) | UI 验证测试用例计划（行为交互 / 五态异常 / 视觉基线 / 业务链路） |
+| [plans/PERF-REASSESS-2026-12-18.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/PERF-REASSESS-2026-12-18.md) | 全链路提速重新评估（[hub#39](https://github.com/rouroumaibing/software-distribution-platform-hub/issues/39)） |
 
 ## 5. 跨组件对齐（重点：跨组件概念必须保持一致）
 
-整体目标（北极星）/ 授权模型（G7）/ 执行模型与进展回收 / 三层边界与部署形态 / 术语消歧 / 目标接入六块对齐内容的**完整视图 → [shared/CROSS-COMPONENT-ALIGNMENT.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/CROSS-COMPONENT-ALIGNMENT.md)**（自本节迁入——横跨三组件、无单一变更权威，是 shared/ 首位住户）。
+整体目标（北极星）/ 授权模型（G7）/ 执行模型与进展回收 / 三层边界与部署形态 / 术语消歧 / 目标接入六块对齐内容的**完整视图 → [shared/CROSS-COMPONENT-ALIGNMENT.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/CROSS-COMPONENT-ALIGNMENT.md)**。
 
 同步纪律：修改任一对齐概念时，**先改各域权威文档，再同步 shared 对齐视图**；两边不一致时以各域权威文档为准。
 
 ## 6. 文档组织与体系规则
 
-- 设计文档已从三个组件仓库的 `docs/design/` 统一收口到本仓库，作为**单一真源**；本库只放设计文档，不放代码。
+- 设计文档已从各代码仓库的 `docs/design/` 统一收口到本仓库，作为**单一真源**；本库只放设计文档，不放代码。
 - 文档内部互引统一使用 GitHub blob 链接（代码库级别），不使用相对路径或绝对文件路径。
 - `hub/assets/` 下的架构图源（9 png + 1 pptx）为**独立图源（待接入，可选）**，当前未被任何 md 引用；具体文件名见 hub/assets/ 目录。后续接入到 DATA-MODEL / hub STORY 等文档时再补引用，避免静默腐烂。
 
@@ -140,13 +118,13 @@ software-distribution-platform-docs/
 | 裸待办 | 仅 PLANS.md | 无设计内容的待办条目 | **禁止**为待办建文档；开工且产生设计内容后才建 plans/ 文件 |
 | 真全局文档 | `shared/` | 横跨 ≥2 组件的跨组件文档（整体迁入，不拆分、不设主从） | 判据与住户清单见 `shared/README.md`；住户数不在本表维护（详见 shared/README） |
 
-### 6.2 归属原则：范围优先（第二次修订）
+### 6.2 归属原则：范围优先
 
-- **判据 = 治理范围**：内容横跨 ≥2 个组件（hub / console / runner / 身份基础设施）的文档，**整体迁入 `shared/`**，不以"变更权威在谁"为由留在某组件目录下，也**不做契约/实现拆分、不设主从**。
-- 归属判据 = **治理范围**（旧判据「无单一变更权威才入住」不适用）：权限 / 删除 / 数据模型等虽由 hub 代码先行变更，但治理的是三端行为，按范围判据归 shared/。裁定全程与代价确认（跨目录耦合被明确接受、判据终局）见 [shared/README.md §判据裁定记录](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/README.md)。
+- **判据 = 治理范围**：内容横跨 ≥2 个组件（hub / console / 身份基础设施）的文档，**整体迁入 `shared/`**，不以"变更权威在谁"为由留在某组件目录下，也**不做契约/实现拆分、不设主从**。
+- 权限 / 删除 / 数据模型等虽由 hub 代码先行变更，但治理的是多端行为，按范围判据归 shared/。
 - 各概念的**行为权威仍在实现它的代码**（权限强制点在 hub、schema SSOT=AutoMigrate 等）——文档内的「权威实现在 hub」标注是事实陈述，不是归属主张。
 - 每域 `index.md` 是该域唯一入口页：收录本域自有文档 + 本域消费的 shared 住户交叉引用。域内文档增删必须同步 index。
 
 ### 6.3 大文件拆分先例（CONSOLE-UI-DESIGN）
 
-1686 行单文件超出可解析上限 → 按章节拆入 `console/features/`（`ui-01`~`ui-11`），原文件保留为**索引 stub**（§0 文档边界与章节约定 + §0.4 章节→文件映射；修订史见文末「变更历史」）。拆分三原则：**章节号全局唯一且不变**（外部文本引用 `§N.x` 仍有效）、**外部引用落点不变**（stub 文件名保留）、**维护规则随文件下放**（2026-09-24 下放时为只追加铁律；2026-12-18 起改为双区制：规格区就地改写、档案区只追加，见 `console/features/` 各文件头）。后续大文件（>1000 行）达阈值时照此办理。
+1686 行单文件超出可解析上限 → 按章节拆入 `console/features/`（`ui-01`~`ui-11`），原文件保留为**索引 stub**（§0 文档边界与章节约定 + §0.4 章节→文件映射）。拆分三原则：**章节号全局唯一且不变**（外部文本引用 `§N.x` 仍有效；console 仓 `scripts/*.mjs` 按 `§N.x` 断言本目录文档）、**外部引用落点不变**（stub 文件名保留）、**维护规则随文件下放**（双区制：规格区就地改写、档案区只追加，见 `console/features/` 各文件头）。后续大文件（>1000 行）达阈值时照此办理。
