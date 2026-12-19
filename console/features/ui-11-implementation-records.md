@@ -351,7 +351,7 @@ pnpm test（7 个 smoke 脚本）                   ✅ 全过
 
 ### N.1 接入目标 OS/架构只读事实列落地（2026-12-02，含 hub/原型/文档同步）
 
-1. **设计裁定（跨域）**：OS / 架构 / Go 版本是 runner 身份帧（agent_info，RUNNER-REFLUX-SPEC §5）上报的**运行事实**——runner 探测自自身二进制（`runtime.GOOS` / `runtime.GOARCH` / `runtime.Version()`），hub 只落库、console 只读展示，**不提供任何表单配置**。依据 = 跨领域同款模式（K8s nodeInfo / GitHub Actions runner labels / Ansible facts / Docker buildx platforms）：**事实由 agent 上报，用户配置的是约束/偏好而非事实**，手填必漂移。容器引擎类型不经此帧采集——K8s 目标的构建/部署走 Job API，CRI 已抽象引擎差异。
+1. **设计裁定（跨域）**：OS / 架构 / Go 版本是 runner 身份帧（agent_info，原 runner-reflux-spec §5，该 spec 已随 agent 通道退役，现状见 `shared/DATA-MODEL.md` `agent_os` / `agent_arch` / `agent_go_version` 列说明）上报的**运行事实**——runner 探测自自身二进制（`runtime.GOOS` / `runtime.GOARCH` / `runtime.Version()`），hub 只落库、console 只读展示，**不提供任何表单配置**。依据 = 跨领域同款模式（K8s nodeInfo / GitHub Actions runner labels / Ansible facts / Docker buildx platforms）：**事实由 agent 上报，用户配置的是约束/偏好而非事实**，手填必漂移。容器引擎类型不经此帧采集——K8s 目标的构建/部署走 Job API，CRI 已抽象引擎差异。
 2. **hub**：`targets` 表加 `agent_os` / `agent_arch` / `agent_go_version` 三列（AutoMigrate 只加不删；此前身份帧的这三个字段被 gateway handler 整体丢弃，只落 `agent_version`）；`TargetService.RecordAgentInfo` 扩四参（非空才覆盖，空值不抹既有事实）。
 3. **console**：`api/target.ts` `Target` 接口补 `agentOs` / `agentArch` / `agentGoVersion` 三可选字段；`AdminTargetsView.vue` targets 表加「OS / 架构」只读列（`agentOs/agentArch` 拼接展示，任一缺失显 `—`）。
 4. **原型**：`CONSOLE-UI-prototype.html` TARGETS mock 加 `osarch` 事实字段（直连目标恒 `—`）、K8s 集群表加同名只读列、infobar 补「事实上报 vs 用户配置」边界说明。门禁：`node --check` SYNTAX_OK。

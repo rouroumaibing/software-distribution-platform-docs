@@ -55,7 +55,7 @@
 | Run | `POST /runs/:id/redispatch`（全局路径【核对】，hub `cmd/hub/main.go` 的 `scoped.POST("/runs/:id/redispatch", pipelineRunHandler.Redispatch)`；console `src/api/run.ts:113` 同步） | run.ts ✅ |
 | Run | `POST /pipelines/:id/runs/:runId/tasks/:taskName/decision` | run.ts ✅（后端 `h.Approve` 已实现） |
 | Artifact | `GET /components/:componentId/artifacts` `/artifacts/:id` `/download` `/DELETE` | artifact.ts ✅ |
-| Permission | `GET /component-roles`（§7.9 角色选择器数据源）`POST/GET /components/:componentId/role-bindings` `/DELETE /role-bindings/:id` `GET /roles` | permission.ts ✅（**无 `GET /users`**【核对】：hub 不存用户表（D3），主体取「绑定表派生 + 手输 `sub`」，见 ACCOUNT-PERMISSION-DECISIONS §3.5 (b′)） |
+| Permission | `GET /component-roles`（§7.9 角色选择器数据源）`POST/GET /components/:componentId/role-bindings` `/DELETE /role-bindings/:id` `GET /roles` | permission.ts ✅（**无 `GET /users`**【核对】：hub 不存用户表（D3），主体取「绑定表派生 + 手输 `sub`」，裁定见 `shared/ACCOUNT-PERMISSION-MODEL.md` §12 D3） |
 | Release | `GET /releases`、`POST/GET/PUT/DELETE /releases/:id` | **后端已有**（N-3，全局端点、非组件作用域）；发布视图数据源。**【核对】`?scope=global&state=` 细粒度筛选已落地**（hub `run/service/release.go:32-55`：`state` 语义键 `all/running/paused/succeeded` → RolloutPhase，非法键 400；handler 校验 `scope` 仅 `global`）。「前端聚合 + 数据截断显式提示」为筛选落地前的历史过渡态描述 |
 | Search | `GET /search?q=&type=&limit=` | **后端已有**（N-8）；result = `[{type,id,name,path,keyword}]`，`type` ∈ `service,component,pipeline`（逗号分隔、缺省三类全搜） |
 | Platform | `GET/PUT /platform/settings/change-window` | platform.ts ✅（§5.1 变更窗口；PUT 窗外触发由 hub Trigger 入口 409 强校验） |
