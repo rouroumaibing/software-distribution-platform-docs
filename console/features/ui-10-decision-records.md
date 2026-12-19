@@ -395,7 +395,7 @@
 
 ### E.8 原型路线图轮决策（用户拍板 + 双向钢人）
 
-> 范围：`CONSOLE-UI-prototype.html` 路线图落地（权威记录 ui-12 R5）。以下四项经双向钢人论证收敛；前两项用户直接拍板，后两项按钢人裁定执行。
+> 范围：`CONSOLE-UI-prototype.html` 路线图落地（权威记录见 `ui-12-console-completion-design.md` §7 落实清单）。以下四项经双向钢人论证收敛；前两项用户直接拍板，后两项按钢人裁定执行。
 
 **D-8 回滚语义：append 新 release 记录 vs 就地更新**
 

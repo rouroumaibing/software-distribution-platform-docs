@@ -222,7 +222,7 @@
 
 ### UI-V02 比对协议
 - **步骤**：每次 E2E 对同场景截图 → 算 `actual_sha256` 与 `diff_metric`（像素差比例 / 感知阈值）→ 与容差阈值比对。
-- **判据**：机器可判定；超阈值 = fail 不重试；字段对齐 `schemas.md` 的 `screenshot` 类型；容差作为参数写在 `governance/redlines.yaml`，阈值未定时不阻塞比对脚本落地。
+- **判据**：机器可判定；超阈值 = fail 不重试；字段对齐 pytest 仓 `common/evidence.py` 的 `screenshot` 证据元数据；容差作为参数写在 `governance/redlines.yaml`，阈值未定时不阻塞比对脚本落地。
 - **证据**：`UI-V02.json` 含 `sceneId/baseline_sha256/actual_sha256/diff_metric/tolerance/verdict`。
 - **关联**：`audits（已清理，git 历史可查）` 建议 5 ②。
 

@@ -325,7 +325,7 @@ pnpm test（7 个 smoke 脚本）                   ✅ 全过
 
 ### M.1 原型路线图落地轮（仅原型，console 实现仓未动）
 
-1. **范围**：`CONSOLE-UI-prototype.html` 内联 JS，路线图（`plans/CONSOLE-UI-PROTOTYPE-ROADMAP-2026-10-12.md`，已删，权威入 ui-12 R5）P0–P2 全部收口：4.2 版本一等对象 + 指定版本回滚（append 新 release 记录；目标版本来源 = 新契约 `GET /components/:id/versions`，N-33）、4.1 版本 diff + 变更说明、4.4 三处高危操作原因必填（配置保存 / 审批 / 凭据轮转）、4.3 触发器 Tab 切换 + cron 校验预览 + 写回 `TRIGGERS`、5.1 审批策略卡 + 时间线、5.2 订阅规则（事件 × 渠道）。
+1. **范围**：`CONSOLE-UI-prototype.html` 内联 JS，路线图（原 `plans/CONSOLE-UI-PROTOTYPE-ROADMAP-2026-10-12.md`，已删，权威见 `ui-12-console-completion-design.md` §7 落实清单）P0–P2 全部收口：4.2 版本一等对象 + 指定版本回滚（append 新 release 记录；目标版本来源 = 新契约 `GET /components/:id/versions`，N-33）、4.1 版本 diff + 变更说明、4.4 三处高危操作原因必填（配置保存 / 审批 / 凭据轮转）、4.3 触发器 Tab 切换 + cron 校验预览 + 写回 `TRIGGERS`、5.1 审批策略卡 + 时间线、5.2 订阅规则（事件 × 渠道）。
 2. **顺带**：原型 5 项代码小修（TDZ / 审计分类 / 角标 / PAT 安全 / 配置版本 v5）+ 文件名实际落盘改名（文档 §0.2 #11 早已按新名记录，磁盘迟至今日对齐）+ 版本矩阵语义勘误（`GET /package-versions` = 平台自身三版本，组件级矩阵改引 N-33）。
 3. **门禁**：`node --check` 抽 `<script>` SYNTAX_OK；纯函数冒烟（cronParse/cronNext/diffLines）**20/20**——抓出并修复 `*/15` 步长 cron 解析 bug；内容复核 51 个新标记在盘 / 3 个旧模式清零。
 4. **B 类登记**：`GET /components/:id/versions`（hub 侧待立项，N-33）；环境覆盖档执行路径维持 R4 结论（本文不重复登记）。
