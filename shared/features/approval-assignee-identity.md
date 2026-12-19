@@ -1,6 +1,6 @@
 # 待我审批身份过滤设计（N-2 收口 / Dashboard 三卡）
 
-> **来源**：`console/features/ui-09-backend-deps-api-contract.md` 附 A · N-2「待我审批端点」；`shared/runner-reflux-spec.md`（已删档，git 历史可查） §6 留守裁定；`plans/PLANS.md` #36 指针。
+> **来源**：`console/features/ui-09-backend-deps-api-contract.md` 附 A · N-2「待我审批端点」；`plans/PLANS.md` #36 指针。
 > **权威关系**：行为规格以本文档为准；状态（未落地 / 已落地）只由 `plans/PLANS.md` #36 维护；身份主键语义以 `shared/ACCOUNT-PERMISSION-MODEL.md` §5.3 为准。
 > **范围**：运行视图「待我审批」筛选的身份过滤 + Dashboard 三张待办卡的数据源与深链。审批中心第三视图 `view=approvals` 不在改造范围（它已是真实身份过滤，见 §2）。
 
@@ -20,7 +20,7 @@
 | --- | --- | --- |
 | `ui-09` 附 A · N-2 | 建议 `GET /runs?filter=awaiting_me` 或 `assignee=me&phase=WaitingApproval` | 采用后者：`assignee=me` 作为**可选参数**加在 `GET /runs`，与既有 phase 参数正交组合。`filter=awaiting_me` 不引入（新枚举无必要）。 |
 | hub `internal/run/handler/approval_center.go` + `repository/approval.go` | `GET /approvals?view=pending` 已按 `middleware.CurrentSubject(c)` 过滤：`assignee = '' OR assignee LIKE '%"<sub>"%'` | **身份谓词以此为准**。`GET /runs?assignee=me` 复用同一谓词（抽公共函数），禁止两套实现漂移。 |
-| `shared/runner-reflux-spec.md`（已删档，git 历史可查） §6 | `GET /notifications?assignee=me` 留守权限控制主线；console 暂用 `phase=WaitingApproval` 近似 | 留守部分**不推翻**（通知中心域不在本设计范围）；但运行视图的近似在此收口——有现成审批实体可关联，无需等通知侧的 per-user 权限解析。 |
+| 通知中心留守裁定（git 历史） | `GET /notifications?assignee=me` 留守权限控制主线；console 暂用 `phase=WaitingApproval` 近似 | 留守部分**不推翻**（通知中心域不在本设计范围）；但运行视图的近似在此收口——有现成审批实体可关联，无需等通知侧的 per-user 权限解析。 |
 | `ui-12` §5.1 | 审批中心三视图 `GET /approvals?view=pending\|initiated\|decided` | 保持不动。它与运行视图「待我审批」是**同一身份谓词的两个呈现面**（审批实体 vs 运行实体），不合并入口。 |
 | `ui-04` §79 / `ui-05` §51 / 原型 `todoCard` | 待办卡深链：`/runs?view=runs&phase=WaitingApproval`、`phase=Failed`、发布视图 | 深链形态沿用，只把数量来源与筛选语义写实（见 §4.3）。 |
 
@@ -97,11 +97,3 @@
 | `phase=WaitingApproval` 旧语义 | 不删除 | `assignee` 是可选参数，不传时行为不变，避免破坏其他调用方 |
 | Dashboard 三卡数字 | 用真实 total，不写死 | 原型的 3/2/1 是示意值；实现版写死会立刻失真 |
 | 审批中心「我发起的」视图 | **已另案成文，见 `shared/features/run-initiator-identity.md`（#38）** | `PipelineApproval.RequestedBy = run.TriggeredBy`（`pipeline_run.go:681`），而 console 手动触发根本不传 `triggeredBy`、定时触发写 `cron:<name>`；`ListCenter("initiated")` 却按 `requested_by = subject` 匹配。同型风险已独立设计：身份列与展示列分离、服务端注入、自审按角色豁免。本设计范围只含「待我审批」，不夹带修复 |
-
-## 8. 变更历史
-
-| 日期 | 变更 |
-| --- | --- |
-| 2026-12-09 | 首次成文：N-2 从"后端依赖未落地"重诊断为真源已具备、运行视图入口缺失；裁定 `GET /runs?assignee=me` 复用审批中心身份谓词；sub 作为 assignees 唯一口径；Dashboard 三卡纳入设计；`plans/PLANS.md` #36 登记指针。 |
-| 2026-12-09 | §7「我发起的」由"另案登记"改为指向 `shared/features/run-initiator-identity.md`（#38）；经代码复核，其归因从"用户名 vs sub 不同源"修正为"手动触发不写触发人、展示字段被当身份主键"。 |
-| 2026-12-09 | **已实施**：hub `GET /runs?assignee=me`（谓词抽 `assigneePendingClause` 公共函数与审批中心共用、`EXISTS` 防重复行、非法值 400、swagger 注解）+ console `listAll` 增 `assignee` 并在 `WaitingApproval` 时自动下推 + Dashboard 三卡 net-new（真实 total / 深链 / 五态 / 403 就地呈现）+ `runcenter-url-smoke` 增 6 项断言（26/26）。gate 全绿：hub build/vet/test 38 包/gofmt；console vue-tsc + vite build + 全量 12 套冒烟。PLANS #36 改「代码侧完成」。 |

@@ -1,6 +1,6 @@
 > **来源**：制品既有行为见 [shared/API-REFERENCE.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/API-REFERENCE.md)「制品」小节与 [shared/DATA-MODEL.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/DATA-MODEL.md) 制品段；配置入口沿用 hub chart `artifact.*` 与平台设置 KV。状态权威为 [plans/PLANS.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/PLANS.md)。
-> **拆分说明**：本文件是**行为规格**（存储抽象与后端选择、默认文件系统形态、管理员切换语义、上传/下载/GC 行为）。端点完整清单在 `shared/API-REFERENCE.md`，平台级权限模型在 `shared/ACCESS-CONTROL.md`，本轮裁定与探索证据在 [audits/2026-archived-ARTIFACT-FS-BACKEND-EXPLORATION.md（audits 已清理，git 历史可查）](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/audits/2026-archived-ARTIFACT-FS-BACKEND-EXPLORATION.md（audits 已清理，git 历史可查）)。
-> **记录约定**：正文只呈现最新现状；修订决策与时间统一收口到 §13 变更历史。
+> **定位**：本文件是**行为规格**（存储抽象与后端选择、默认文件系统形态、管理员切换语义、上传/下载/GC 行为）。端点完整清单在 [shared/API-REFERENCE.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/API-REFERENCE.md)，平台级权限模型在 [shared/ACCESS-CONTROL.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/ACCESS-CONTROL.md)，裁定与探索证据见 git 历史（audits 目录已清理）。
+> **记录约定**：正文只呈现最新现状；修订决策与时间记录在 git 历史（commit message）。
 
 ---
 
@@ -30,7 +30,7 @@
 - 捆绑分发任何对象存储产品（MinIO / SeaweedFS 等均不进 chart）。
 - 历史制品字节迁移：切换只影响之后产生的 storage key，旧对象留在原处。
 - 租户级自选存储：配置是平台级基础设施，不是组件/组织级资源。
-- S3 预签名 multipart 直传（runner 直传对象存储绕过 hub）：列为 S3 后端的后续增强，首版统一走 API 上传。
+- S3 预签名 multipart 直传（执行侧直传对象存储绕过 hub）：列为 S3 后端的后续增强，首版统一走 API 上传。
 - 独立自研存储服务：存储抽象已在 hub 进程内（`Store` + `Switchable` + 管理员切换），跨进程抽象属重复建设；制品下载不开放绕过 hub 的直链（§9 安全边界），自研文件服务的直链模式因此被否决。
 
 ## 3. 架构与职责边界
@@ -98,7 +98,7 @@ type Store interface {
 - **大小上限**：`io.LimitReader(r, maxSize+1)` 多读 1 字节判超限，防撑爆磁盘。
 - **`f.Sync()` 后再 rename**：NFS 上尤其重要，保证宕机后不留空洞文件。
 - 对 `ENOSPC` 返回明确错误（可结合 `Statfs` 预检剩余空间）。
-- NFS 对大量小文件与元数据操作慢：**大量小文件由 runner 先打包 tar.gz 再上传**（见 §8）。
+- NFS 对大量小文件与元数据操作慢：**大量小文件由执行侧先打包 tar.gz 再上传**（见 §8）。
 - 多副本 API 服务需要 RWX（NFS / CephFS）挂载同一 `root`；单副本用 RWO 即可。NFS 的 `fsync` 语义与属性缓存作为上线测试的重点验证项。
 
 ### 存储供给形态（部署层）
@@ -136,9 +136,9 @@ PVC 没挂载成功时，程序可能静默写进容器本地盘，重启后制�
 
 - 上传接口为流式 `PUT /api/v1/runs/{runId}/artifacts/{name}`（run 作用域鉴权），Body 直接交给 `Put`，前置 `http.MaxBytesReader` 限制请求体。
 - multipart 场景用 `r.MultipartReader()` 流式解析，**不用** `ParseMultipartForm`（后者整表单缓存到内存或磁盘）。
-- **流水线 Pod 不挂载共享 PVC**：runner 统一经 hub API 用短期 token 上传，权限隔离清晰。
-- 大量小文件由 runner 先打包 tar.gz 再上传（NFS 小文件性能 + 请求数双重考虑）。
-- **per-run 机器 token（runner-auth.md §3，#28）**：hub dispatch 时铸造短时效 `SDP_RUN_TOKEN`（线格式 `sdp_run_<JWT>`，claims `sub=run:<runID>` / `runID` / `jti` / `exp`，签名密钥复用 `ARTIFACT_STORE_SIGN_SECRET`，未配置启动期 fail-fast），经 `ApplyPipelineRunPayload.RunToken` 随已鉴权 WS 帧下发 → runner `PipelineRun.Spec.HubRunToken` → `TaskRun.Spec.HubRunToken` → Job pod env `SDP_RUN_TOKEN`（main + consume/fetch-artifacts 容器）；任务脚本 upload-url 时以它作 bearer。授权谓词 = key ∈ 本 run 声明集（§9 矩阵）。
+- **流水线 Pod 不挂载共享 PVC**：执行侧统一经 hub API 用短期 token 上传，权限隔离清晰。
+- 大量小文件由执行侧先打包 tar.gz 再上传（NFS 小文件性能 + 请求数双重考虑）。
+- **per-run 机器 token**：hub dispatch 时铸造短时效 `SDP_RUN_TOKEN`（线格式 `sdp_run_<JWT>`，签名密钥 `RUN_TOKEN_SECRET`，未配置时 dispatch 期 fail-fast），随 dispatch payload（`RunToken` 字段）下发 → 可执行体 `execmode` 写入 `TaskRun.Spec.HubRunToken` → Job env `SDP_RUN_TOKEN`（main + consume/fetch-artifacts 容器）；任务脚本上传与 consume 下载时以它作 bearer。授权谓词 = key ∈ 本 run 声明集（§9 矩阵）。
 - 对象存储后端的 presign multipart 直传是后续增强，不改变本节的状态机。
 
 ## 9. 下载设计
@@ -151,20 +151,16 @@ PVC 没挂载成功时，程序可能静默写进容器本地盘，重启后制�
 - "下载整个流水线全部产物"：`archive/zip` 直接写入 `ResponseWriter` 流式打包，不生成临时 zip 文件。
 - **不开放存储直链**：文件系统后端不存在绕过 hub 的下载 URL；S3 预签名 URL 由 hub 短时效签发，是唯一的"直连存储"例外。任何形态的存储服务都不提供裸下载端点。
 
-### 签发端点授权矩阵（upload-url / storage-url；runner-auth.md §4，#28）
+### 签发端点授权矩阵（upload-url / storage-url）
 
 签发授权谓词是「对 key 有权」而非「持任意有效 bearer」。run → pipeline → component 归属校验沿用既有 `RunSource` 解析面。
 
 | 调用方 | upload-url | storage-url |
 | --- | --- | --- |
-| run token（目标形态，`sdp_run_<JWT>`） | key ∈ 本 run produces | key ∈ 本 run produces ∪ consumes（跨任务 consume 是平台明确场景，consumes 声明即授权） |
-| bearer + runId（P2 过渡） | key ∈ 该 run 声明集 | 同左 |
-| 无 run 身份（无 token / 无 runId / 用户 JWT） | **403** —— 引导走 `GET /artifacts/:id/download`（行级 + RBAC 面）；机器流改用 per-run token | 同左 |
+| run token（`sdp_run_<JWT>`） | key ∈ 本 run produces | key ∈ 本 run produces ∪ consumes（跨任务 consume 是平台明确场景，consumes 声明即授权） |
+| 无 run 身份（无 token / 用户 JWT） | **403** `ERR.11403006` —— 引导走 `GET /artifacts/:id/download`（行级 + RBAC 面）；机器流改用 per-run token | 同左 |
 
-#29-D 桥移除（fail-closed）：P1 全局声明集桥与 200 弃用信号（`ERR.11200001`）已删除。
-无运行身份签发一律 403 `ERR.11403006`，带 reasons 迁移指引；细节见 `shared/runner-auth.md`（已删档，git 历史可查） §4。
-
-`403` 语义：无 run 身份（seq 6）或 key 不在该 run 声明集（seq 5）均拒签。请求体契约见 `shared/API-REFERENCE.md` 制品小节。
+`403` 语义：无 run 身份或 key 不在该 run 声明集均拒签。请求体契约见 [shared/API-REFERENCE.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/API-REFERENCE.md) 制品小节。
 
 ## 10. 元数据
 
@@ -245,7 +241,7 @@ artifact:
 | POST | `/platform/settings/object-storage/test` | 只校验连通性，不落库、不切换 |
 | PUT | `/api/v1/runs/{runId}/artifacts/{name}` | 两阶段上传（streaming body） |
 | GET | `/api/v1/artifacts/{id}/download` | 统一下载：S3 → 302 预签名；FS → 流式 `ServeContent` |
-| POST | `/api/v1/artifacts/storage-url` | 上传路径已废弃（runner 改走流式端点）；仅 runner consume 下载在过渡期保留 |
+| POST | `/api/v1/artifacts/storage-url` | 上传路径已废弃（上传改走流式端点）；仅 consume 下载在过渡期保留 |
 
 平台设置三条端点在平台管理组（鉴权开启后要求 `iam:user:manage`）；制品端点沿用制品域权限。完整字段与错误语义见 `shared/API-REFERENCE.md`。
 
@@ -276,8 +272,8 @@ artifact:
 
 | 形态 | 验证环境 | 说明 |
 | --- | --- | --- |
-| filesystem + PVC（默认） | 本地 kind（单副本 RWO；多副本走形态 B nfs-server） | chart fail-fast 保证 RWO×多副本不自洽组合起不来；云上 RWO-only 环境（如 CCE csi-disk）显式 `artifact.pvcEnabled=false`，制品功能待 s3 形态接入 |
-| filesystem + nfs-server（形态 B） | 本地 kind / 有共享盘客户环境 | 多副本 + RWX 全功能验证场 |
+| filesystem + PVC（默认） | 本地 Docker Desktop k8s（单副本 RWO；多副本走形态 B nfs-server） | chart fail-fast 保证 RWO×多副本不自洽组合起不来；云上 RWO-only 环境（如 csi-disk）显式 `artifact.pvcEnabled=false`，制品功能待 s3 形态接入 |
+| filesystem + nfs-server（形态 B） | 本地 Docker Desktop k8s / 有共享盘客户环境 | 多副本 + RWX 全功能验证场 |
 | S3 兼容（形态 C） | 两级：①协议级——任一 S3 兼容端点（本地模拟器 / 测试桶）验证驱动协议路径；②生产级——真 OBS + AK/SK 验权限与边界 | S3 是协议不是厂商，集成验证不阻塞在云资源到位前（对标 moto/MinIO testcontainer 模拟器先行、真云只验鉴权边界的惯例）；chart values `artifact.s3.*` 已全量可配 |
 
 ## 18. 实现落点
@@ -289,28 +285,11 @@ artifact:
 | 两阶段上传状态机 / 统一下载 / GC 四件事 | `hub/internal/artifact/{service,handler}/`；上传端点 `PUT /runs/:id/artifacts/:name`（归属经 run→pipeline→component 服务端解析） |
 | 配置模型 / 加密 / 切换 API | `hub/internal/platform/objectstore/` |
 | chart | `hub/build/hub/charts/software-distribution-platform-hub/{values.yaml,templates/artifact-*.yaml,templates/nfs-server.yaml,templates/artifacts-pvc.yaml}` |
-| runner 上传/消费脚本 | `runner/pkg/executor/job_builder.go`：main 容器注入 `SDP_RUN_ID` + `SDP_RUN_TOKEN`（per-run 机器 token，共享 `SDP_HUB_TOKEN` 已随 #29-R1 退役），任务脚本 `curl -T <file> $SDP_HUB_BASE_URL/api/v1/runs/$SDP_RUN_ID/artifacts/<name>`；consume 下载保留 G-6 storage-url 通道（过渡期） |
-| runId 透传链 | hub `runner.ApplyPipelineRunPayload.RunID`（dispatch 时取 run.ID）→ runner `PipelineRun.spec.hubRunID`（apply_handler 落 CR）→ `TaskRun.spec.hubRunID`（buildTaskRun 拷贝）→ Job env `SDP_RUN_ID`；CRD bases 同步 `hubRunID` 字段 |
+| 上传/消费脚本 | hub `internal/runner/exec/jobbuild/job_builder.go`：main 容器注入 `SDP_RUN_ID` + `SDP_RUN_TOKEN`（per-run 机器 token），任务脚本 `curl -T <file> $SDP_HUB_BASE_URL/api/v1/runs/$SDP_RUN_ID/artifacts/<name>`；consume 下载保留 storage-url 通道（过渡期） |
+| runId 透传链 | hub dispatch payload（`RunID` / `RunToken`）→ 可执行体 `execmode/kube.go` 直接写入 `TaskRun.Spec.HubRunID` / `HubRunToken` → Job env `SDP_RUN_ID` / `SDP_RUN_TOKEN` |
 | 孤儿宽限期删除 | hub `internal/artifact/service/reconcile.go`（`WithDeletion(deleter, grace)`，mtime 早于宽限期才删，mtime 未知一律保留）+ `ARTIFACT_ORPHAN_GRACE_SECONDS`；deleter 缺省时退化为 report-only |
 | `.store-id` 原子创建 + DB 比对 | hub `internal/artifact/storage/local.go`（`ensureStoreID` O_EXCL + 空标记等待/残骸重写）；wiring 层 `cmd/hub/wire.go`（`ensureFsStoreIdentity` 四状态决策 + 集群租约等待）+ `internal/platform/setting_store.go`（`Load/SaveArtifactFsIdentity` 受限 CAS 访问器，键 `artifact_fs_identity`） |
 | 预置静态 NFS PV/PVC（形态 A 产品化） | chart `templates/artifacts-pvc.yaml`（source=pvc 动态供给 + RWO×多副本 fail-fast / source=nfs 静态 PV+volumeName 绑定 PVC，PV 带 `helm.sh/resource-policy: keep` 与 Retain）+ values `artifact.source` / `artifact.nfs.*` |
-| 部署用例 NFS 预检与组合 | pytest `TestCase/ssh/test_deploy_sdp.py`：2049 探测 → `ensure_nfs_utils`（mount.nfs 预检 + 自举安装）→ `check_artifact_nfs_real_mount`（部署节点真实 mount，PV 同款 mountOptions）→ 收敛断言 PVC 绑定 volumeName == `artifact_nfs.pv_name`（`--set artifact.source=nfs ...` 注入，不再用例内 apply PV） |
+| 部署用例 NFS 预检与组合 | pytest `TestCase/ssh/test_ssh_deploy_sdp.py`：2049 探测 → `ensure_nfs_utils`（mount.nfs 预检 + 自举安装）→ `check_artifact_nfs_real_mount`（部署节点真实 mount，PV 同款 mountOptions）→ 收敛断言 PVC 绑定 volumeName == `artifact_nfs.pv_name`（`--set artifact.source=nfs ...` 注入，不再用例内 apply PV） |
 | 前端 | `console/src/views/admin/AdminObjectStorageSettings.vue` + `console/src/api/artifact.ts`（下载 blob 直接收存）+ `console/src/views/component/tabs/ArtifactsTab.vue` |
 | 可选 NFS 供给（形态 B） | chart `templates/nfs-server.yaml` + values `artifact.nfsServer.*`（默认 `enabled: false`，启用时强制 image 与 dataStorage.storageClassName 必填） |
-
-## 19. 变更历史
-
-| 日期 | 变更 |
-| --- | --- |
-| 2026-12-02（上午） | 首次成文：默认对接 chart 内置 MinIO；平台管理员经 API + UI 切换对象存储；凭据加密落平台设置、前端不回显；`Switchable` 热切换 + 跨副本轮询收敛；明确历史制品不迁移的边界。 |
-| 2026-12-02 | 架构反转裁定：**撤销 chart 内置 MinIO**（AGPLv3 捆绑分发合规负担 + 社区版维护/镜像策略风险），**默认后端改为文件系统**（PVC/RWX，单副本 RWO、多副本 RWX），S3 兼容对象存储定位为客户自备可插拔后端（只兼容、不分发；SeaweedFS 列为可选自部署项，不内置）。新增 `Store` 抽象（Put/Open/Delete/PresignGet/Check）、两阶段上传状态机、统一下载入口（302/ServeContent 分治）、GC 四件事（复用协调框架锁）、`.store-id` 启动自检。`storage-url` presign 端点废弃。裁定证据与探索记录见 `audits/2026-archived-ARTIFACT-FS-BACKEND-EXPLORATION.md（audits 已清理，git 历史可查）`。 |
-| 2026-12-02 | 存储供给路线裁定：三个部署形态并存——**A** RWX PVC（客户已有共享盘，首选）、**B** chart 可选 nfs-ganesha 供给（无共享盘环境兜底，默认关闭，下载不开放直链）、**C** 客户自备 S3。否决"独立自研存储服务"方向：存储抽象已在 hub 进程内（Store + Switchable + 管理员切换），跨进程抽象属重复建设，且自研服务需自补高可用/扩容/监控/备份（等于维护低配 MinIO）；制品下载安全边界固定为"不开放绕过 hub 的直链，S3 短时效 presign 是唯一例外"。 |
-| 2026-12-02 | 实施落地（hub + chart + console）：新 `Store` 接口（Put/Open/Delete/PresignGet/Check）与 FS 驱动产品化（os.Root 防穿越、.tmp→rename 原子写、流式 sha256、`.store-id` 启动自检、ENOSPC 识别）；S3 驱动补齐 Put/Open/PresignGet（流式 multipart + 超限中断）；两阶段上传端点 `PUT /runs/:id/artifacts/:name` + `upload_status`/`name` 两列；统一下载（302 / ServeContent attachment 分治，前端 blob 直接收存）；GC 生命周期第 2/3 件事（uploading 滞留 24h 清理、.tmp 残留 1h 回收）；chart 撤 MinIO 4 模板、driver 默认 filesystem、新增 nfs-server 形态 B 模板（默认关闭）；console 预设改客户自备五模板。过渡期兼容：G-6 storage-url 端点与 HMAC 签名 URL 保留（runner 未迁移前 FS 后端可继续工作）；`driver=local` 保留为别名。runner API 流式改造与孤儿宽限期删除门控（reconciler 现为 report-only）为下一批。 |
-| 2026-12-02 | runner API 流式迁移 + 孤儿宽限期删除：hub dispatch 携带 `RunID`（payload 顶层新字段），经 `PipelineRun.spec.hubRunID` → `TaskRun.spec.hubRunID` → Job env `SDP_RUN_ID` 透传（CRD bases 同步），main 容器补注 `SDP_HUB_TOKEN`（修复 auth ON 时任务脚本无凭据缺口）；任务脚本上传契约改为 `curl -T` 流式端点，consume 下载保留 G-6 storage-url 过渡。reconciler 增 `WithDeletion(deleter, grace)`：仅删 mtime 早于宽限期（默认 24h，`ARTIFACT_ORPHAN_GRACE_SECONDS` 可调）的孤儿，mtime 未知一律视为宽限内不删，删除失败计入 Failed 并留观察清单下趟重试；deleter 缺省退化为 report-only。S3 `ListObjects` 补填 ModTime（宽限期判定依赖）。RWO×多副本护栏：artifacts PVC 模板 fail-fast（默认 2 副本 + filesystem + RWO 组合不自洽，报错给出 RWX SC / nfsServer / s3 三出路），pytest config 补显式 `artifact.pvcEnabled=false`。 |
-| 2026-12-02 | 多实例收尾：对账（Reconciler）与 GC 的 `Run` 增加 leader 门控参数（`wireArtifactBackground` 传 `coordGate(coord)`，与 `wireAgentOpReconciliation` 同型）——设计 §11"多副本锁"自此接线闭环，此前每个副本都在全量扫描共享对象存储；单实例（无 Coordinator）不门控行为不变。legacy 签名 PUT 路由暂存文件由数据目录确定性 `<key>.part` 改为 `.tmp/legacy-<uuid>`：失败残留归 CleanTmp 统一回收（此前 `.part` 无任何清扫路径、ListObjects 又排除之，静默累积），并消除并发同键上传互相覆写同一暂存文件的竞态。 |
-| 2026-12-02 | §17 增补验证矩阵（形态 × 环境能力分派，对标 conformance profiles）：默认形态验证场=本地 kind（RWO 单副本 / 形态 B 多副本）；RWO-only 云上显式 `pvcEnabled=false`；S3 形态验证两级（协议级任意兼容端点先行，生产级真 OBS 验权限边界）——S3 接入验证不阻塞在云资源到位前。 |
-| 2026-12-07 | 形态 A 产品化 + `.store-id` DB 比对收口：chart 增 `artifact.source: pvc\|nfs` 与 `artifact.nfs.{server,path,storage,pvName,mountOptions}`——nfs 走预置静态 PV/PVC（volumeName 绑定、RWX、Retain + `helm.sh/resource-policy: keep`、不做动态供给、不按副本建卷、多副本共享同一 PVC），RWO×多副本 fail-fast 只挂 source=pvc；部署用例删用例内 PV apply，补 nfs-utils 预检（自举安装，缺失 fail 不 SKIP）与真实 mount 探针（PV 同款 mountOptions）；Go 不新增 driver、不动 Store 接口，`ensureStoreID` 改 O_EXCL 原子创建（败者重读收敛、空标记先等后重写），wiring 层新增 `ensureFsStoreIdentity`（platform_settings 键 `artifact_fs_identity` 受限 CAS 读写 + 集群租约串行首启登记，四状态 fail-closed），运行时切换仍限 S3。风险口径：UID/root_squash、单 NFS 单点、迁移不自动搬字节（§16）。裁定与探索证据见 `plans/ARTIFACT-NFS-SOURCE-{exploration,gap-analysis,execution-plan}.md`。 |
-| 2026-12-15 | runner-auth 落地（#28）：签发端点（upload-url / storage-url）key∈声明集校验 + per-run `SDP_RUN_TOKEN`（`ApplyPipelineRunPayload.RunToken` → `PipelineRun.Spec.HubRunToken` → `TaskRun.Spec.HubRunToken` → Job env，详见 `shared/runner-auth.md`（已删档，git 历史可查））；storage-url 支持 runId 请求体；runner consume 脚本同批带 runId 与 token（bearer 优先 `SDP_RUN_TOKEN`，回退共享 `SDP_HUB_TOKEN`）。 |
-| 2026-12-15 | runner-auth 收口 W+R1（#29）：桥接路径签发成功的 200 响应体带弃用信号（`deprecated` + `errorCode ERR.11200001` + 迁移指引 message，字段纯增量）；runner 删 main/consume 两处 `SDP_HUB_TOKEN` Job env 注入与 `JobBuilder.HubAPIToken`（consume 脚本 bearer 只取 `SDP_RUN_TOKEN`），runner chart `hub.apiToken` 标注 deprecated（env 无消费方，R2/D 随 chart 窗口摘除）。普查（census）确认零存量模板，真空快线。 |
-| 2026-12-15 | #29-D 桥移除（终点）：`authorizeKey` 删 `DeclaredKeyPatterns` 全局回退与 `GlobalKeyScope` 装配，无 run 身份一律 403 `ERR.11403006`（seq 6，带 reasons 迁移指引）；W 的 200 弃用信号 `ERR.11200001` 与 `stampDeprecatedSigning` 退役。pytest 桥接正例改 403 断言；授权矩阵按 fail-closed 收敛为单一不变量「一次执行 = 一个精确身份」。 |
-| 2026-12-15 | #29-R2：runner chart 摘除 `SDP_HUB_API_TOKEN` env 与 `hub.apiToken` 键（R1 后零消费方，R2 随 chart 窗口落地）；至此 #29（S/W/M/R1/R2/D）全部收口。历史表中 12-02 的「main 容器补注 `SDP_HUB_TOKEN`」与 12-15 的「回退共享 `SDP_HUB_TOKEN`」均为已退役历史态（R1/R2）。 |

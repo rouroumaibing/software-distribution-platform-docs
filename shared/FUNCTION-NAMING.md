@@ -1,6 +1,6 @@
 # FUNCTION-NAMING — 函数命名规则（跨仓编码约定）
 
-> 横跨范围：hub / runner（Go）、console（TypeScript）、pytest + testkit（Python）。本文是函数命名的统一权威；各语言官方风格指南（PEP 8、Effective Go 等）与各仓既有约定为落地补充。
+> 横跨范围：hub（Go）、console（TypeScript）、pytest + testkit（Python）。本文是函数命名的统一权威；各语言官方风格指南（PEP 8、Effective Go 等）与各仓既有约定为落地补充。
 
 ## 1. 核心原则
 
@@ -40,7 +40,7 @@
 | 格式 | 示例 | 本仓映射 |
 |---|---|---|
 | camelCase | `getUserName` | console（TypeScript） |
-| PascalCase | `GetUserName` | hub / runner（Go 导出函数；非导出用 camelCase） |
+| PascalCase | `GetUserName` | hub（Go 导出函数；非导出用 camelCase） |
 | snake_case | `get_user_name` | pytest / testkit（Python） |
 
 原则：优先遵循语言官方风格指南（如 PEP 8），其次遵循项目已有约定，并用 linter / formatter 自动检查（本仓质量门已内置：Go `gofmt`、console ESLint、Python `ruff`）。
@@ -69,10 +69,3 @@
 2. 名字和实际行为完全一致吗？
 3. 调用处读起来通顺吗？如 `user.hasPermission("admin")`
 4. 名字里有含糊词或 `And` 吗？有就重新审视职责。
-
-## 变更历史
-
-| 日期 | 变更内容 | 原因 |
-| --- | --- | --- |
-| 2026-12-04 | 初始版本：核心原则 / 命名内容 / 词汇与一致性 / 长度与形式 / 语言格式（含三仓映射）/ 要避免的 / 快速自检 | 团队函数命名约定沉淀为 shared 权威文档（用户提供的规则总结整体入住） |
-| 2026-12-04 | §3 增术语表联动（命名歧义先查 TERMINOLOGY.md，新概念先登记再命名）；新增 §6 数据字段三槽位（ISO/IEC 11179-5 的 `<对象>_<特性>_<表示>` 与表示后缀词表），§6→§7、§7→§8 顺延 | 跨领域调研（术语学 ISO 704 / 数据工程 11179-5 / 化学 IUPAC / 医学禁用清单 / 林奈法）收敛的三层最优解中，补齐概念查表与规则层两个低成本增量 |

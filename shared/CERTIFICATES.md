@@ -142,11 +142,3 @@
   或按 §5 用真实证书覆盖。
 - 集群内挂载是否自动滚动取决于 chart 是否用 secret hash 注解触发重启；当前 console / hub 未强制，
   必要时手动 `kubectl -n sdp-workflow rollout restart deploy/console deploy/hub`。
-
-## 8. 变更历史
-
-| 日期 | 变更内容 | 原因 |
-|---|---|---|
-| 2026-10-22 | 设计裁定：网关后端全面 TLS 化——`cert-create.sh` 组件清单扩为 console / hub / hub-keycloak-http / harbor 四个；新增 `hub-tls`（generic 三 key，hub Go 后端 TLS listener + hub BackendTLSPolicy CA）与 `hub-keycloak-tls`（generic 三 key，keycloak HTTPS + keycloak BackendTLSPolicy CA）两个 secret 契约；hub 独立路由说明由"ClusterIP 明文后端"修正为"后端真 TLS + BackendTLSPolicy"；§4 方式 A/B 同步补齐四 secret 创建 | 用户裁定 hub 与 keycloak 后端一并改真 TLS 并各配 BackendTLSPolicy（envoy 后端证书校验）；网关级资源维持留在 env 不进三仓 chart |
-| 2026-12-04 | 清理本地 kind 脚手架：TLS secret 创建真源统一为 pytest 部署用例 `create_certs()`；网关级资源真源统一为用例内嵌 Gateway 模板；本地部署路径叙述移除。 | 用户指令移除 local-kind-dev，引用真源收敛 |
-| 2026-12-09 | 生成器真源迁 hub 仓 `scripts/cert-build/`（随版本包发布）：pytest 用例改跑仓内 `scripts/cert-build/` 副本（产物目录经 `CERT_OUTPUT_DIR` 指向用例受控目录）；env 仓 `cert-build/` 定位为本地执行现场副本并同步演进版 | 运维配套资产归属裁定：随版本包发布，执行位置不变 |

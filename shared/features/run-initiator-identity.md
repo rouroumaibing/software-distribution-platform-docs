@@ -145,10 +145,3 @@
 | 展示名改名同步 | 不做 | 快照语义：历史记录反映触发当时显示名 |
 | 自审拦截的存废 | 按 §4.4：移除拦截、保留审计留痕 | 用户裁定三类角色可自审；组件审批人豁免在权限模型下等价于全体审批人豁免 |
 | 身份列命名 | `triggered_by_sub` / `requested_by_sub` | 与既有 `sub` 命名一致；不引入 `subjectId` 等易混写法 |
-
-## 8. 变更历史
-
-| 日期 | 变更 |
-| --- | --- |
-| 2026-12-09 | 首次成文：从"手动触发不写触发人"这一代码事实重诊断为"展示字段被当身份主键"；按三条公理与六个领域对照裁定身份列与展示列分离、服务端注入；「我发起的」谓词改按 `requested_by_sub`；按用户裁定三类角色豁免自审并指出其等价于全体审批人豁免；`plans/PLANS.md` #38 登记指针。 |
-| 2026-12-09 | **已实施**：hub 两列落库（AutoMigrate 只加列）+ handler 认证层注入（`TriggeredByName` 优先、客户端直传值兜底）+ cron/webhook/event 服务主体统一 `svc:<source>:<name>`（对 §3 原逐通道写法的泛化）+ `initiated` 谓词改按身份快照 + 自审移除拦截改派生留痕（不新增 `selfApproved` 列）+ notification 过时注释改正；身份归属 5 例单测（json:"-" 防伪造 / sub+展示名落列 / 无注入兜底 / 审批行复制 / assignee 守卫）+ cron svc 主体断言。gate 全绿：hub build/vet/test 38 包/gofmt；console vue-tsc + vite build + 全量 12 套冒烟。PLANS #38 改「代码侧完成」。 |

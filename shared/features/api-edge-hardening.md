@@ -12,7 +12,7 @@ API 边界此前无安全响应头、无限流、无 CORS 白名单；审计日�
 
 ## 2. 安全响应头（O-34a）
 
-- `middleware.SecurityHeaders()` 挂 root engine（全路由，含 /api 与 /gateway）：`X-Content-Type-Options: nosniff`、`X-Frame-Options: DENY`、`Content-Security-Policy`（default-src 'none' 族）、`X-XSS-Protection`、`Referrer-Policy`。
+- `middleware.SecurityHeaders()` 挂 root engine（全路由，含 /api 与 /keycloak）：`X-Content-Type-Options: nosniff`、`X-Frame-Options: DENY`、`Content-Security-Policy`（default-src 'none' 族）、`X-XSS-Protection`、`Referrer-Policy`。
 - 零配置、恒开启；不影响 API JSON 响应与 WS 升级。
 
 ## 3. API 限流与 CORS（O-34b/c）
@@ -35,11 +35,4 @@ API 边界此前无安全响应头、无限流、无 CORS 白名单；审计日�
 
 ## 5. 结构化日志（O-35，已实施）
 
-统一 JSON schema：单行 `{"time","level","component","scope","msg"}`（trace_id 预留，缺省不输出）。hub `internal/common/logger` 加 `LOG_FORMAT=json`（jsonLineWriter 包装 klog 行输出）；runner `pkg/logging` 同 schema（公开 API + stdlib log 一行重定向 + logr sink 接管 controller-runtime）；采集端点约定 stdout，后端（Loki/ES）留待 B1 立项。text 缺省旧行为不变。
-
-## 6. 变更历史
-
-| 日期 | 变更 |
-| --- | --- |
-| 2026-10-26 | 首次成文：O-34 安全头/限流/CORS + O-37 三档保留 GC 行为规格，随代码落地（hub 31 包 gate 绿）；O-35 维持登记。 |
-| 2026-12-07 | O-35 结构化日志落地，§5 登记项转为行为规格；头部来源指针移除（plans 草案已删档，本文件为唯一权威）。 |
+统一 JSON schema：单行 `{"time","level","component","scope","msg"}`（trace_id 预留，缺省不输出）。hub `internal/common/logger` 加 `LOG_FORMAT=json`（jsonLineWriter 包装 klog 行输出）；执行体日志同 schema（公开 API + stdlib log 一行重定向 + logr sink 接管 controller-runtime）；采集端点约定 stdout，后端（Loki/ES）留待 B1 立项。text 缺省旧行为不变。

@@ -10,9 +10,9 @@
 
 ## 2. 授权模型（G7）
 
-- **设计结论**：Keycloak 只管身份 + 组；k8s RBAC 只管 runner 集群部署边界；业务授权与审批全部落 hub（app 内两层 RBAC + 审批表 + Enforcement 中间件）。
+- **设计结论**：Keycloak 只管身份 + 组；k8s RBAC 只管执行体在目标集群的部署边界（`internal/k8srbac`）；业务授权与审批全部落 hub（app 内两层 RBAC + 审批表 + Enforcement 中间件）。
 - 权威落点（**权威在 hub**）：[shared/ACCOUNT-PERMISSION-MODEL.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/ACCOUNT-PERMISSION-MODEL.md)（账号与权限唯一权威边界）、[shared/DATA-MODEL.md §7](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/DATA-MODEL.md)（分层模型 + 表结构）、[shared/API-REFERENCE.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/API-REFERENCE.md)（端点与实现状态）。
-- 跨组件：[console 设计文档 §7.9](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/features/ui-05-page-layouts.md) —— 平台级权限页 + 组件级「权限 (permissions)」Tab；runner 实现 Story §4.4（已删档，git 历史可查） —— runner 只消费 hub 已鉴权下发的 spec，自身无授权逻辑。
+- 跨组件：[console 设计文档 §7.9](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/features/ui-05-page-layouts.md) —— 平台级权限页 + 组件级「权限 (permissions)」Tab；[hub 内置执行架构](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/features/exec-architecture.md) —— 执行体只消费 hub 已鉴权下发的 spec，自身无授权逻辑。
 
 ## 3. 执行模型 / 进展回收
 
@@ -30,7 +30,7 @@
 
 ## 6. 目标接入与执行后端（② 接入层展开）
 
-`targetKind` × `access` 两个正交维度、能力矩阵、三通道互补与凭据风险 → **[shared/DATA-MODEL.md §9.5](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/DATA-MODEL.md)**；直连扩表形状与凭据加密落库 → §9.7；runner 安装 / 升级编排 → §9.9；版本矩阵 CM → §9.10；agent_ops 台账与直连执行全链路（协议裁定 / Job 执行语义 / install·upgrade 留守 queued）→ **DATA-MODEL §9.5 agent_ops 段**（现状登记 → **[plans/PLANS.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/PLANS.md)** O-1）。
+`envType` × `accessMode` 两个正交维度、能力矩阵与凭据风险 → **[shared/DATA-MODEL.md §9.5](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/DATA-MODEL.md)** 与 [shared/features/target-access-modes.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/target-access-modes.md)；凭据加密落库 → §9.7；版本矩阵 CM → §9.10。
 
 ---
 

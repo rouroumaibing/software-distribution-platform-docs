@@ -124,11 +124,3 @@
 | token 即时失效 | 依赖 KC 语义 | KC 删除后已签发 token 的失效窗口由 `notBefore` / session 清理共同决定【未运行验证】，不强承诺「删除即刻全端失效」 |
 | swagger 注解 | 本轮不补 | 两条 DELETE 为既有 handler 复用 + 一个同型 handler；注解风格统一时一并处理 |
 | N8 原表述 | 更正而非删除 | 保留编号便于追溯；pytest 文档已从 pytest 视角写「hub 已有删除端点」，无需再改 |
-
-## 7. 变更历史
-
-| 日期 | 变更 |
-| --- | --- |
-| 2026-12-09 | 首次成文：真源消解修正 N8（删除能力已在位，缺路由别名 + 级联装配），定义 `DELETE /keycloak/users/:id` 契约与级联装配修复。 |
-| 2026-12-09 | 修订定位：需求源改为 ui-05 §7.14 M1 平台用户/组生命周期，pytest 降为下游受益方；补 `DELETE /keycloak/groups/:id`（含 `/org:` 保护、路径级联键）与 console API/页面删除入口设计；钢人论证与验证 gate 同步扩展。 |
-| 2026-12-09 | 代码落地：hub 两条 DELETE 路由 + `DeleteGroup` handler（复用 `assertMutableGroup`）+ `WithCascade` 装配 + 行为单测；console 两条 `directoryApi.remove` + 输入名确认 Modal + 404 幂等 + 5 条 smoke 断言。记录实施期两处真源修正（session repo 作用域、级联 fake 注入不可行）与验证降级；本地 gate 全绿，云上真跑待验。 |
