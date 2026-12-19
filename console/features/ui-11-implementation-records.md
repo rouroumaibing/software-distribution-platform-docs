@@ -278,7 +278,6 @@ DOM stub 无头冒烟（vm.runInThisContext）     ✅
 | 带参触发对话框 | **已有** `TriggerRunDialog.vue`（MOD-4：目标/命名空间/参数 KV/版本 picker/409 策略拒绝渲染） |
 | 分页 | **已有** `PaginationBar.vue`（RunCenter / RunList 消费，URL query 化） |
 | 通知中心 | **已有基础版**（铃铛 + 面板 + link 直达）；本轮补轮询（见 L.2） |
-| Runner 安装/升级 | **已有** `AgentOpsView.vue`（SSE 实时输出 + 台账） |
 | 灰度控制 | **已有** pause/promote/rollback（`runApi.rollout`，G4）；步宽调节依赖 runner CurrentWeight 回流（协议级缺口），不做假 UI |
 
 ### L.2 本轮实际落码（console 仓）
@@ -383,10 +382,9 @@ pnpm test（7 个 smoke 脚本）                   ✅ 全过
 4. **门禁**：vue-tsc 通过；8 套 smoke 全绿（platform-perm 21/21 契约不变——它只测 `utils/permission.ts` 纯逻辑）；`pnpm build` 通过。
 5. 页首与页尾注释同步为现状（旧「没有用户目录」表述移除）；原型与规范见 ui-05 §7.14 M1 / `CONSOLE-UI-prototype.html`。
 
-## 附 N-37 · 左栏显性化 + agent-op 审批超时配置（2026-12-10）
+## 附 N-37 · 左栏显性化（2026-12-10）
 
-两件事一轮落地（hub `feat(platform)` + console + docs 三仓同步）：
+一轮落地（hub + console + docs 三仓同步）：
 
-1. **左栏显性化（ui-03 §5.1.4 修订）**：全部管理域提升为左栏实项，3 组 7 项 → 4 组 13 项（工作台 3 · 权限与审计 5（+升级审批/认证设置）· 接入与环境 3（+集群权限/凭据管理）· 平台运维 2（平台管理台/平台设置，新增组））；`activePath` 收拢归宿映射退役（前缀命中自身）；`contract-lib.mjs` 的 `NAV_ROUTE_TO_PROTO` 补 5 条映射后 `pnpm contract:sync` 重生成原型 `NAV_GROUPS` 块与契约快照，`contract:check` PASS。触发背景：平台设置页新增审批超时配置时发现其入口按方案 A 收拢设计仅 ⌘K / 深链 / 入口卡三个途径可达。
-2. **agent-op 审批超时可配置**：hub 新平台设置 KV `agent_op_approval_timeout`（`{timeoutSeconds}` 界 [60s, 30d]，默认 24h = 原 wire.go 硬编码常量），`GET/PUT /platform/settings/agent-op-approval-timeout` 挂 admin 组；`wireAgentOpReconciliation` 每 sweep tick 读设置，保存后 ≤1min 生效无需重启，读失败 fail-open 沿用默认（与 `changeWindowGuard` 同型）。console `platform.ts` 新 API + `AdminSettingsView.vue` 新「升级审批超时」卡片（小时输入，界校验）。
-3. **门禁**：hub go build/vet/test + gofmt 全绿（含 5 个新单测）；console `pnpm contract:check` PASS；vue-tsc/build 与全量 smoke 结果见该轮提交记录。
+1. **左栏显性化**：全部管理域提升为左栏实项（工作台 / 权限与审计 / 接入与环境 / 平台运维四组）；`activePath` 收拢归宿映射退役（前缀命中自身）；`contract-lib.mjs` 的 `NAV_ROUTE_TO_GROUP` 与原型 `NAV_GROUPS` 同步。条目表现状见 [ui-03 §5.1](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/features/ui-03-information-architecture.md)。
+2. **门禁**：hub go build/vet/test + gofmt 全绿；console `pnpm contract:check` PASS；vue-tsc / build 与全量 smoke 结果见该轮提交记录。

@@ -11,7 +11,7 @@
 - **阶段（Stage）串行**：流水线由有序阶段组成，按 `sequence` 从前到后逐阶段执行；前一阶段全部子任务完成（成功/跳过）才解锁下一阶段。
 - **阶段内子任务按 `executionMode` 串行/并行**（**`ExecutionMode` 已确认放在 Stage 级**，一个阶段统一一种模式）：
   - `Parallel`（默认）：阶段内子任务并发启动，互不等待；
-  - `Serial`（✅ **调度已落地（C-06）**）：hub `buildSpec` 在同阶段子任务间按序推导「紧邻前驱」`DependsOn` 链，严格先后（调用方手写 `DependsOn` 优先）；执行体按 `DependsOn` 消费；
+  - `Serial`：hub `buildSpec` 在同阶段子任务间按序推导「紧邻前驱」`DependsOn` 链，严格先后（调用方手写 `DependsOn` 优先）；执行体按 `DependsOn` 消费；
   - **阶段完成条件**：该阶段所有子任务 `Succeeded` 或 `Skipped` 即视为完成；任一 `Failed` 且不可重试 → 阶段失败，下游不调度（DAG `Skipped`）。
 - **数据与执行解耦（hub 内置执行，已落地）**：触发 `POST /pipelines/:id/runs` 时 hub 先把"任务落实到数据库"（`pipeline_runs` + 按 DAG 种子的 `task_runs` + `dispatch_jobs` 执行行），hub 内置 executor 领取执行行后在自身集群拉起一次性 exec Job，执行体在目标集群创建 task Job 执行，**不直连 hub DB**，状态经 exec 回调通道流回 hub 写回 `task_runs`。详见 [hub 内置执行架构](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/features/exec-architecture.md)。
 - **原型对应**：编排页阶段卡可前后移动（重排 `sequence`）、阶段内子任务可上下移动（重排 `displayOrder`）、阶段头 `executionMode` 一键在 并行/串行 间切换（非静态展示，可点击切换）。
@@ -57,7 +57,7 @@
 | 回滚 | 灰度健康度不达标 / 手动 | — | Release 阶段可回滚 | `Succeeded` 后走回滚流程 | 灰度步骤器「回滚」 |
 | 审批拒绝 | 审批人 `Rejected` | Approval 任务 `Failed` | 阶段 `Failed` | `Failed` | 修正后重跑该 Approval 阶段 |
 
-> 权限相关分支已由 **§7 Enforcement**（P3a 落地）实现：生产环境强制审批 + 组件级 role-bindings + 防自审，详见 [hub 数据模型 §7](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/DATA-MODEL.md)。
+> 权限相关分支由 **§7 Enforcement** 实现：生产环境强制审批 + 组件级 role-bindings + 防自审，详见 [hub 数据模型 §7](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/DATA-MODEL.md)。
 > 流水线**删除**类异常见 §6.1 的异常分支表。
 
 ### 6.3 用户旅程（正向主干）
