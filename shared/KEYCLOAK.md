@@ -426,6 +426,14 @@ kill %1 2>/dev/null
   4. 幂等：查重→缺才建，fresh deploy 与存量集群重跑均覆盖。
 - **验证**：开放后，hub 用 `sdp-console` 令牌调 token-endpoint（`grant_type=urn:ietf:params:oauth:grant-type:token-exchange`、`audience=sdp-backend`）能换到 `azp/aud=sdp-backend` 的新令牌；未开放时返回 `access_denied`（token exchange not allowed）。
 
+## 8d. 开发：Admin API `PUT /users/{id}` 是整体替换，不是 merge
+
+- **症状**：任何"只改姓名/邮箱"的 Admin API 调用，若直接把局部字段 PUT 回去，会静默清空该用户其它顶层字段——其中 `attributes` 是 hub 业务权限的载体（如 org_admin L2 权限依赖的 `attributes`），清空即等于**静默撤销该用户全部 L2 权限**，且无任何报错。
+- **根因**：Keycloak Admin API 的 `PUT /admin/realms/{realm}/users/{id}` 语义是**整体替换**（replace），请求体里缺失的顶层字段视为"删除"，而非"保持不变"。与 POST create 不同，PUT update 不会对缺省字段做保留。
+- **修复**：改用 **read-merge-write**——先 `GET /users/{id}` 取完整 representation，在内存中只覆盖目标字段（如 `email` / `firstName` / `lastName`），再把合并后的完整对象 PUT 回去。hub 侧 `keycloak.Directory.UpdateUserProfile` 即按此实现。
+- **校验器要有牙齿**：测试用的 fake KC 若把 PUT 实现成 merge（`for k, v := range rep`），则朴素 UpdateUser 也会"假绿"——它掩盖的正是本坑。fake 必须支持 `strictReplace` 模式，并在同一 fake 上做**对照断言**：`UpdateUserProfile` 保住 attributes **且** 朴素 `UpdateUser` 在同一条件下清空 attributes。只有两者同时成立，测试才真正在守护本坑（`keycloak.TestUpdateUserProfile_PreservesAttributesUnderStrictReplace`）。
+- **验证**：改资料后，用 Admin API 重新 GET 该用户，确认 `attributes` 与改前一致。
+
 ## 9. 相关文档
 
 - [shared/AUTH-ARCHITECTURE](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/AUTH-ARCHITECTURE.md) —— **认证架构单一真源**：BFF 模型、Flow A（password grant）/ Flow B（OIDC code）两入口、双 client + token-exchange、强制改密闭环、session/cookie/middleware 设计、坑约束（§5 双 client 模型与本文互为参照）。
