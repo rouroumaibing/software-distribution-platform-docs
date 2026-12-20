@@ -43,7 +43,7 @@
 | **生产流水线** | 版本包获取 → 审批(Approval) → 多环境发布(Release→多 env) | 经审批门禁后，向多套环境依次/并行发布 |
 
 > 注：「版本包获取」对应任务间的 `Produces/Consumes` 产物依赖（[hub 数据模型](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/DATA-MODEL.md)）；「多环境发布」在同一组件下多环境目标内完成（Pipeline 锚定单 Component 不变式）。
-> 原型中的 JSON 映射：这 4 类对应 `PIPELINE_GRAPHS` 的 `日常流水线` / `版本归档` / `转测流水线` / `生产发布`；**阶段内任务的 `type` 由配置派生**（填了发布目标 → `Release`，填了审批人 → `Approval`，否则 `Build`），编辑器只显示产品语言，不露三态原词（见 §7.4）。
+> 原型中的 JSON 映射：这 4 类对应 `PIPELINE_GRAPHS` 的 `日常流水线` / `版本归档` / `转测流水线` / `生产发布`；**阶段内任务的 `type` 由用户所选意图决定**（构建 / 测试 / 部署 / 审批 → `Build` / `Test` / `Release` / `Approval`），未选意图时按配置派生兜底（填了发布配置 → `Release`，填了审批人 → `Approval`，否则 `Build`）；编辑器只显示产品语言，不露四态原词（见 §7.4）。
 
 ### 1.2 落地顺序（基本功能优先，权限紧随）
 

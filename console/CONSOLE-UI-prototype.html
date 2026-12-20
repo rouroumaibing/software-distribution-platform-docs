@@ -627,8 +627,9 @@ function savePipelineDraft(){
   p.ver = (p.ver||0) + 1;
   S.editorDirty = false;
 }
-/* 子任务类型派生（不暴露手动单选）：有发布目标/rollout → Release；有审批人 → Approval；否则 Build。
-   对齐 hub pipeline_task_templates 的 release_config / approval_config 列——type 本就是配置的派生属性，非用户选择。 */
+/* 子任务类型（意图选项 + 派生兜底）：用户选意图 → 直接决定 type（构建/测试/部署/审批 → Build/Test/Release/Approval）；
+   未选时按配置派生兜底：有发布目标/rollout → Release；有审批人 → Approval；否则 Build。
+   原词始终是内部派发码，不外露。Test 与 Build 运行时同构，仅作语义分类。 */
 function deriveType(t){
   if(t.target || t.rollout) return 'Release';
   if(t.approvers) return 'Approval';
@@ -1644,8 +1645,8 @@ function pageEditor(){
     const t = stages[S.editorSel.si] && stages[S.editorSel.si].tasks[S.editorSel.ti];
     if(t){
       cfg = `<div class="row" style="gap:8px">
-          <span class="chip" title="由下方填写内容自动识别，非类别选择">${taskNature(t)}</span>
-          <span class="muted" style="font-size:12px;align-self:center">（由填写内容自动识别，非类别选择）</span></div>
+          <span class="chip" title="按所选意图或下方填写内容识别">${taskNature(t)}</span>
+          <span class="muted" style="font-size:12px;align-self:center">（按所选意图或填写内容识别，不露内部类型原词）</span></div>
         <div class="field" style="margin-top:14px"><label>名称</label><input class="input mono" data-task-field="label" data-si="${S.editorSel.si}" data-ti="${S.editorSel.ti}" value="${esc(t.label)}" /></div>
         <div class="field"><label>image</label><input class="input mono" data-task-field="image" data-si="${S.editorSel.si}" data-ti="${S.editorSel.ti}" value="${esc(t.image||'')}" /></div>
         <div class="field"><label>command / args</label><input class="input mono" data-task-field="cmd" data-si="${S.editorSel.si}" data-ti="${S.editorSel.ti}" value="${esc(t.cmd||'')}" /></div>

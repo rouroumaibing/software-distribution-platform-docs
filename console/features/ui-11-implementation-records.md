@@ -87,7 +87,7 @@
 | 删除（§6.1 D1） | **强确认（输入名称）** → `DELETE /pipelines/:id`；成功 toast（提示"历史运行日志保留"）；`409 + {reasons}` 渲染「无法删除」弹窗，reasons **原样**来自后端、前端不加工 |
 | 编辑器（§7.4） | `views/PipelineEditorView.vue`：**改直取 `GET /pipelines/:id`**；头部「编辑信息」；阶段 `◀ ▶` 重排 + 子任务 `▲▼` 重排；阶段头 `executionMode` 一键切换；工具条 `[保存] [▶ 触发] [🗑 删除流水线]` |
 | 请求体预览（附 D.4） | 保存前弹 **JSON / YAML 双视图** + 端点标注 + **实际调用序列** |
-| 子任务表单（附 D.3 / §7.4 拍板） | `components/TaskFormDrawer.vue`：**去掉三态原词三选一**，改为顶部展示派生出的产品语言 + 三段配置；`type` 由配置派生 |
+| 子任务表单（附 D.3 / §7.4 拍板） | `components/TaskFormDrawer.vue`：**不露四态原词**，顶部为**意图选项**（构建 / 测试 / 部署 / 审批）+ 对应配置段；意图直接决定 `type`，未选时 `type` 由配置派生兜底 |
 | 纯逻辑层 | `src/utils/pipeline.ts`（零 import）：`deriveTaskType` / `taskNature` / `nextExecutionMode` / `moveItem` / `buildPipelineRequest` / `expandPipelineCalls` / `readDeleteVerdict` / `pickLatestRuns` |
 | hub 侧 | `pipeline_stages.execution_mode`（`migrations/0010`）+ 模型字段 + `StageService` 枚举校验 + `PUT /stages/:id` 透传；`GET /runs?componentId=` 可选过滤 |
 
@@ -125,7 +125,7 @@ pnpm test:pipeline          ✅ 41/41   ← 本轮新增
 
 ### H.5 顺带修掉的真实缺陷（均不在原清单）
 
-1. **`TaskFormDrawer` 直接违反 §7.4 拍板**：把 `Build` / `Release` / `Approval` 原词做成三选一控件暴露给用户 —— 而按拍板它们是**内部派发码**，`type` 本应由配置派生。
+1. **`TaskFormDrawer` 直接违反 §7.4 拍板**：把 `Build` / `Release` / `Approval` 原词做成三选一控件暴露给用户 —— 而按拍板它们是**内部派发码**，`type` 本应由配置派生。（后续「意图选项 + 派生兜底」决策推翻了「纯派生」方向，但**原词不外露**这条约束不变——见 ui-10 决策记录。）
 2. **编辑器头上挂着过时结论**：注释与实现都按"pipeline 无单查端点"绕路（`?componentId=` 反查组件流水线列表），而 `GET /pipelines/:id` **一直存在**。
 3. **删除了过时的客户端闸门**：列表按 `kind !== 'build'` 拦截编辑，而 `kind` 是自由分类（hub 侧无校验），与可编排范围无关（N-7）。
 4. **类名静默失效隐患**（本轮在写组件**之前**发现并对齐，未进入产物）：列表徽章原计划自造 `st-*` 类，而 `tokens.css` 已有全局 `.b-succ/.b-run/.b-fail/.b-pend/.b-warn`（§8.1 六态）—— 自造类未定义会让状态色**静默丢失**（与 C-02 那轮 `PermissionsTab` 引用未定义令牌同源）。已改为复用全局类。
