@@ -1215,7 +1215,7 @@ function pageComponent(){
 /* ============ 配置（左侧环境选择 + 右侧 YAML 查看/编辑/导入/导出）与环境管理 ============ */
 /* 环境数据按组件隔离：ENV[S.comp] 下含 groups（分组）→ envs（环境），及每环境 yaml；组件上下文锁定为当前组件。
 
-   一个环境 = 「部署到哪儿」+「怎么连上去」——两个维度**正交**（跨组件口径见 docs/README.md §5.6）。
+   一个环境 = 「部署到哪儿」+「怎么连上去」——两个维度**正交**（跨组件口径见 shared/CROSS-COMPONENT-ALIGNMENT.md §6）。
 
      ① 目标类型 targetKind（对应 hub targets.env_type）
         · k8s  —— K8s 集群：有 namespace / ServiceAccount，任务在**目标集群**以一次性 task Job 执行

@@ -472,7 +472,7 @@ environment_groups ──1:N──▶ environments  (environments.group_id，可
 
 > **起因**：console §7.12 补环境对接（`kubeconfig` / `ssh`）时暴露出「集群」一词被三种语境混用。本节钉死 `targets` 的语义、它与 `environments` 的关系、以及"平台自身所在的集群"这一特殊情形。
 
-### 9.0 三层边界与术语消歧速查（自 docs/README §5.4/§5.5 迁入，本节为唯一权威落点）
+### 9.0 三层边界与术语消歧速查（本节为唯一权威落点）
 
 **三层边界**：「集群 / 目标 / 环境 / 组件」在多种语境下被混用——先钉死三层的边界与归属：
 

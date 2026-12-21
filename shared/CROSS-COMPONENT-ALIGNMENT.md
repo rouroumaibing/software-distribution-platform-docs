@@ -1,6 +1,6 @@
 # CROSS-COMPONENT-ALIGNMENT — 跨组件对齐总览
 
-> **住户资格**（自 README §5 迁入）：横跨 hub / console 两组件（原含 runner，已退役并入 hub）、变更不由单一组件发起、无法归入任何一个域目录——满足 `shared/README.md` 三条门槛。
+> **住户资格**：横跨 hub / console 两组件（原含 runner，已退役并入 hub）、变更不由单一组件发起、无法归入任何一个域目录——满足 `shared/README.md` 三条门槛。
 > **状态判断**一律以 [plans/PLANS.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/PLANS.md) 为准；本文件只做对齐与导航，**每个概念的权威定义仍在其所属域文档**（下文逐条标注）。
 
 ## 1. 整体目标（北极星）

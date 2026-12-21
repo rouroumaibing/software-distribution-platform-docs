@@ -249,7 +249,7 @@ realm 由 [`templates/keycloak-realm-secret.yaml`](https://github.com/rouroumaib
 
 > **认证架构 = BFF 会话模型**（hub 是会话权威，浏览器不持 KC token）：完整架构、端点契约、强制改密闭环、三坑约束见 [shared/AUTH-ARCHITECTURE.md](AUTH-ARCHITECTURE.md)。本节只写 Keycloak 侧的配置与交互；「realm 角色不参与授权」「授权 = hub DB 绑定行」两条结论仍然有效。
 
-**设计原则（见 [README §5.2](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/README.md)）**：**Keycloak 只管身份 + 组**；业务授权与审批全部落 hub（app 内 RBAC + 审批表）。Keycloak 不是授权中心。
+**设计原则（见 [CROSS-COMPONENT-ALIGNMENT §2 授权模型（G7）](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/CROSS-COMPONENT-ALIGNMENT.md)）**：**Keycloak 只管身份 + 组**；业务授权与审批全部落 hub（app 内 RBAC + 审批表）。Keycloak 不是授权中心。
 
 由此推出两条**容易误解**的实际结论（预置 `admin` 账号尤其要留意）：
 
@@ -440,5 +440,5 @@ kill %1 2>/dev/null
 - [hub ACCOUNT-PERMISSION-MODEL](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/ACCOUNT-PERMISSION-MODEL.md) —— **下游规范**：账号与权限（三条不动式、鉴权两段式、RBAC 引擎、审计、权限申请审批）。**本文只讲「认证子系统如何部署」；「权限如何判定」以该文为准。**
 - [hub API-REFERENCE](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/API-REFERENCE.md) —— API 端点与鉴权约定。
 - [hub DATA-MODEL](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/DATA-MODEL.md) —— `users` / 授权模型（§7 授权模型）。
-- [README §5.2 授权模型（G7）](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/README.md) —— Keycloak（身份+组）/ k8s RBAC / hub 业务授权三者的边界。
+- [CROSS-COMPONENT-ALIGNMENT §2 授权模型（G7）](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/CROSS-COMPONENT-ALIGNMENT.md) —— Keycloak（身份+组）/ k8s RBAC / hub 业务授权三者的边界。
 - 上游：[codecentric/helm-charts · keycloakx](https://github.com/codecentric/helm-charts/tree/master/charts/keycloakx) · [Keycloak 官方](https://github.com/keycloak/keycloak)。
