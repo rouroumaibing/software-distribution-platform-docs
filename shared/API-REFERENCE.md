@@ -90,7 +90,7 @@
 ### 流水线定义版本（历史 / 对比 / 回滚，C-09）
 - `GET /pipelines/:id/versions`（列表，新→旧；`?limit=` 默认 50、上限 200，**超限返回 400 而不是静默夹取**；列表**不含快照体**）
 - `GET /pipelines/:id/versions/:version`（单版快照体）
-- `GET /pipelines/:id/versions/:version/diff?against=<基准版号>`（以 `against` 为基准看 `:version` 改了什么；**方向性**：`:version` 更旧时 added/removed 互换。两者都必填）
+- `GET /pipelines/:id/versions/:version/diff?against=<基准版号>`（以 `against` 为基准看 `:version` 改了什么；**方向性**：`:version` 更旧时 added/removed 互换。两者都必填。任务的 `type` 是用户意图、按字段原样对比：diff 里出现 `type` 变化即表示该任务的意图被改过，读作「同一位置换了另一种任务」而非「配置微调」）
 - `POST /pipelines/:id/versions/:version/rollback`（把**结构**回填到该版，并**记为新的一版**）
 
 ### 组件可部署版本（指定版本回滚目标来源）
