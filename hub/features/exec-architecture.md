@@ -71,6 +71,10 @@ ConfigMap 不存在 → 用内置默认形状（与 chart 默认模板等价）�
 ### 2.4 目标侧执行
 
 - **kubernetes**：容器内以 kubeconfig 连目标集群，逐 task 建一次性 task Job（`task.Image` 为主容器，用目标资源）。目标集群不出现任何平台 CRD/CR。
+- **目标集群 RBAC**：两类身份，平台都**不代为授权**。
+  - **exec 身份**（kubeconfig 自带）：需要 job 命名空间内 `namespaces` 的 get/create、`serviceaccounts` 的 get/create、`configmaps`（`sdp-hub-ca`）的 get/create；缺权限时 launch 失败并在 run message 中指明 verb / resource / namespace。
+  - **task ServiceAccount**（`execJob.serviceAccountName`，默认空 = 命名空间 default SA）：exec 只创建 SA 本身，**Role / RoleBinding 由目标集群管理员预置**。Release 任务以该 SA 在 `releaseSpec.targetNamespace` 执行 `helm upgrade --install`，需 `secrets` / `configmaps` / `services` / `serviceaccounts` / `persistentvolumeclaims` / `pods`、`apps/deployments` / `statefulsets`、`batch/jobs`、`networking.k8s.io/ingresses` 的 create / list（chart 用到 CRD 时另授）。
+  - **预检**：launch 前以 exec 身份对该 SA 发 `SubjectAccessReview`，逐规则检查上述 create / list；任一被拒即 launch 失败，错误指明 SA、verb、resource、namespace。exec 身份无权创建 review 时预检跳过（不阻塞），task Job 内的 Forbidden 照常上报。
 - **vm**：容器内 ssh 到目标机执行 shell 脚本，退出码 0 = 成功、非 0 = 失败。目标机缺工具即失败，平台不补全。
 
 ### 2.5 回调
@@ -140,6 +144,7 @@ canary / stable 工作负载由用户的 release task Job 部署，hub **只观�
 | E4 | resume / retry 不重复副作用 | `ResumeFrom` 携已成功集，容器跳过 |
 | E5 | 一个 rollout 的 Advance 与 Control 不交错 | Controller 单 goroutine 串行 |
 | E6 | 目标环境零平台对象 | 执行体不装 CRD、不建 CR（k8s 路径只建 task Job） |
+| E7 | 平台不在目标集群授予权限 | exec 只自愈 namespace / SA / CA ConfigMap 对象本身，从不创建 Role / RoleBinding；task SA 的权限由目标集群管理员授予，exec 以 SubjectAccessReview 预检并诊断 |
 
 ## 6. 验证 gate
 
