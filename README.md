@@ -11,11 +11,12 @@
 | `software-distribution-platform-console`  | <https://github.com/rouroumaibing/software-distribution-platform-console> | 前端控制台（Vue3 + Pinia + Vue Router + OIDC/Keycloak） | 本库 `console/` |
 | `software-distribution-platform-hub`      | <https://github.com/rouroumaibing/software-distribution-platform-hub>     | 控制面 / 领域模型 / 数据模型 / API（Go）                      | 本库 `hub/`     |
 | `software-distribution-platform-runner`（**已 Archive**） | <https://github.com/rouroumaibing/software-distribution-platform-runner> | 原执行器仓；exec 闭包已迁入 hub `internal/runner/exec/`，不再独立维护 |
+| `software-distribution-platform-pytest` | <https://github.com/rouroumaibing/software-distribution-platform-pytest> | 部署用例 + E2E 测试（pytest；云上部署入口、`node_pool.yaml` 环境真源） | 部署与运维文档在本库 `shared/`（`BUILD-TOOLCHAIN.md` / `CERTIFICATES.md` / `NETWORKING-GATEWAY.md`） |
 | `software-distribution-platform-docs`（本库） | <https://github.com/rouroumaibing/software-distribution-platform-docs>    | 设计文档单一真相源                                        | ——            |
 | `software-distribution-platform-example`   | <https://github.com/rouroumaibing/software-distribution-platform-example> | 案例库（示例软件构建与部署样例；可经平台发布，也可直接 k8s 部署）          | 独立仓库，本库不纳入    |
 
 - **本库只放设计文档**，不放代码。
-- hub 仓库 `docs/` 根下的 `docs.go` / `swagger.json` / `swagger.yaml` 是 swaggo **自动生成的 API 文档，非设计文档**，仍留在 hub 仓库，不纳入本库。
+- hub 仓库 `swagger/` 下的 `docs.go` / `swagger.json` / `swagger.yaml` 是 swaggo **自动生成的 API 文档，非设计文档**，仍留在 hub 仓库，不纳入本库（`make swagger-sync` 生成）。
 - 设计文档的修改只在本库进行；各代码仓库的 `docs/design/` 仅保留指针指回本仓库、不再承载内容（单一真相源原则，防止双源漂移）。
 
 ## 2. 代码库级别关联（Directory ↔ Repository）
