@@ -1265,7 +1265,7 @@ const TARGET_KINDS = [
   ['host', '主机（非容器）', '物理机 / VM / 裸金属 / 归档机：无 K8s，执行底座是"目标主机上的一条命令"'],
 ];
 /* 接入通道（正交维度二）—— 按目标类型收窄；host 只有 ssh 一条 */
-const CHANNELS = { k8s:['agent','kubeconfig'], host:['ssh'] };
+const CHANNELS = { k8s:['kubeconfig'], host:['ssh'] };
 /* 每条通道的"事实卡"：谁发起 / 凭据归谁 / 执行载体 / 工作区 / 隔离边界。
    新架构（PLANS #41）：agent 通道已退役，exec 唯一通道下 hub 底座 Job 出站连目标侧执行；
    k8s 在目标集群建一次性 task Job，vm ssh 到目标机跑脚本。agent 行保留仅为遗留 UI 兼容，随 runner 下线清理。 */
@@ -1278,7 +1278,7 @@ const CHANNEL_INFO = {
                 carrier:'目标主机上的进程 / 脚本', work:'目标主机临时目录',   guard:'SSH 账号即边界（无 RBAC）' },
 };
 /* ACC_MODES = [通道, 显示名, 一句话说明]，供既有渲染循环复用 */
-const ACC_MODES = ['agent','kubeconfig','ssh'].map(k=>{
+const ACC_MODES = ['kubeconfig','ssh'].map(k=>{
   const c = CHANNEL_INFO[k];
   return [k, c.label, c.by + ' · 凭据：' + c.cred];
 });
@@ -1650,7 +1650,7 @@ function pageEnv(){
    需要按选择重渲染的（认证方式）额外带 data-env-rerender。 */
 function envDetailHtml(env, m){
   const kind = env.targetKind || 'k8s';
-  const mode = ACC_MODES.find(x=>x[0]===(env.access||'agent')) || ACC_MODES[0];
+  const mode = ACC_MODES.find(x=>x[0]===(env.access||'kubeconfig')) || ACC_MODES[0];
   const grp  = (m.groups.find(g=>g.envs.some(e=>e.name===env.name))||{}).name || '';
   const kindSeg = `<span class="seg">${TARGET_KINDS.map(([k,l])=>`<button class="${kind===k?'on':''}" data-act="env-kind" data-kind="${k}" title="${esc(l)}">${l}</button>`).join('')}</span>`;
   const chanSeg = `<span class="seg">${channelsFor(kind).map(([k,l])=>`<button class="${env.access===k?'on':''}" data-act="env-access" data-mode="${k}" title="${esc(l)}">${l}</button>`).join('')}</span>`;
@@ -2806,6 +2806,8 @@ function envWizardAct(a, el){
       w.targetKind = k;
       /* 目标类型收窄通道：host 只有 ssh */
       if(!channelsFor(k).some(x=>x[0]===w.access)) w.access = channelsFor(k)[0][0];
+      /* 候选目标集随目标类型变化，已选项可能已不在集合内 */
+      w.targetId = '';
     }
     renderEnvWizard(); return;
   }
@@ -2819,16 +2821,14 @@ function envWizardAct(a, el){
       const g = envModel(S.comp).groups.find(x=>x.name===w.group);
       if(g && g.envs.find(e=>e.name===w.name)){ toast('该分组下已有同名环境', true); return; }
     }
-    if(w.step===2 && w.access==='agent' && !w.targetId){
-      toast('请选择平台注册目标；未装 Agent 的目标请改走「外部目标直连」', true); return;
+    if(w.step===2 && !w.targetId){
+      toast('请选择目标（集群 / 主机）', true); return;
     }
     w.step = Math.min(3, w.step+1); renderEnvWizard(); return;
   }
   if(a==='create'){
     /* 最小必填校验（凭据细节允许创建后再补） */
-    if(w.access==='agent'){
-      if(!w.targetId){ toast('请选择目标', true); return; }
-    }
+    if(!w.targetId){ toast('请选择目标（集群 / 主机）', true); return; }
     if(w.access==='kubeconfig'){
       if(w.kubeSource==='ref' && !w.credRef){ toast('请选择 kubeconfig 凭据', true); return; }
       if(w.kubeSource==='paste' && !(w.kubeconfig||'').trim()){ toast('请粘贴 kubeconfig 内容', true); return; }
@@ -2840,9 +2840,8 @@ function envWizardAct(a, el){
     if(w.access!=='ssh' && !(w.ns||'').trim()){ toast('请填写命名空间', true); return; }
     const g = envModel(S.comp).groups.find(x=>x.name===w.group);
     if(!g){ toast('分组不存在', true); return; }
-    const e = { name:w.name, envType:w.envType, targetKind:w.targetKind, access:w.access, targetId:'', ns:'',
+    const e = { name:w.name, envType:w.envType, targetKind:w.targetKind, access:w.access, targetId:w.targetId, ns:'',
                 status:'unknown', lastTest:'—', check:null, kube:blankKube(), ssh:blankSsh() };
-    if(w.access==='agent'){ e.targetId = w.targetId; e.ns = w.ns.trim(); }
     if(w.access==='kubeconfig'){
       e.ns = w.ns.trim(); e.kube.source = w.kubeSource;
       if(w.kubeSource==='ref') e.kube.credRef = w.credRef;
@@ -2869,7 +2868,7 @@ function chanTag(e){ return (KIND_SHORT[(e&&e.targetKind)||'k8s']||'K8s') + '·'
    agent 与两条直连通道的本质差别只有"连接方向 + 凭据归属"两处，其余是同构的；
    host 则连执行载体与隔离边界都换了（无 Job、无 RBAC）——这正是它必须单列一条通道的原因。 */
 function channelCard(env){
-  const c = CHANNEL_INFO[(env&&env.access)||'agent'] || CHANNEL_INFO.agent;
+  const c = CHANNEL_INFO[(env&&env.access)||'kubeconfig'] || CHANNEL_INFO.kubeconfig;
   const rows = [['谁发起连接', c.by], ['凭据归属', c.cred], ['执行载体', c.carrier], ['工作区', c.work], ['隔离边界', c.guard]];
   return `<div class="infobar" style="margin-bottom:14px">
       <div class="infobar-h">通道说明 · <span class="mono">${esc((env||{}).access||'agent')}</span>${env&&env.access==='ssh'?'（主机目标的唯一通道）':''}</div>
@@ -3187,15 +3186,13 @@ function envWizardHtml(w){
     <div class="field"><label>接入通道 <span class="mono">access</span></label>
       <span class="seg">${channelsFor(kind).map(([k,l])=>`<button class="${w.access===k?'on':''}" data-wiz="access" data-mode="${k}">${l}</button>`).join('')}</span>
       <div class="hint" style="margin-top:7px">${(ACC_MODES.find(x=>x[0]===w.access)||ACC_MODES[0])[2]}</div></div>
+    <div class="field"><label>目标（集群 / 主机）<span class="mono">targetId</span> *</label>
+      <select class="input" data-wizf="targetId"><option value="">— 请选择 —</option>${(kind==='host'?HOSTS:K8S_TARGETS).map(t=>`<option value="${t.id}" ${w.targetId===t.id?'selected':''}>${esc(t.name)} · ${esc(t.vendor)}/${esc(t.region)} · ${t.status==='online'?'在线':'离线'}</option>`).join('')}</select>
+      <div class="hint" style="margin-top:7px">环境始终锚定到一个目标（hub 列 not null）；接入通道只决定 hub 如何够到它，不改变目标归属。</div></div>
     ${channelCard({access:w.access})}
     <div class="hint">目标与通道可在创建后于环境详情页修改（改目标类型会按类型收窄通道）。</div>`;
   let s2 = '';
-  if(w.access==='agent'){
-    const opts = K8S_TARGETS.filter(c=>c.mode==='agent').map(c=>`<option value="${c.id}" ${w.targetId===c.id?'selected':''}>${esc(c.name)} · ${esc(c.vendor)}/${esc(c.region)} · ${c.status==='online'?'在线':'离线'}</option>`).join('');
-    s2 = `<div class="field"><label>平台注册目标</label><select class="input" data-wizf="targetId"><option value="">— 请选择 —</option>${opts}</select></div>
-      <div class="field"><label>命名空间 namespace</label><input class="input mono" data-wizf="ns" value="${esc(w.ns)}" placeholder="{org}-{component}-{env}" /></div>
-      <div class="infobar"><div class="infobar-b">Agent 出站回连 hub，<b>无需 kubeconfig / kube-apiserver 地址</b>。</div></div>`;
-  } else if(w.access==='kubeconfig'){
+  if(w.access==='kubeconfig'){
     const seg2 = `<span class="seg">${[['ref','引用凭据'],['paste','粘贴 kubeconfig']]
       .map(([s,l])=>`<button class="${w.kubeSource===s?'on':''}" data-wiz="kubesrc" data-src="${s}">${l}</button>`).join('')}</span>`;
     const body = w.kubeSource==='ref'
