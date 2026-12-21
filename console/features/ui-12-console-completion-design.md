@@ -25,14 +25,18 @@
 
 ## 第一期（P0）：生产发布可控
 
-### §4.1 配置版本历史与 diff
+### §4.1 环境配置编辑、版本历史与 diff
 
-- **入口**：组件详情「配置」Tab 右侧工具栏「历史」按钮（不新增左栏项）。
-- **关键交互**：右滑抽屉列版本（版本号/保存人/时间/变更摘要/关联运行）；选两版进 diff（左右对比、行级高亮、仅看变更）；每版「回滚到此版本」生成新版本（不覆盖）；保存弹轻量对话框（变更说明必填，生产环境强制）；YAML 编辑器对 `password/token/secret/key` 提示引导改用凭据引用。
-- **权限矩阵**：查看 `config:config:read`（viewer+）；保存/回滚 `config:config:update`（editor/admin）。无权限 → 列表 403 态 / 按钮禁用+tooltip `config:config:update`。
-- **五态**：引用 `CONSOLE-FRONTEND-FIVES-STATES` §2（配置版本抽屉列表、diff 视图覆盖五态）。特殊态：生产保存未填说明 → 字段校验拦截（非 403）。
-- **后端契约**：[ui-09 附 A 补充 N-36](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/features/ui-09-backend-deps-api-contract.md) §4.1（配置版本化层 net-new：`ComponentConfigHistory` 已存在 key 级 append log，缺整环境快照版本 + `comment` + 两版整配置 diff + 回滚生成新版本）。
-- **决策挂钩**：#2（版本组件共用 UI 层、分离数据层）。
+- **模型**：组件配置 = **每环境一份 values 文档**，由三部分组成：组件级 chart 默认值（最新成功构建包的 `values.yaml`，所有环境共用）⊕ 环境显式覆盖（`overrides`）⊕ secret 引用（`secretRefs`，值在目标集群 Secret，不进 values）。部署消费 merged 文档；覆盖里删键 = 恢复默认，写 `null` = 显式移除子树。
+- **入口**：组件详情「配置」Tab（不新增左栏项）。顶部环境选择器锁定当前环境；工具栏：筛选键路径 / 只看已覆盖·失效 / 导入 / 导出 / 版本历史 / 新增键 / 保存。
+- **编辑形态——可编辑键表是单一真相源**：行集合 = chart 默认叶子 ∪ 覆盖叶子 ∪ secret 引用键（只按 merged 扁平化会静默隐藏 secret 键；只按 overrides 则看不到可覆盖的 chart 键）。列：键（按深度缩进）/ 默认值（chart，灰显）/ 类型（从默认值推断，可改：string · number · boolean · list · null）/ 覆盖值（空 = 用默认）/ 状态（已覆盖 · 新增 · 失效 · secret）/ 操作（清除覆盖 · 移除 secret 引用）。**类型列驱动保存转换**：number 默认的键输入 `"3"` 存为 `3`，string 默认的键输入 `"2.0"` 保持字符串（镜像 tag 不被 YAML 读成数字）。
+- **导入 / 导出**：导入 = 解析 values YAML 后**填进键表的输入列**（同名键以导入为准），不直写后端，核对后保存才生效；导出 = 当前覆盖集的 YAML，每键行尾注释 chart 默认值，字符串值按 JSON 规则加引号保证往返类型不变。
+- **版本历史**：右滑抽屉列版本（版本号/说明/操作人/时间，当前版标记）；单版详情按叶子平铺显示 merged 视图（secret 只显示引用）；选两版出**键级 diff**（新增/删除/修改）；旧版「载入到编辑器」= 取该版 `overrides` 填入键表并标记未保存，**不是服务端回滚**——用户核对后保存才追加新版本，历史只追加不改写。
+- **去重语义**：保存的覆盖集 + secretRefs 与最新版语义相同时不追加版本（后端按解码后的文档比对，与存储层的 JSON 渲染形态无关）。
+- **权限矩阵**：查看 `config:config:read`（viewer+）；保存 `config:config:update`（editor/admin）。无权限 → 列表 403 态 / 按钮禁用+tooltip `config:config:update`。
+- **五态**：引用 `CONSOLE-FRONTEND-FIVES-STATES` §2（键表、版本抽屉列表、diff 视图覆盖五态）。特殊态：无环境 → 空态引导去「环境」页签创建；chart 尚未构建 → 键表仍可用（「新增键」/「导入」），默认值列在首次成功构建后出现；类型转换失败（number 列输入非数字）→ 字段校验拦截。
+- **后端契约**（已落地，hub #74）：`GET/PUT /components/:id/env-configs/:envId`（生效视图 / 整文档替换覆盖集并追加版本）、`GET …/versions`（版本行）、`GET …/versions/:v`（钉住单版）、`GET …/diff?from&to`（键级 diff，含 `identical`）、`GET /components/:id/chart-values`（组件级 chart 默认值）。数据模型见 `shared/DATA-MODEL.md` §10.8 / §10.9。旧的 key 级 `/configs` 与 `config-versions` 端点已退役。
+- **决策挂钩**：#2（版本组件共用 UI 层、分离数据层）；落地记录见 [ui-11 附 N-38](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/features/ui-11-implementation-records.md)。
 
 ### §4.2 版本作为一等对象，支持指定版本回滚
 

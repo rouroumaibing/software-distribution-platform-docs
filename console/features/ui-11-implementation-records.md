@@ -388,3 +388,14 @@ pnpm test（7 个 smoke 脚本）                   ✅ 全过
 
 1. **左栏显性化**：全部管理域提升为左栏实项（工作台 / 权限与审计 / 接入与环境 / 平台运维四组）；`activePath` 收拢归宿映射退役（前缀命中自身）；`contract-lib.mjs` 的 `NAV_ROUTE_TO_GROUP` 与原型 `NAV_GROUPS` 同步。条目表现状见 [ui-03 §5.1](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/features/ui-03-information-architecture.md)。
 2. **门禁**：hub go build/vet/test + gofmt 全绿；console `pnpm contract:check` PASS；vue-tsc / build 与全量 smoke 结果见该轮提交记录。
+
+## 附 N-38 · 环境配置键表页落地（2026-12-21）
+
+按 ui-12 §4.1 落地「环境配置编辑、版本历史与 diff」（hub + console + docs 三仓同步）：
+
+1. **hub 端点**：`component_env_configs` 表 + `/api/v1/components/{id}/env-configs/{envId}` 五端点（get / save / versions / version / diff）；save 走 chart 默认值合并 + 键白名单校验，save 时同值不建新版本。
+2. **hub 去重修复**：`overrides` / `secret_refs` 为 jsonb 列，PG 回读时重排键序并加空格，原字节比对永不命中；改为解码后语义比对（`sameValuesDoc`）。回归测试钉 PG（`COMPONENT_ENV_CONFIG_TEST_DSN`），sqlite 路径不覆盖此缺陷。
+3. **console 键表页**：`ConfigTab.vue` 键表单一真相源（默认值（chart）/ 类型 / 覆盖值 / 状态 / 操作）+ 工具栏（筛选 / 只看已覆盖 / 覆盖数 / 覆盖率 / 未保存标记）；`ConfigVersionDrawer.vue` 三视图（版本列表 / 版本详情 / 版本对比）；`valuesdoc.ts` + `valuesio.ts` 承担 YAML/JSON 导入导出。
+4. **原型**：`CONSOLE-UI-prototype.html` 配置页同步为键表形态（CHART_DEFAULTS / overridesOf / cfgInputs / cfgRows / cfgDiff），版本抽屉支持勾选对比与「载入到编辑器」；jsdom 无头冒烟 39 checks 全部通过。
+5. **门禁**：hub gofmt / go build / vet / test 全绿（含 PG dedup 回归）；console typecheck / lint / test / build 全绿（valuesdoc 15 + valuesio 9 = 24 smoke）；三仓 CI success。
+6. **遗留**：`VarsTab.vue` / `TriggerRunDialog.vue` 仍调用已退役的 `/configs` 端点，待迁移。

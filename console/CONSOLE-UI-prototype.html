@@ -16,7 +16,7 @@
   3) 服务树独立页(/catalog)：懒加载(展开才请求子层) + 服务端搜索 + 虚拟滚动(≥200 节点) + master-detail；
      新建/删除为"功能型"(非示意)：根级「＋ 新建 Org」+ 节点 hover「＋」真落库(org→service→component)；
      删除不走树内联图标，统一在右侧详情面板(输入名称二次确认 + 后端 verdict 真校验，通过才移除)；编辑文案按节点类型(Org/Service/组件)  ✔
-  4) 组件详情 Tab：11 个扁平 Tab = 概览/配置/流水线/运行/发布/制品/环境/权限/审计/日志/变量与密钥（对齐真实实现 ComponentDetailView.vue:31-43；无"交付"分组，流水线/运行/发布已提升为顶级，审计为新增）；配置=左侧环境选择+右侧 YAML(导入/导出/编辑/保存)；环境=左侧环境树(叶子带「目标类型·通道」角标)+右侧对接面板(目标类型 targetKind × 接入通道 access)+连接测试；
+  4) 组件详情 Tab：11 个扁平 Tab = 概览/配置/流水线/运行/发布/制品/环境/权限/审计/日志/变量与密钥（对齐真实实现 ComponentDetailView.vue:31-43；无"交付"分组，流水线/运行/发布已提升为顶级，审计为新增）；配置=左侧环境选择+右侧可编辑键表(键/默认值/类型/覆盖值/状态；导入填充键表、导出带默认值注释；版本历史支持两版键级 diff 与载入旧版)；环境=左侧环境树(叶子带「目标类型·通道」角标)+右侧对接面板(目标类型 targetKind × 接入通道 access)+连接测试；
      删除入口：分组**仅当为空**时在树内「＋」右侧露出「－」删除分组（非空分组无删除入口）；环境删除在右侧详情面板**右上角「删除」**；两者均走强确认 + 后端 verdict；
      环境展示与服务树**同一套树行(.tnode/.tree)**：分组=父节点(chev 折叠 + hover「＋」新建环境)，环境=叶子子节点(状态 dot + 「目标类型·通道」角标)；配置页左侧环境选择复用同一棵树(SSOT)  ✔
   5) 流水线 CRUD：新建入口 + 列表(运行/编辑/删除，列表仅存在于组件详情·交付·流水线) + 编辑器工具条(保存/触发/删除) + 删除强确认(后端 verdict)  ✔
@@ -376,6 +376,11 @@ a{color:var(--accent);text-decoration:none;cursor:pointer}
 .dot.succeeded{background:var(--succ-fg)} .dot.paused{background:var(--warn-fg)} .dot.unknown{background:var(--pend-fg)}
 .yaml-wrap{flex:1;min-width:0;background:var(--surface);border:1px solid var(--hairline);border-radius:var(--radius);display:flex;flex-direction:column;overflow:hidden}
 .yaml-editor{width:100%;min-height:440px;border:none;outline:none;resize:vertical;padding:14px;font:13px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--text);background:var(--surface-2);box-sizing:border-box}
+/* 配置键表（配置页）：meta 行 + 可编辑表格；类型列为下拉，覆盖值为输入框 */
+.cfg-meta{display:flex;flex-wrap:wrap;gap:16px;align-items:center;padding:8px 14px;font-size:12px;color:var(--text-sub);border-bottom:1px solid var(--hairline)}
+.cfg-table td,.cfg-table th{vertical-align:middle;padding:7px 10px}
+.cfg-table .hint{font-size:12px}
+.cfg-kind{width:auto;padding:2px 6px;font-size:12px;border:1px solid var(--hairline);border-radius:6px;background:var(--surface);color:var(--text);font-family:inherit}
 /* 环境树 = 与服务树同一套树行（.tnode / .tree），分组是父节点、环境是叶子子节点 */
 .env-tree .tnode,.env-list .tnode{padding:5px 8px;font-size:13px}
 .env-tree .tnode .tlabel,.env-list .tnode .tlabel{overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:0}
@@ -1141,8 +1146,8 @@ const ComponentAPI = {
   },
   /* GET /api/component/:uuid/environments */
   environments(uuid){ return allEnvs(envModel(compLabel(uuid))); },
-  /* GET /api/component/:uuid/parameters/:environment_id */
-  parameter(uuid, envId){ return { componentId:uuid, environmentId:envId, yaml: yamlOf(compLabel(uuid), envId) }; },
+  /* GET /components/:id/env-configs/:envId —— 触发运行时的 ${KEY} 参数预置取该环境最新版覆盖集（扁平化点路径） */
+  parameter(uuid, envId){ return { componentId:uuid, environmentId:envId, overrides: Object.assign({}, overridesOf(compLabel(uuid), envId)) }; },
   /* GET /components/:componentId/artifacts —— 制品库（按组件 uuid 作用域；下载 = 统一入口 GET /artifacts/:id/download 跟随响应（S3 后端 302 预签名 URL / 文件系统后端 hub 流式回传），console 以 blob 接收本地导出；删除需 artifact:delete） */
   artifacts(uuid){ return (ARTIFACTS[compLabel(uuid)]||[]).slice(); },
   /* GET /components/:componentId/role-bindings —— 组件级权限（component_role_bindings，四种角色见 §7.9） */
@@ -1464,14 +1469,65 @@ function envModel(comp){
   }
   return ENV[comp];
 }
-function defaultYaml(comp, env){
-  return `# ${comp} · ${env}\nreplicaCount: 3\nimage:\n  repository: localhost:5000/toolchain/go\n  tag: "1.22"\nresources:\n  requests:\n    cpu: 100m\n    memory: 128Mi\n  limits:\n    cpu: 500m\n    memory: 256Mi\n`;
+/* ---- 配置数据模型：每环境一份 values 文档 = chart 默认值 ⊕ 环境覆盖 ----
+   CHART_DEFAULTS  = 组件当前构建包 values.yaml 的叶子（组件级，所有环境共用）。
+   overridesOf(env)= 该环境显式设置的键（envModel(comp).ov[env]）。覆盖列留空 = 用默认值；
+   保存只提交覆盖集（PUT /components/:id/env-configs/:envId），hub 追加新版本。
+   secret 不进 values：secretRefs 以引用形式登记（值在目标集群 Secret 里），键表只显示引用。
+   键表是单一真相源：行集合 = chart 默认叶子 ∪ 覆盖叶子 ∪ secret 引用键——
+   只按 merged 扁平化会把 secret 键静默隐藏，只按 overrides 则看不到可覆盖的 chart 键。 */
+const CHART_DEFAULTS = {
+  'replicaCount': 3, 'image.repository': 'localhost:5000/toolchain/go', 'image.tag': '1.22',
+  'resources.requests.cpu': '100m', 'resources.requests.memory': '128Mi',
+  'resources.limits.cpu': '500m', 'resources.limits.memory': '256Mi',
+};
+const SECRET_REFS = { 'db.password': { ref:'cred-db-main', secret:'sdp-db', key:'password' } };
+function defaultKindOf(v){
+  if(v===null) return 'null';
+  if(Array.isArray(v)) return 'list';
+  if(typeof v==='number') return 'number';
+  if(typeof v==='boolean') return 'boolean';
+  return 'string';
 }
-function yamlOf(comp, env){
+function overridesOf(comp, env){
   const m = envModel(comp);
-  if(!m.yaml[env]) m.yaml[env] = defaultYaml(comp, env);
-  return m.yaml[env];
+  if(!m.ov) m.ov = {};
+  if(!m.ov[env]){
+    m.ov[env] = {};
+    if(env.indexOf('prod')>=0){ m.ov[env]['replicaCount']=5; m.ov[env]['image.tag']='1.22-prod'; }
+    else if(env.indexOf('test')>=0){ m.ov[env]['replicaCount']=1; }
+    /* mock：一条覆盖了但 chart 已不存在的键（chart 升级后 pullPolicy 被移除），用于演示「失效」状态 */
+    m.ov[env]['image.pullPolicy']='Always';
+  }
+  return m.ov[env];
 }
+/* 输入态：path -> {raw, kind}；用户正在编辑但尚未保存的值（dirty 时显示「有未保存修改」）。 */
+function cfgInputs(comp, env){
+  const m = envModel(comp);
+  if(!m.cfgIn) m.cfgIn = {};
+  const k = comp+'|'+env;
+  if(!m.cfgIn[k]){ m.cfgIn[k] = {}; for(const p in overridesOf(comp,env)) m.cfgIn[k][p] = { raw:String(overridesOf(comp,env)[p]), kind:defaultKindOf(overridesOf(comp,env)[p]) }; }
+  return m.cfgIn[k];
+}
+/* 键表行：按路径字典序排列，父子自然相邻；depth 用于缩进。 */
+function cfgRows(comp, env){
+  const ov = overridesOf(comp, env), inputs = cfgInputs(comp, env);
+  const paths = [...new Set([...Object.keys(CHART_DEFAULTS), ...Object.keys(ov), ...Object.keys(SECRET_REFS), ...Object.keys(inputs)])].sort();
+  return paths.map(p=>{
+    const hasDef = Object.prototype.hasOwnProperty.call(CHART_DEFAULTS, p);
+    const inEdit = Object.prototype.hasOwnProperty.call(inputs, p);
+    const dv = hasDef ? CHART_DEFAULTS[p] : undefined;
+    const raw = inEdit ? inputs[p].raw : (ov[p]!==undefined ? String(ov[p]) : '');
+    const kind = inEdit ? inputs[p].kind : (ov[p]!==undefined ? defaultKindOf(ov[p]) : (hasDef ? defaultKindOf(dv) : 'string'));
+    const sec = SECRET_REFS[p];
+    return { path:p, depth:p.split('.').length-1, leaf:p.split('.').pop(), hasDef, dv, raw, kind,
+      overridden: Object.prototype.hasOwnProperty.call(ov,p), editing: inEdit && raw!=='',
+      isNew: p==='resources.limits.memory',            /* mock：chart 新增、用户未覆盖的键 */
+      isStale: p==='image.pullPolicy',                  /* mock：覆盖了但 chart 已不存在的键 */
+      isSecret: !!sec, secret: sec };
+  });
+}
+function fmtLeaf(v){ return v===undefined ? '—' : v===null ? 'null' : Array.isArray(v) ? v.join(',') : String(v); }
 function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function allEnvs(m){ const out=[]; m.groups.forEach(g=>g.envs.forEach(e=>out.push(e))); return out; }
 function findEnv(m, name){ for(const g of m.groups){ const e=g.envs.find(x=>x.name===name); if(e) return e; } return null; }
@@ -1513,19 +1569,60 @@ function pageConfigure(){
     <div class="env-list-h">环境（${S.comp}）</div>
     ${envTreeRows(m)}
   </div>`;
-  const editing = S.envEdit;
+  const rows = cfgRows(S.comp, S.envName);
+  const inputs = cfgInputs(S.comp, S.envName);
+  const dirty = Object.keys(inputs).some(p => inputs[p].raw !== (overridesOf(S.comp,S.envName)[p]!==undefined ? String(overridesOf(S.comp,S.envName)[p]) : ''));
+  const nOver = rows.filter(r=>r.overridden).length, nSec = rows.filter(r=>r.isSecret).length, nNew = rows.filter(r=>r.isNew).length, nStale = rows.filter(r=>r.isStale).length;
+  const q = (S.cfgFilter||'').toLowerCase();
+  const shown = rows.filter(r => (!S.cfgOnlyOverridden || r.overridden || r.isSecret || r.isStale) && (!q || r.path.toLowerCase().includes(q)));
+  const KINDS = ['string','number','boolean','list','null'];
+  const body = shown.map(r=>{
+    const pad = `padding-left:${8+r.depth*16}px`;
+    const input = r.isSecret
+      ? `<span class="chip">🔒 ${esc(r.secret.secret)} / ${esc(r.secret.key)}</span>`
+      : `<input class="input mono cfg-ov" style="padding:5px 8px;font-size:12.5px" data-cfg-path="${esc(r.path)}" value="${esc(r.raw)}" placeholder="${r.hasDef?('默认：'+fmtLeaf(r.dv)):'（无默认）'}">`;
+    const kindSel = r.isSecret ? '' : `<select class="cfg-kind" data-cfg-path="${esc(r.path)}">${KINDS.map(k=>`<option ${k===r.kind?'selected':''}>${k}</option>`).join('')}</select>`;
+    return `<tr>
+      <td class="mono" style="${pad}"><b>${esc(r.leaf)}</b></td>
+      <td class="mono" style="color:var(--text-sub)">${esc(fmtLeaf(r.dv))}</td>
+      <td>${kindSel}</td>
+      <td>${input}</td>
+      <td style="white-space:nowrap">
+        ${r.isSecret?'<span class="badge b-pend">secret</span>':''}
+        ${r.overridden?'<span class="badge b-run">已覆盖</span>':''}
+        ${r.isNew?'<span class="badge b-warn" title="chart 自上次保存后新增的键，当前使用默认值">新增</span>':''}
+        ${r.isStale?'<span class="badge b-fail" title="覆盖的键在当前 chart 中已不存在">失效</span>':''}
+        ${!r.overridden&&!r.isSecret&&!r.isNew&&!r.isStale?'<span class="hint">默认</span>':''}
+      </td>
+      <td style="white-space:nowrap">${r.isSecret?'<button class="link" data-act="cfg-unsecret" data-path="'+esc(r.path)+'">移除引用</button>':(inputs[r.path]?'<button class="link" data-act="cfg-clear" data-path="'+esc(r.path)+'">清除覆盖</button>':'')}</td>
+    </tr>`;
+  }).join('');
   const right = `<div class="yaml-wrap">
     <div class="toolbar2">
-      <div class="title">${S.envName||'—'} · values.yaml</div>
+      <div class="title">${S.envName||'—'} · 配置</div>
+      <input class="input" style="width:180px;padding:5px 9px;font-size:12.5px" placeholder="筛选键路径" value="${esc(S.cfgFilter||'')}" data-cfg-filter>
+      <label class="hint" style="display:flex;gap:5px;align-items:center;cursor:pointer"><input type="checkbox" data-cfg-only-overridden ${S.cfgOnlyOverridden?'checked':''}>只看已覆盖/失效</label>
       <div class="spacer"></div>
-      <button class="btn btn-ghost btn-sm" data-act="yaml-import">导入</button>
-      <button class="btn btn-ghost btn-sm" data-act="yaml-export">导出</button>
-      <button class="btn btn-ghost btn-sm" data-act="cfg-version" title="配置版本历史（整环境快照 + diff + 回滚）">⟳ 版本历史</button>
-      ${editing
-        ? `<button class="btn btn-ghost btn-sm" data-act="yaml-cancel">取消</button><button class="btn btn-primary btn-sm" data-act="yaml-save">保存</button>`
-        : `<button class="btn btn-ghost btn-sm" data-act="yaml-edit">编辑</button>`}
+      <button class="btn btn-ghost btn-sm" data-act="cfg-import">导入</button>
+      <button class="btn btn-ghost btn-sm" data-act="cfg-export">导出</button>
+      <button class="btn btn-ghost btn-sm" data-act="cfg-version" title="版本历史 + 两版 diff + 载入旧版到编辑器">⟳ 版本历史</button>
+      <button class="btn btn-ghost btn-sm" data-act="cfg-add">＋ 新增键</button>
+      <button class="btn btn-primary btn-sm" data-act="cfg-save" ${dirty?'':'disabled'}>保存</button>
     </div>
-    <textarea class="yaml-editor mono" data-env-yaml ${editing?'':'readonly'}>${esc(yamlOf(S.comp, S.envName))}</textarea>
+    <div class="cfg-meta">
+      <span>版本 <b>v${configVersionsOf(S.comp, S.envName)[0].v.slice(1)}</b></span>
+      <span>已覆盖 <b>${nOver}</b></span>
+      <span>chart 新增待处理 <b>${nNew}</b></span>
+      ${nStale?`<span style="color:var(--fail-fg)">失效覆盖 <b>${nStale}</b></span>`:''}
+      ${nSec?`<span>secret 引用 <b>${nSec}</b></span>`:''}
+      ${dirty?'<span class="badge b-warn">有未保存修改</span> <button class="link" data-act="cfg-revert">还原</button>':''}
+    </div>
+    <div style="overflow:auto">
+    <table class="table cfg-table">
+      <thead><tr><th>键</th><th>默认值（chart）</th><th>类型</th><th>覆盖值</th><th>状态</th><th></th></tr></thead>
+      <tbody>${body || '<tr><td colspan="6" class="hint" style="padding:12px">没有匹配的键。</td></tr>'}</tbody>
+    </table>
+    </div>
   </div>`;
   return `<div class="config-split">${left}${right}</div>`;
 }
@@ -2374,6 +2471,24 @@ document.getElementById('content').addEventListener('input', (e)=>{
       if(ef.dataset.envRerender!=null) render();
     }
   }
+  /* 配置键表：覆盖值输入框 / 类型下拉 / 筛选框，按 data-cfg-path 写入编辑态；不整体重渲染（保焦点），
+     仅刷新 meta 行的「有未保存修改」与保存按钮可用态。 */
+  const cf=e.target.closest('[data-cfg-filter]'); if(cf){ S.cfgFilter=cf.value; render(); const el=document.querySelector('[data-cfg-filter]'); if(el){ el.focus(); try{ el.setSelectionRange(cf.value.length,cf.value.length); }catch(_){} } return; }
+  const co=e.target.closest('[data-cfg-only-overridden]'); if(co){ S.cfgOnlyOverridden=co.checked; render(); return; }
+  const cp=e.target.closest('[data-cfg-path]');
+  if(cp){
+    const path=cp.dataset.cfgPath, inp=cfgInputs(S.comp, S.envName);
+    /* 首次编辑某行时，类型沿用该行已推断的 kind（chart 默认值类型 → 覆盖值类型），而不是回落 string；
+       否则 replicaCount（chart 默认 3，number）第一次输入就会被当成字符串保存。 */
+    const rowKind = (cfgRows(S.comp, S.envName).find(r=>r.path===path)||{}).kind || 'string';
+    if(cp.classList.contains('cfg-kind')){ (inp[path]||(inp[path]={raw:'',kind:rowKind})).kind=cp.value; }
+    else { (inp[path]||(inp[path]={raw:'',kind:rowKind})).raw=cp.value; }
+    const dirty=Object.keys(inp).some(p=>inp[p].raw!=='' || Object.prototype.hasOwnProperty.call(overridesOf(S.comp,S.envName),p));
+    const meta=document.querySelector('.cfg-meta');
+    if(meta && !meta.querySelector('.b-warn')){ const b=document.createElement('span'); b.className='badge b-warn'; b.textContent='有未保存修改'; meta.appendChild(b); }
+    const sb=document.querySelector('[data-act="cfg-save"]'); if(sb && dirty) sb.removeAttribute('disabled');
+    return;
+  }
   const sn=e.target.closest('[data-stage-name]');
   if(sn){ S.editorStages[+sn.dataset.stageName].name=e.target.value; S.editorDirty=true; }
   const tf=e.target.closest('[data-task-field]');
@@ -2416,23 +2531,43 @@ document.getElementById('content').addEventListener('click', (e)=>{
   else if(a==='del-pl') delPipeline(name||S.editorName);
   else if(a==='back-pl') backFromEditor();
   else if(a==='save-pl'){ savePipelineDraft(); openRequestModal(); }
-  else if(a==='sel-env'){ S.envName=name; const g=envModel(S.comp).groups.find(x=>x.envs.some(e=>e.name===name)); if(g) S.envGroup=g.name; S.envEdit=false; render(); }
+  else if(a==='sel-env'){ S.envName=name; const g=envModel(S.comp).groups.find(x=>x.envs.some(e=>e.name===name)); if(g) S.envGroup=g.name; render(); }
   else if(a==='toggle-group'){ const i=S.collapsedGroups.indexOf(name); if(i>=0) S.collapsedGroups.splice(i,1); else S.collapsedGroups.push(name); render(); }
   else if(a==='sel-group'){ S.envGroup=name; const ci=S.collapsedGroups.indexOf(name); if(ci>=0) S.collapsedGroups.splice(ci,1); const g=envModel(S.comp).groups.find(x=>x.name===name); if(g&&g.envs[0]) S.envName=g.envs[0].name; render(); }
-  else if(a==='yaml-edit'){ S.envEdit=true; render(); }
-  else if(a==='yaml-cancel'){ S.envEdit=false; render(); }
-  else if(a==='yaml-save'){ openReasonModal('保存配置 · '+S.comp+' / '+S.envName, reason=>{
-      const ta=document.querySelector('[data-env-yaml]'); if(ta) envModel(S.comp).yaml[S.envName]=ta.value;
-      S.envEdit=false;
-      const vs=configVersionsOf(S.comp, S.envName);
-      const maxN=Math.max(0,...vs.map(x=>parseInt((x.v||'v0').slice(1),10)||0));
-      const nv='v'+(maxN+1);
-      const full=String(envModel(S.comp).yaml[S.envName]||'');
-      vs.unshift({v:nv, at:'刚刚', who:'张三', note:reason, changed:0, full, preview: full.split('\n').slice(0,6).map(l=>'<div>'+esc(l)+'</div>').join('')});
+  /* —— 配置键表：输入即进编辑态，保存时按类型列转换后组装覆盖集 —— */
+  else if(a==='cfg-save'){ openReasonModal('保存配置 · '+S.comp+' / '+S.envName, reason=>{
+      const inp = cfgInputs(S.comp, S.envName), ov = {};
+      for(const p in inp){
+        const {raw, kind} = inp[p]; if(raw==='') continue;      /* 空输入 = 清除覆盖，用回默认值 */
+        let v = raw;
+        if(kind==='number'){ v = Number(raw); if(raw.trim()==='' || isNaN(v)){ toast('键 '+p+' 不是合法数字', true); return; } }
+        else if(kind==='boolean'){ v = (raw==='true'||raw==='1'); }
+        else if(kind==='list'){ v = raw.split(',').map(x=>x.trim()).filter(Boolean); }
+        else if(kind==='null'){ v = null; }
+        ov[p] = v;
+      }
+      /* hub 去重：与最新版相同的覆盖集不追加版本 */
+      const vs = configVersionsOf(S.comp, S.envName), latest = vs[0].ov;
+      const same = Object.keys(ov).length===Object.keys(latest).length && Object.keys(ov).every(k=>String(ov[k])===String(latest[k]));
+      if(same){ toast('内容与 v'+vs[0].v.slice(1)+' 相同，未生成新版本'); closeModal(); return; }
+      envModel(S.comp).ov[S.envName] = ov; const k=S.comp+'|'+S.envName; delete envModel(S.comp).cfgIn[k];
+      const nv='v'+(vs.length+1);
+      vs.unshift({v:nv, at:'刚刚', who:'张三', note:reason, ov:Object.assign({},ov)});
       audit('张三','config.save', S.comp+' / '+S.envName, '配置保存 · '+reason+' → '+nv);
-      toast('配置已保存（'+S.envName+'）→ 新版本 '+nv); render(); }); }
-  else if(a==='yaml-import'){ openYamlImport(); }
-  else if(a==='yaml-export'){ exportYaml(S.comp, S.envName); }
+      toast('配置已保存（'+S.envName+'）→ 新版本 '+nv); closeModal(); render(); }); }
+  else if(a==='cfg-revert'){ delete envModel(S.comp).cfgIn[S.comp+'|'+S.envName]; render(); }
+  else if(a==='cfg-clear'){ delete cfgInputs(S.comp,S.envName)[act.dataset.path]; render(); }
+  else if(a==='cfg-unsecret'){ toast('已移除 secret 引用 '+act.dataset.path+'（原型 mock）'); render(); }
+  else if(a==='cfg-add'){ openModal(`<h3>新增覆盖键</h3>
+      <div class="field"><label>键路径（点分隔，如 image.tag）</label><input id="cfg-add-path" class="input mono" placeholder="image.tag"></div>
+      <div class="row" style="gap:10px"><div class="field" style="flex:1"><label>类型</label><select id="cfg-add-kind" class="input">${['string','number','boolean','list'].map(k=>`<option>${k}</option>`).join('')}</select></div>
+      <div class="field" style="flex:2"><label>值</label><input id="cfg-add-val" class="input mono"></div></div>
+      <div class="modal-foot"><button class="btn btn-ghost" data-close>取消</button><button class="btn btn-primary" data-ok>加入键表</button></div>`,
+      ()=>{ const p=document.getElementById('cfg-add-path').value.trim(); const v=document.getElementById('cfg-add-val').value; const kind=document.getElementById('cfg-add-kind').value;
+        if(!p||/\s/.test(p)){ toast('键路径不合法', true); return; }
+        cfgInputs(S.comp,S.envName)[p]={raw:v, kind}; toast('已加入键表，保存后生效'); render(); }); }
+  else if(a==='cfg-import'){ openCfgImport(); }
+  else if(a==='cfg-export'){ exportCfg(S.comp, S.envName); }
   else if(a==='add-group'){ openAddGroup(); }
   else if(a==='add-org'){ openAddOrg(); }
   else if(a==='del-group'){ delGroup(name); }
@@ -2578,18 +2713,41 @@ document.getElementById('content').addEventListener('click', (e)=>{
 });
 
 /* 配置导入 / 导出 / 新建分组 / 新建环境 的弹窗与工具 */
-function openYamlImport(){
-  openModal(`<h3>导入 YAML</h3><div class="mb">粘贴 ${S.comp} · ${S.envName} 的 values.yaml 内容：</div>
-    <textarea id="imp-yaml" class="yaml-editor mono" style="min-height:240px">${esc(yamlOf(S.comp, S.envName))}</textarea>
-    <div class="modal-foot"><button class="btn btn-ghost" data-close>取消</button><button class="btn btn-primary" data-ok>导入</button></div>`,
-    ()=>{ const ta=document.getElementById('imp-yaml'); if(ta) envModel(S.comp).yaml[S.envName]=ta.value; toast('已导入 YAML'); });
+/* 导入 = 解析 values YAML 后填进键表的输入列（同名键以导入为准），不直写；核对后保存。
+   导出 = 当前覆盖集的 YAML，每键行尾注释 chart 默认值；字符串值用 JSON 引号包裹，
+   保证往返类型不变（否则 tag: "2.0" 会被 YAML 读成数字 2.0）。 */
+function openCfgImport(){
+  openModal(`<h3>导入 values YAML</h3><div class="mb">粘贴 ${S.comp} · ${S.envName} 的覆盖集（导入后合并进键表，核对后再保存）：</div>
+    <textarea id="imp-yaml" class="yaml-editor mono" style="min-height:240px"></textarea>
+    <div class="modal-foot"><button class="btn btn-ghost" data-close>取消</button><button class="btn btn-primary" data-ok>合并进键表</button></div>`,
+    ()=>{ const ta=document.getElementById('imp-yaml'); if(!ta||!ta.value.trim()){ toast('内容为空', true); return; }
+      let n=0; const inp=cfgInputs(S.comp,S.envName);
+      for(const line of ta.value.split('\n')){
+        const m=line.match(/^\s*([A-Za-z0-9_.-]+)\s*:\s*(.*?)\s*(#.*)?$/); if(!m) continue;
+        let raw=m[2].trim(); let kind='string';
+        if(/^".*"$/.test(raw)){ raw=raw.slice(1,-1); }
+        else if(raw==='true'||raw==='false'){ kind='boolean'; }
+        else if(raw!=='' && !isNaN(Number(raw)) && /^-?\d+(\.\d+)?$/.test(raw)){ kind='number'; }
+        else if(raw==='null'){ kind='null'; }
+        else if(/^\[.*\]$/.test(raw)){ kind='list'; raw=raw.slice(1,-1).split(',').map(x=>x.trim().replace(/^["']|["']$/g,'')).join(','); }
+        inp[m[1]]={raw, kind}; n++;
+      }
+      toast('已导入 '+n+' 个键，请核对后保存'); render(); });
 }
-function exportYaml(comp, env){
-  const text = yamlOf(comp, env);
-  const blob = new Blob([text], {type:'text/yaml'});
+function exportCfg(comp, env){
+  const ov = cfgInputs(comp, env);
+  const lines = ['# '+comp+' · '+env+' · env-config overrides'];
+  for(const p of Object.keys(ov).sort()){
+    const r = cfgRows(comp, env).find(x=>x.path===p);
+    const {raw, kind} = ov[p];
+    let rendered = kind==='string' ? JSON.stringify(raw) : raw;
+    const def = r && r.hasDef ? '  # default: '+JSON.stringify(r.dv) : '';
+    lines.push(p+': '+rendered+def);
+  }
+  const blob = new Blob([lines.join('\n')+'\n'], {type:'text/yaml'});
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = url; a.download = `${comp}-${env}-values.yaml`;
+  a.href = url; a.download = `env-config-${env}.yaml`;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(url), 1000);
   toast('已导出 '+a.download);
@@ -3964,37 +4122,47 @@ function nodeGovernanceHtml(node){
     </tbody></table></div>`;
 }
 
+/* 版本 = 该环境 overrides 的 append-only 快照；保存相同内容不追加版本（hub 去重按文档语义比对）。
+   回滚 = 把旧版 overrides 载入编辑器（不直写），用户核对后保存才生成新版本。 */
 function configVersionsOf(comp, env){
   const key = comp+'|'+env;
   if(!CONFIG_VERSIONS[key]){
-    const base = (envModel(comp).yaml && envModel(comp).yaml[env]) || '# values.yaml\nreplicas: 2\nimage: nginx:1.25\nresources:\n  cpu: 200m\n';
-    const lines = base.split('\n');
-    const mk = (v, at, who, note, changed)=>({v, at, who, note, changed, full: base, preview: lines.slice(0,6).map((l,i)=>`<div style="color:${i===changed?'var(--accent)':'var(--text-sub)'}">${esc(l)}</div>`).join('')});
+    const cur = overridesOf(comp, env);
+    const older = Object.assign({}, cur); older['image.tag'] = '1.22'; older['replicaCount'] = cur['replicaCount'] ? Math.max(1, cur['replicaCount']-1) : 1;
+    const mk = (v, at, who, note, ov)=>({v, at, who, note, ov});
     CONFIG_VERSIONS[key] = [
-      mk('v4', '09-14 18:20', '张三', '调整副本数 2→3', 1),
-      mk('v3', '09-13 11:05', '李四', '升级 nginx 1.24→1.25', 2),
-      mk('v2', '09-10 09:40', '张三', '初始提交', 0),
-      mk('v1', '09-01 10:00', '王五', '环境创建', 0),
+      mk('v2', '12-14 18:20', '张三', '调整副本数', Object.assign({}, cur)),
+      mk('v1', '12-01 10:00', '王五', '初始提交', older),
     ];
   }
   return CONFIG_VERSIONS[key];
+}
+function cfgDiff(a, b){
+  const paths = [...new Set([...Object.keys(a||{}), ...Object.keys(b||{})])].sort();
+  const out = [];
+  for(const p of paths){
+    const av = a && Object.prototype.hasOwnProperty.call(a,p) ? a[p] : undefined;
+    const bv = b && Object.prototype.hasOwnProperty.call(b,p) ? b[p] : undefined;
+    if(av===undefined && bv!==undefined) out.push({p, ch:'added', from:'—', to:fmtLeaf(bv)});
+    else if(av!==undefined && bv===undefined) out.push({p, ch:'removed', from:fmtLeaf(av), to:'—'});
+    else if(String(av)!==String(bv)) out.push({p, ch:'modified', from:fmtLeaf(av), to:fmtLeaf(bv)});
+  }
+  return out;
 }
 function openConfigVersionDrawer(){
   const comp=S.comp, m=envModel(comp), f=allEnvs(m);
   const env = S.envName || (f[0] && f[0].name) || '—';
   const vs = configVersionsOf(comp, env);
-  const items = vs.map((v,i)=>`<div class="card" style="margin-bottom:10px;padding:13px">
-    <div class="row" style="gap:10px;align-items:center"><span class="chip mono">${v.v}</span>
-      <b>${v.at}</b><span class="hint">${esc(v.who)}</span><span class="spacer"></span>
-      <label class="hint" style="display:flex;gap:4px;align-items:center;cursor:pointer"><input type="checkbox" class="cfg-diff" data-v="${v.v}">选为对比</label>
-      ${i!==0?`<button class="btn btn-ghost btn-sm" data-act="cfg-rollback" data-v="${v.v}">回滚到此版本</button>`:'<span class="badge b-succ">当前</span>'}</div>
-    <div class="hint" style="margin:6px 0">${esc(v.note)}</div>
-    <div class="code-block mono" style="font-size:11.5px;max-height:120px">${v.preview}</div>
-  </div>`).join('');
+  const items = vs.map((v,i)=>`<tr>
+    <td class="mono"><b>${v.v}</b>${i===0?' <span class="badge b-run">当前</span>':''}</td>
+    <td>${esc(v.note)}</td><td class="hint">${esc(v.who)}</td><td class="hint">${v.at}</td>
+    <td style="white-space:nowrap"><label class="hint" style="display:inline-flex;gap:4px;align-items:center;cursor:pointer;margin-right:10px"><input type="checkbox" class="cfg-diff" data-v="${v.v}">对比</label>
+      ${i!==0?`<button class="link" data-act="cfg-load" data-v="${v.v}">载入到编辑器</button>`:''}</td>
+  </tr>`).join('');
   openModal(`<h3>配置版本历史 · ${esc(comp)} / ${esc(env)}</h3>
-    <div class="mb">整环境快照版本（append-only 新版本；回滚 = 生成新版本 v5，不覆盖历史）。勾选任意两个版本出行级 diff（4.1）。后端契约见 ui-09 附 A · N-18。</div>
-    <div style="max-height:52vh;overflow:auto">${items}</div>
-    <div id="cfg-diff-out" class="code-block mono" style="font-size:11.5px;max-height:200px;margin-top:10px;display:none"></div>
+    <div class="mb">历史只追加；「载入到编辑器」把该版本的覆盖集填进键表，核对后保存才生成新版本。勾选两个版本出键级 diff。</div>
+    <table class="table"><thead><tr><th>版本</th><th>说明</th><th>操作人</th><th>时间</th><th></th></tr></thead><tbody>${items}</tbody></table>
+    <div id="cfg-diff-out" style="margin-top:10px;display:none"></div>
     <div class="modal-foot"><button class="btn btn-ghost" id="cfg-diff-btn">对比所选两个版本</button><button class="btn btn-ghost" data-close>关闭</button></div>`, null);
   document.getElementById('cfg-diff-btn').onclick=()=>{
     const sel=[...document.querySelectorAll('.cfg-diff')].filter(c=>c.checked).map(c=>c.dataset.v);
@@ -4002,19 +4170,18 @@ function openConfigVersionDrawer(){
     if(sel.length!==2){ toast('请勾选恰好两个版本', true); return; }
     const a=vs.find(x=>x.v===sel[0]), b=vs.find(x=>x.v===sel[1]);
     if(!a||!b){ toast('版本不存在', true); return; }
-    const rows=diffLines(String(a.full||'').split('\n'), String(b.full||'').split('\n'));
-    out.innerHTML = rows.map(l=>`<div style="color:${l.startsWith('+')?'var(--succ-fg)':l.startsWith('-')?'var(--fail-fg)':'var(--text-sub)'}">${l}</div>`).join('') || '<div class="hint">两个版本内容一致</div>';
+    const rows=cfgDiff(a.ov, b.ov);
+    const lbl={added:['新增','b-succ'],removed:['删除','b-fail'],modified:['修改','b-warn']};
+    out.innerHTML = rows.length
+      ? `<table class="table"><thead><tr><th>键</th><th>变更</th><th>${a.v}</th><th>${b.v}</th></tr></thead><tbody>${rows.map(r=>`<tr><td class="mono"><b>${esc(r.p)}</b></td><td><span class="badge ${lbl[r.ch][1]}">${lbl[r.ch][0]}</span></td><td class="mono hint">${esc(r.from)}</td><td class="mono hint">${esc(r.to)}</td></tr>`).join('')}</tbody></table>`
+      : '<div class="hint">两个版本完全一致</div>';
     out.style.display='';
   };
-  document.querySelectorAll('[data-act="cfg-rollback"]').forEach(b=>b.onclick=()=>{
-    const v=b.dataset.v;
-    const vs = configVersionsOf(comp, env);
-    const maxN = Math.max(0, ...vs.map(x=>parseInt((x.v||'v0').slice(1),10)||0));
-    const nv = 'v'+(maxN+1);
-    const src = vs.find(x=>x.v===v);
-    vs.unshift({v:nv, at:'刚刚', who:'张三', note:'回滚至 '+v, changed:0, full: src?src.full:'', preview: src?src.preview:''});
-    toast('已基于 '+v+' 生成新版本 '+nv+'（回滚，append-only）');
-    closeModal(); openConfigVersionDrawer();
+  document.querySelectorAll('[data-act="cfg-load"]').forEach(b=>b.onclick=()=>{
+    const src = vs.find(x=>x.v===b.dataset.v); if(!src) return;
+    const inp = cfgInputs(comp, env); for(const k in inp) delete inp[k];
+    for(const p in src.ov) inp[p] = { raw:String(src.ov[p]), kind:defaultKindOf(src.ov[p]) };
+    closeModal(); render(); toast('已载入 '+src.v+' 的覆盖，请核对后保存为新版本');
   });
 }
 
