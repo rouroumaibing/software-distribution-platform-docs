@@ -461,8 +461,8 @@ environment_groups ──1:N──▶ environments  (environments.group_id，可
 | --- | --- | --- |
 | 分组落库（§8.2） | 模型为 `Name` / `Description` / `OrderIndex`，**无** §8.2 DDL 中的 `key` 列、`(component_id, key)` 唯一约束与 `display_order`（排序列为 `order_index`）；§8.2 DDL 仅作示意 | `internal/environmentgroup/{models,repository,service,handler}`、`internal/environment/models/environment.go` |
 | 删分组语义（§8.4 第 1/2 行） | `409 + {reasons}`（reasons 带组内环境条数）；空组硬删 | `internal/environmentgroup/service/environment_group.go`；单测 `delete_test.go` |
-| 删环境告知（§8.4 第 3 行） | 删前统计该环境的 `component_configs` 覆盖行数并写审计告警，**不拒绝** | `internal/environment/service/environment.go`；`internal/component/repository/config.go` 的 `CountByEnvironment` |
-| 配置历史去 FK（B-14） | `component_config_history` 摘 `environment_id` FK + 加 `environment_key` 快照列 | `migrations/0008_config_history_env_key.sql`、`internal/component/{models,service}/config.go` |
+| 删环境告知（§8.4 第 3 行） | 删前统计该环境的配置覆盖行数并写审计告警，**不拒绝**（现行表为 `component_env_configs`，见 §10.8；旧 `component_configs` 已于 `0027` 退役） | `internal/environment/service/environment.go`；`internal/component/repository/env_config.go` 的 `CountByEnvironment` |
+| 配置历史去 FK（B-14） | **已随旧模型退役**：`component_config_history` 于 `0027` DROP，现行版本序列直接内嵌于 `component_env_configs.version`（§10.8），环境信息以 FK 指向 `environments` | `migrations/0027_component_env_configs.sql` |
 | stages/templates 补 `deleted_at`（B-15） | 两模型改 `common.Base`；旧唯一约束改 partial unique index（`where deleted_at is null`）；`StageService.Delete` 服务层级联软删模板 | `migrations/0009_stage_template_soft_delete.sql`、`internal/pipeline/models/{stage,task_template}.go`、`internal/pipeline/service/stage.go` |
 | §8.4 第 4 行"删组件 → 分组应随之消失" | **未做**（组件软删不触发 DB cascade，需服务层显式级联 + 跨 repo 事务） | 状态以 [plans/PLANS.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/PLANS.md) 为准 |
 
@@ -684,7 +684,7 @@ targets ──1:N──▶ environments   (environments.target_id，NOT NULL)
 
 ## 10. 补录表（按模型结构体补记）
 
-> SSOT = `internal/db/db.go:83-105` 的 AutoMigrate 清单。本节补录 §1–§9 未覆盖的 7 张表，字段以各 model 结构体为准（非 DDL 推测）。
+> SSOT = `internal/db/db.go:83-105` 的 AutoMigrate 清单。本节补录 §1–§9 未覆盖的 9 张表，字段以各 model 结构体为准（非 DDL 推测）。
 
 ### 10.1 `pipeline_versions`（`internal/pipeline/models/version.go:19`；迁移 `0013`）
 
@@ -774,3 +774,46 @@ Deploy 型 TaskRun 的**渐进发布历史**，供 console 展示金丝雀权重
 | `status` | varchar(16) not null default `Pending` | `Pending` / `Approved` / `Rejected`（CHECK 落在 `0012` DDL） |
 | `effective_at` / `expires_at` | timestamptz 可空 | 生效 / 过期时间 |
 | `created_at` / `decided_at` | timestamptz | 申请 / 决策时间 |
+
+### 10.8 `component_env_configs`（`internal/component/models/env_config.go`；迁移 `0027`）
+
+组件在**一个环境**的 values 文档：部署实际消费的每环境配置，按 `(component_id, environment_id)` 单调递增、只追加的版本序列（同 `PipelineVersion` 的形态）。run 通过 `config_snapshot_id` 钉住启动时使用的版本，rerun 默认复用该版本、可选 `useLatestConfig` 取最新。
+
+取代旧的扁平行模型 `component_configs` / `component_config_history` / `component_config_snapshots`（`0027` 直接 DROP，当前无已 release 版本包、无兼容包袱）。§8.4 / §8.8 / §8.9 中对旧表的描述保留为**当时的决策记录**，现行表以本节为准。
+
+一行承载两份文档：
+
+- **`overrides`**：用户为本环境**显式设置**的键。只有这些键会作为 values 文件下发给部署；用户从未设置的键回落到 chart 自身默认值。从 `overrides` 删除一个键的语义是「恢复使用 chart 默认值」，而非「从部署中移除该键」。要显式移除某棵子树，写 `null`（如 `{"resources": null}`）——hub 的 unknown-key 校验对已知叶子的**祖先前缀**放行，对叶子的后代或错键拒绝（`ERR.05400004`）。
+- **`base_chart_values`**：保存本版本时对组件 chart 默认值（`component_chart_values.values`，§10.9）的**快照**。它是 console 比对「chart 自上次保存后新增了哪些键」的基线；默认值本体不在此列。
+
+secret 不进 values 文档：需保密的键以引用形态放在 `secret_refs`（`{ref, secret, key}`），被引用的 Kubernetes Secret **预存于目标集群**，chart 经 `secretKeyRef` 消费；exec 不创建、hub 不持有明文。
+
+| 列 | 类型 | 说明 |
+| --- | --- | --- |
+| `id` | uuid PK | — |
+| `component_id` / `environment_id` | uuid not null | 作用域；与 `version` 组成唯一索引 `idx_component_env_configs_scope_version` |
+| `version` | bigint not null | 每 (component, environment) 单调递增 |
+| `comment` | varchar(512) | 版本说明 |
+| `overrides` | jsonb not null default `{}` | 用户显式覆盖（嵌套文档） |
+| `base_chart_values` | jsonb not null default `{}` | 保存时的 chart 默认值快照 |
+| `secret_refs` | jsonb not null default `{}` | values 键 → Secret 引用 |
+| `created_by` / `created_at` | varchar(128) / timestamptz | — |
+
+### 10.9 `component_chart_values`（`internal/component/models/env_config.go`；迁移 `0029`）
+
+组件的**当前 chart 默认值**：最近一次成功 Build 所产版本包内的 `values.yaml`。每组件一行、随成功构建覆盖；默认值归包所有，与用户覆盖解耦（同 VS Code settings / JSON Schema forms 的「默认值跟包走、覆盖独立」）。
+
+**组件级而非环境级**：同一组件的全部环境渲染时共用这一份默认值，环境之间只在 `overrides` 上不同。
+
+写入通路：Build 任务的 postflight 从交付包抽 `values.yaml`，以原始 YAML `PUT /runs/:id/chart-values`（run token）上传，hub 解码后 `UpsertChartValues` 覆盖本行（同时记录来源 run / chart 名 / chart 版本）。console 经 `GET /components/:id/chart-values` 读取。
+
+| 列 | 类型 | 说明 |
+| --- | --- | --- |
+| `component_id` | uuid PK | 每组件一行 |
+| `values` | jsonb not null default `{}` | 解码后的 `values.yaml`（嵌套文档） |
+| `source` | varchar(512) | 来源包名 |
+| `chart_name` / `chart_version` | varchar(128) / varchar(64) | 抽取自包内 `Chart.yaml` |
+| `last_run_id` | uuid | 产出该文档的 run |
+| `updated_at` | timestamptz | 最近覆盖时间 |
+
+**配置在 Release 中的消费形态**：环境 `overrides`（嵌套）与流水线模板自身的 values（扁平点路径）在 exec 侧合并为**单一** values 文件经 `-f` 交给 helm——helm `--set` 优先级高于 `-f`，两层若走不同通道会让模板压过环境。合并规则：环境赢、`null` 删键、chart 自带 `values.yaml` 未被覆盖的键保留。
