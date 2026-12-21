@@ -35,6 +35,7 @@
 | [user-stories.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/user-stories.md) | 用户故事 |
 | [features/coordination-design.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/features/coordination-design.md) | hub 协调框架设计（共享库租约两级选主：集群锁+实例锁；worker 注册心跳与分片映射重算；限流队列分片消费；优雅停止；后台工作经 master 门控挂接，ShardSource 当前零挂接） |
 | [features/exec-architecture.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/features/exec-architecture.md) | hub 内置执行架构：exec 执行模型（dispatch 行 CAS 领取 → 一次性 Job → https 回调）、运行态状态机（Decide 纯函数 / 审批门 / 重试 / 取消）、灰度观测（canary 纯决策 + rollout poller） |
+| [features/release-package-contract.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/features/release-package-contract.md) | 版本包结构契约：外层 tar.gz 内 `charts/`（恰一个 tgz，顶层单目录含 Chart.yaml + values.yaml）+ `images/`（≥1 tar）；Build postflight 七校验点；values.yaml 经 chart-values 端点回传为组件级 chart 默认值，配置页消费 |
 | [assets/](https://github.com/rouroumaibing/software-distribution-platform-docs/tree/main/hub/assets) | 架构图源（png + 流水线.pptx，独立图源，未被 md 引用） |
 
 ## features/ 与 plans/
