@@ -2,7 +2,7 @@
 
 > 模块：hub `internal/executor`（执行协调）+ `internal/runner/exec`（执行体）+ `internal/run/service`（运行态状态机）+ `internal/rollout` / `internal/canary`（灰度）；代码基线：hub `main` @ `9625a3f`。
 > 相关文档：[coordination-design.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/features/coordination-design.md)（多副本门控与选主）、[run-retry-generation.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/run-retry-generation.md)（重跑代际与 per-run token）、[target-access-modes.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/target-access-modes.md)（目标连接材料）。
-> 执行体源码真源：hub `internal/runner/exec/api/v1alpha1`（协议类型）；`internal/runner/hub` 为其快照，经 `go run ./hack/protocol-contract` 对账。
+> 执行体源码真源：hub `internal/runner/exec/api/v1`（协议类型）；`internal/runner/hub` 为其快照，经 `go run ./hack/protocol-contract` 对账。
 
 ## 1. 设计目的
 
@@ -83,7 +83,7 @@ ConfigMap 不存在 → 用内置默认形状（与 chart 默认模板等价）�
 
 ### 2.6 退役通道（不再存在）
 
-gateway WS 长连、claim 轮询路由、`notify_jobs` 推送、`agent_op` 通道、target enroll/rotate/instance/heartbeat 均已物理删除。`internal/runner/exec/api/v1alpha1/protocol.go` 中保留的 `MessageAgentOp*` / `MessageCredential*` / `MessageHeartbeat` / `MessageNotifyJobs` 常量仅为 wire 类型对账完整性，无生产者与消费者。
+gateway WS 长连、claim 轮询路由、`notify_jobs` 推送、`agent_op` 通道、target enroll/rotate/instance/heartbeat 均已物理删除。`internal/runner/exec/api/v1/protocol.go` 中保留的 `MessageAgentOp*` / `MessageCredential*` / `MessageHeartbeat` / `MessageNotifyJobs` 常量仅为 wire 类型对账完整性，无生产者与消费者。
 
 ## 3. 运行态状态机
 
@@ -149,7 +149,7 @@ canary / stable 工作负载由用户的 release task Job 部署，hub **只观�
 ## 6. 验证 gate
 
 - hub `go build / vet / test` + `gofmt`（含 `orchestrator_test.go` 决策矩阵、`callback_test.go` token 校验与 `runnerVersion` 转发、`poller_test.go` 串行化）。
-- `go run ./hack/protocol-contract`：`runnerexec/api/v1alpha1` 与 `runner` 快照对账 PASS。
+- `go run ./hack/protocol-contract`：`runnerexec/api/v1` 与 `runner` 快照对账 PASS。
 - helm template：`execImage` 为 required，缺失即渲染失败；`execRbac.enabled=true` 渲染 SA/Role/RoleBinding 三件套且 hub Deployment 挂 `serviceAccountName`，关闭时三者均不渲染。
 - `executor` 包 `job_template_test.go`：无模板走内置默认、模板 pod 形态保留 + 契约字段改写、非法模板 / 缺 key / API 错误三种失败路径均不创建资源。
 - 真集群 E2E（kind / 云）：触发 → segment Job → 回调 → 终态；审批停车与通过；重试跳过；灰度 patch 权重。随部署窗口执行。

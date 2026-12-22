@@ -57,7 +57,7 @@
 | C-10 | Hub | 平台级 RBAC HTTP 端点：repo CRUD（`ExistsActive` / `CountBindings`）+ `PlatformRoleService` / `PlatformBindingService`（§5.3 主体校验 + `/org:` 保留前缀 + 到期校验）+ handler + `main.go` 注册；`expires_at`（`migrations/0011`），`ListMatching` 排除过期授权；种入 `/admin` 组 → `admin` 绑定 | ✅ | P1-1 / DATA-MODEL §7 |
 | C-11 | Hub | 目标接入引导（install/upgrade 一键接入）：**随 agent 模型退役作废**——目标侧不安装任何组件（hub 集群内起 exec Job），`enroll-token` / install / upgrade 台账端点已删；`agent_version` 列由 exec 回流写入。版本矩阵链路（`build/hub/versions.yaml` → CM `package-versions`）用于 exec 镜像版本对齐 | ✅ 作废 | P2-11 |
 | C-12 | Console | 流水线全生命周期 UI：列表五列 + `＋ 新建流水线` + 删除强确认（输入名称）+ 渲染 `409 + {reasons}`；编辑器阶段 `◀ ▶` / 子任务 `▲▼` 重排、阶段 `executionMode` 切换、保存前 JSON/YAML 预览；子任务表单按配置派生类型。门禁 `pnpm test:pipeline` | ✅ | P0-3 |
-| C-13 | Hub | Test 类型 / 环境模型：`TaskTypeTest` + `EnvironmentType`（`internal/runner/exec/api/v1alpha1`，快照 `internal/runner/hub`）；环境档位以 hub `environments.type`（test / production）为准 | ✅ | P2-1 |
+| C-13 | Hub | Test 类型 / 环境模型：`TaskTypeTest` + `EnvironmentType`（`internal/runner/exec/api/v1`，快照 `internal/runner/hub`）；环境档位以 hub `environments.type`（test / production）为准 | ✅ | P2-1 |
 
 ---
 

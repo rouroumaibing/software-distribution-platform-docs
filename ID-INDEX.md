@@ -27,7 +27,7 @@
 | **C-09** | `hub/STORY-BACKLOG.md` §3 C-09 行 | 流水线版本历史 / 对比 / 回滚：hub `PipelineVersionService` + `GET /pipelines/:id/versions` 等端点、console `PipelineVersionPanel.vue`；状态见 `plans/DONE.md`。 |
 | **C-03** | `hub/STORY-BACKLOG.md` §3 C-03 行 | Pipeline 触发时 stages/tasks 快照序列化固化：`PipelineVersionService.Publish` / `models.BuildSnapshot`；执行体侧快照消费见 `hub/features/exec-architecture.md`。 |
 | **C-06** | `hub/STORY-BACKLOG.md` §3 C-06 行 | `ExecutionMode=Serial` 阶段内串行：hub `buildSpec` 派生紧邻前驱 `DependsOn`、执行体按声明序执行（不重排序）。 |
-| **C-13** | `hub/STORY-BACKLOG.md` §3 C-13 行 | Test 任务类型 / `EnvironmentType`（dev/test/staging/prod/canary/bluegreen）；类型定义在 hub `internal/runner/exec/api/v1alpha1/pipelinerun_types.go`。 |
+| **C-13** | `hub/STORY-BACKLOG.md` §3 C-13 行 | Test 任务类型 / `EnvironmentType`（dev/test/staging/prod/canary/bluegreen）；类型定义在 hub `internal/runner/exec/api/v1/pipelinerun_types.go`。 |
 | **N-26** | `console/features/ui-09-backend-deps-api-contract.md` 附 A 补充 N-26 行 | 普通变量 / 共享变量组实体（首批 Service 级，Org 级延后）+ 运行时参数声明 + 日志脱敏规则；底层密钥能力见同文件 N-1~N-15 表与 `shared/DATA-MODEL.md`。 |
 
 ## 3. G-1 ~ G-14 落点
