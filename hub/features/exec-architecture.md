@@ -59,22 +59,22 @@ executor 接管、模板不可覆盖的字段：
 | `spec.ttlSecondsAfterFinished` | 强制 3600 |
 | `spec.template.spec.restartPolicy` | 强制 Never |
 | `containers[0].name / image / imagePullPolicy` | 改写为 `executor` / `EXEC_IMAGE` / IfNotPresent |
-| `containers[0].env` 中 6 个 `SDP_*` 契约项 | 剥掉模板同名项后追加，保证唯一 |
+| `containers[0].env` 中 7 个 `SDP_*` 契约项 | 剥掉模板同名项后追加，保证唯一 |
 | 名为 `conn` 的卷与挂载 | 替换为任务级 Secret 挂载 |
 
 ConfigMap 不存在 → 用内置默认形状（与 chart 默认模板等价）；ConfigMap 存在但非法（非 Job / 无容器 / 含冲突契约字段）→ launch 失败并在 dispatch 行记录解析错误，不静默回退；读取 ConfigMap 的 API 错误（如 RBAC 回退）同样上抛。
 
 **hub 集群 RBAC**（chart `execRbac`，默认启用）：hub Deployment 挂 ServiceAccount `hub`，Role `hub-exec` 授予本命名空间内 `batch/jobs` 的 create/delete/get/list/watch、`secrets` 的 create/delete/get/list、ConfigMap `sdp-exec-job-template` 的 get。exec Job pod 自身身份由模板 `serviceAccountName` 决定（chart 默认留空 = 命名空间 default SA；exec 容器不访问本集群 API，无需额外权限；若填写则该 SA 须预先存在，chart 不创建）。
 
-**注入 env**：`SDP_CALLBACK_BASE` / `SDP_RUN_TOKEN` / `SDP_RUN_ID` / `SDP_DISPATCH_JOB_ID` / `SDP_TARGET_ID` / `SDP_ENV_TYPE`。
+**注入 env**：`SDP_CALLBACK_BASE` / `SDP_RUN_TOKEN` / `SDP_RUN_ID` / `SDP_DISPATCH_JOB_ID` / `SDP_TARGET_ID` / `SDP_ENV_TYPE` / `SDP_EXEC_IMAGE`。`SDP_EXEC_IMAGE` 的值是 exec Job 自身的镜像；Release task Job 的 helm / kubectl 容器默认复用该镜像（exec 镜像内置这两个工具），无需在镜像仓库中单独准备 helm / kubectl 镜像。
 
 ### 2.4 目标侧执行
 
 - **kubernetes**：容器内以 kubeconfig 连目标集群，逐 task 建一次性 task Job（`task.Image` 为主容器，用目标资源）。目标集群不出现任何平台 CRD/CR。
-- **目标集群 RBAC**：两类身份，平台都**不代为授权**。
-  - **exec 身份**（kubeconfig 自带）：需要 job 命名空间内 `namespaces` 的 get/create、`serviceaccounts` 的 get/create、`configmaps`（`sdp-hub-ca`）的 get/create；缺权限时 launch 失败并在 run message 中指明 verb / resource / namespace。
-  - **task ServiceAccount**（`execJob.serviceAccountName`，默认空 = 命名空间 default SA）：exec 只创建 SA 本身，**Role / RoleBinding 由目标集群管理员预置**。Release 任务以该 SA 在 `releaseSpec.targetNamespace` 执行 `helm upgrade --install`，需 `secrets` / `configmaps` / `services` / `serviceaccounts` / `persistentvolumeclaims` / `pods`、`apps/deployments` / `statefulsets`、`batch/jobs`、`networking.k8s.io/ingresses` 的 create / list（chart 用到 CRD 时另授）。
-  - **预检**：launch 前以 exec 身份对该 SA 发 `SubjectAccessReview`，逐规则检查上述 create / list；任一被拒即 launch 失败，错误指明 SA、verb、resource、namespace。exec 身份无权创建 review 时预检跳过（不阻塞），task Job 内的 Forbidden 照常上报。
+- **目标集群 RBAC**：只有一类身份——**kubeconfig 自带的 exec 身份**，平台不代为授权、也不在目标集群创建任何 Role / RoleBinding。
+  - exec 以该身份建 namespace / `sdp-hub-ca` ConfigMap / task Job，并在每个 Release task Job 建成后立刻写入一个与 Job 同名的 Secret（`sdp-kubeconfig-<job>`，内容为 kubeconfig 原始字节，ownerReference 指向该 Job）。exec 删除 task Job 时**必须显式指定 `propagationPolicy=Background`**：ownerReference 只有在 owner 被删除且依赖项随之回收时才生效，不指定策略时 API server 会保留 Job 的 Pod 并把依赖项的 ownerReference 摘除，导致目标 namespace 残留孤儿 Pod 与 kubeconfig Secret。因此 kubeconfig 身份需要 job 命名空间内 `namespaces` 的 get/create、`configmaps`（`sdp-hub-ca`）的 get/create/update、`secrets` 的 create/delete、`jobs.batch` 的 create/delete；缺权限时 launch 失败并在 run message 中指明 verb / resource / namespace。
+  - Release task Job 的 helm / kubectl 容器以只读卷挂载该 Secret，并通过 `KUBECONFIG` 环境变量指向它——**任务容器内的操作身份就是 kubeconfig 身份**，与 exec 容器完全一致，不做任何编码或转换。目标集群管理员通过控制 kubeconfig 的权限范围来控制平台能做什么，无需在目标集群预置任何 SA 或 Role。
+  - task Job 不设置 `serviceAccountName`。只有 Release 任务会写入并挂载 kubeconfig Secret；Build / Test 任务既不挂载，也不会把 kubeconfig 落到目标命名空间。
 - **vm**：容器内 ssh 到目标机执行 shell 脚本，退出码 0 = 成功、非 0 = 失败。目标机缺工具即失败，平台不补全。
 
 ### 2.5 回调
@@ -144,7 +144,7 @@ canary / stable 工作负载由用户的 release task Job 部署，hub **只观�
 | E4 | resume / retry 不重复副作用 | `ResumeFrom` 携已成功集，容器跳过 |
 | E5 | 一个 rollout 的 Advance 与 Control 不交错 | Controller 单 goroutine 串行 |
 | E6 | 目标环境零平台对象 | 执行体不装 CRD、不建 CR（k8s 路径只建 task Job） |
-| E7 | 平台不在目标集群授予权限 | exec 只自愈 namespace / SA / CA ConfigMap 对象本身，从不创建 Role / RoleBinding；task SA 的权限由目标集群管理员授予，exec 以 SubjectAccessReview 预检并诊断 |
+| E7 | 平台不在目标集群授予或伪造任何身份 | exec 只以 kubeconfig 身份建 namespace / CA ConfigMap / task Job / kubeconfig Secret，从不创建 ServiceAccount / Role / RoleBinding；task Job 内的 helm / kubectl 同样以 kubeconfig 身份执行，权限边界完全由 kubeconfig 决定 |
 
 ## 6. 验证 gate
 
