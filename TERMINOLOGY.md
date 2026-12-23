@@ -57,5 +57,5 @@
 
 ## 6. 兼容读取与编号
 
-- 暂停计时由 `RolloutStatus.PauseStartTime` / `PauseStepIndex` 承载，reconciler 单一写入；`sdp.io/pause-start` 注解仅用于旧 CR 的一次性迁移读取，写入后即删除，不进入 `Spec.DesiredAction` 枚举。
+- 暂停计时由 hub 侧 `internal/canary.Status` 的 `PauseStartTime` / `PauseStepIndex` 承载，`internal/rollout` 的 controller 单一写入；协议包的 `RolloutSpec` 不承载控制意图（`DesiredAction` 已删），rollout 的 pause / promote / rollback 指令经 hub 本地 `RolloutCoordinator.ControlRollout` 落到 `rollout_runs` 状态机。
 - 已删档文档中的 `§x.y` 编号：只指向当时章节；当前状态一律以 `plans/PLANS.md` 为准，编号落点见 `docs/ID-INDEX.md`。

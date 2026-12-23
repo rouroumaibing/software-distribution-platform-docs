@@ -83,7 +83,7 @@ ConfigMap 不存在 → 用内置默认形状（与 chart 默认模板等价）�
 
 ### 2.6 退役通道（不再存在）
 
-gateway WS 长连、claim 轮询路由、`notify_jobs` 推送、`agent_op` 通道、target enroll/rotate/instance/heartbeat 均已物理删除。`internal/runner/exec/api/v1/protocol.go` 中保留的 `MessageAgentOp*` / `MessageCredential*` / `MessageHeartbeat` / `MessageNotifyJobs` 常量仅为 wire 类型对账完整性，无生产者与消费者。
+gateway WS 长连、claim 轮询路由、`notify_jobs` 推送、`agent_op` 通道、target enroll/rotate/instance/heartbeat 均已物理删除。`internal/runner/exec/api/v1/protocol.go` 只声明 exec 回调通道实际承载的三种帧类型（`status_update` / `log_chunk` / `segment_done`），`execmode/callback.go` 的 `Send` 对其余类型一律丢弃。
 
 ## 3. 运行态状态机
 

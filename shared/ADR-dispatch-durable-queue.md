@@ -122,12 +122,13 @@ hub 触发流水线时需要把「在某目标环境上执行这份 spec」这�
 - hub 二进制不得依赖 `internal/runner/exec/{execmode,jobbuild,config}`（exec 实现体会拖入 `golang.org/x/crypto` 与目标集群客户端代码）；
 - 协议包必须是叶子包，import 白名单仅 `encoding/json`、`k8s.io/api/core/v1`、`k8s.io/apimachinery/pkg/apis/meta/v1`——任何项目内 import 都会把一侧代码静默带进另一侧二进制。
 
-### 8.5 退役常量说明
+### 8.5 协议包的导出面
 
-`protocol.go` 中 `MessageAgentOp*` / `MessageCredential*` / `MessageHeartbeat` / `MessageNotifyJobs` / `MessageApproveTask` / `MessageRerunTask` / `MessageCancelPipelineRun` / `MessageRolloutControl` 常量**仅为 wire 类型对账完整性保留**，无生产者与消费者；agent 接入模型与控制指令入队已整体退役。
+`protocol.go` 只声明 exec 回调通道实际承载的 `MessageStatusUpdate` / `MessageLogChunk` / `MessageSegmentDone` 三种帧类型；对应的 payload 为 `StatusUpdatePayload` / `LogChunkPayload` / `SegmentDoneFrame`。hub→exec 的 apply 输入 `ApplyPipelineRunPayload` 不经消息通道，持久化在 `dispatch_jobs.payload`（jsonb）并挂载为 exec Job Secret 的 `payload.json`。agent 接入模型与控制指令入队已整体退役，其消息类型与 payload 不在协议包内声明。
 
 ## 变更历史
 
 | 日期 | 变更内容 | 原因 |
 | --- | --- | --- |
 | 2026-12-23 | §8 线协议类型一致性约定重写：删除 hub 侧派生快照 `internal/runner/hub`（36 个镜像类型 + 对账 fixtures），删除 410 行 AST 对账脚本 `hack/protocol-contract`；hub 与 exec 二进制改为直接 import 同一包 `internal/runner/exec/api/v1`（hub `c30694e`）。hub 私有的 `PendingQueue` 排队态与 `ValidTaskType` 写侧白名单迁至 `internal/run/models/wire_ext.go`。守卫改为 `hack/wire-boundary.sh`（CI 步骤 Wire boundary）：hub 禁依赖 exec 实现包、协议包 import 白名单、过期快照路径检测；`go list` 失败即视为违规。 | 快照的两个立项前提已失效：① 跨仓物理隔离（hub 与 runner 分仓）自 #38 exec 闭包迁入后不复存在；② 依赖隔离量化后仅剩 `execmode` 的 6 个 `golang.org/x/crypto/ssh*` 包，且可由 import 规则表达而非复制类型。快照实际成本：136 行逐字重复（历次审计均报且均以「有意为之」豁免）、410 行对账脚本、改协议须双写。单一包下类型漂移为编译错误，比对账脚本更强。兼容性规则（§8.3）与退役常量说明（§8.5）不变。 |
+| 2026-12-23 | §8.5 由「退役常量说明」改为「协议包的导出面」：删除 `protocol.go` 中 12 个无生产者/消费者的 `Message*` 常量及其专属 payload（`RolloutControlPayload` / `ApproveTaskPayload` / `RerunTaskPayload` / `CancelPipelineRunPayload` / `CredentialRotatePayload` / `CredentialAckPayload`）与命令意图注解常量；删除 `RolloutSpec.DesiredAction` / `DesiredActionOperator`（hub 的 rollout 控制走 `run/service` 的 `RolloutCoordinator`，从不读写该 CR 字段）。hub `ade60bf`。 | 上一行变更已把「保留退役常量以保 wire 对账完整性」的前提消解：对账脚本已删，协议包是唯一真源，保留无消费者的声明只剩误导——读者会以为存在对应的通道。`ApplyPipelineRunPayload` 走 `dispatch_jobs.payload` 而非消息，与 `Message*` 无耦合，不受影响。 |
