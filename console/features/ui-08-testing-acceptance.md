@@ -9,7 +9,7 @@
 ### 10.1 验证门禁（宣称完成前必须全绿）
 
 - `console`：`vue-tsc --noEmit` + `vite build` + `pnpm test`（**一次跑全部 11 个冒烟套件**，口径实测断言数以各 `scripts/*-smoke.mjs` / `scripts/property-test.mjs` 的 `check()` 用例为准）：① `test:runcenter`（URL 契约，见 附 B.7）② `test:prototype-contract`（原型契约）③ `test:layout-shell`（布局壳）④ `test:theme-search`（双主题与 ⌘K 契约，见 附 G.3）⑤ `test:pipeline`（编辑器契约，见 附 H.4）⑥ `test:service-tree`（树规模化契约，见 附 I.4）⑦ `test:platform-perm`（平台权限）⑧ `test:run-control`（运行控制相位策略）⑨ `test:target`（目标管理）⑩ `test:property`（属性测试）⑪ `test:utils-pure`（纯函数）。另有 `test:e2e`（`e2e-verify.mjs`）对接真实环境。
-- `hub`：`go build ./...` + `go vet ./...` + `go test ./internal/...`；协议对账 `go run ./hack/protocol-contract`；`make swagger-check`。
+- `hub`：`go build ./...` + `go vet ./...` + `go test ./internal/...`；协议边界 `./hack/wire-boundary.sh`；`make swagger-check`。
 - 执行体（`cmd/runner`，hub 仓内 exec 镜像入口）：随 hub 仓同一 gate。
 - 端到端：建组件→配参数→编排→触发→监控/审批→灰度控制→看日志→制品上传/下载，全链路通（`e2e-smoke.sh`）。
 

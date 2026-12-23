@@ -40,5 +40,5 @@
 
 ## 8. hub 内协议类型一致性（已落地）
 
-- 协议类型真源 = hub `internal/runner/exec/api/v1`（exec 闭包迁入后仓内化）；`internal/runner/hub` 为其快照，经 `go run ./hack/protocol-contract` 对账。跨仓 pin / checkout 已拆除。详见 [ADR-dispatch-durable-queue.md §8](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/ADR-dispatch-durable-queue.md)。
+- 协议类型真源 = hub `internal/runner/exec/api/v1`（exec 闭包迁入后仓内化）；hub 与 exec 直接 import 同一包，无快照，依赖方向由 hub `hack/wire-boundary.sh` 守卫。跨仓 pin / checkout 已拆除。详见 [ADR-dispatch-durable-queue.md §8](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/ADR-dispatch-durable-queue.md)。
 - 协议对账为仓内检查：hub 单仓 `go build` 自包含，无跨仓 `go.mod replace`。

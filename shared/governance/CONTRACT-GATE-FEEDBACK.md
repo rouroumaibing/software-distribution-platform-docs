@@ -6,7 +6,7 @@
 
 | 机制 | 管什么 | 漏检闭环 |
 | --- | --- | --- |
-| 契约 gate（console contract-sync / hub swagger-check + protocol-contract / runner check-crds） | 契约事实源与生成物一致性 | **原本没有**——gate 没抓到的漂移只会一直漏 |
+| 契约 gate（console contract-sync / hub swagger-check + wire-boundary / runner check-crds） | 契约事实源与生成物一致性 | **原本没有**——gate 没抓到的漂移只会一直漏 |
 | harness 审计（各仓 `governance/`） | AI 改动行为与验证举证 | 有：`miss-log.md` 的 `miss_to_rule` / `bug_finder_replay` 两条转化路径 |
 
 harness 的采纳边界只认 `required_rules` 里的登记表规则，契约 gate 不在其中——它的漏检不会自动进入审计闭环。本文件定义显式桥接：**契约 gate 的漏检，按下面的映射写进对应仓的 `governance/miss-log.md`**，让 A 的闭环覆盖 B。

@@ -102,14 +102,13 @@ hub 触发流水线时需要把「在某目标环境上执行这份 spec」这�
 ### 8.1 事实来源（SSOT）
 
 - **hub 仓 `internal/runner/exec/api/v1` 是 hub↔exec 执行体线协议的唯一事实来源**：协议类型、枚举值、JSON tag、`MessageType` 常量、各 `*Payload` 的信封结构。
-- `internal/runner/hub/` 是**派生快照**：仅含 hub 实际引用的类型及其传递闭包；不是第二真相源。`doc.go` 头注释标注来源与变更流程。
+- hub 二进制与 exec 二进制**直接 import 同一个包**，不存在快照或镜像副本；类型漂移在编译期即不可能发生。hub 私有状态（如 `PendingQueue` 排队态）与 hub 侧校验（如 `ValidTaskType`）放 `internal/run/models/wire_ext.go`，不放协议包。
 
 ### 8.2 变更同步流程
 
 1. 在 `internal/runner/exec/api/v1` 改类型 / 枚举 / JSON tag；
-2. 镜像到 `internal/runner/hub`（JSON tag 与常量值逐字照抄、传递闭包完整）；
-3. 运行 `go run ./hack/protocol-contract` 对账（36 个 wire 类型）；
-4. 对账失败 = 副本与源不一致，必须先修副本再合并。
+2. 运行 `./hack/wire-boundary.sh` 确认依赖方向未被破坏；
+3. 协议包内的 `contract_test.go` 锁定枚举字符串值与各 payload 的 JSON 形态，改协议须同步更新 `testdata/contract/*.json` 样本。
 
 ### 8.3 兼容性规则
 
@@ -119,8 +118,16 @@ hub 触发流水线时需要把「在某目标环境上执行这份 spec」这�
 
 ### 8.4 守卫
 
-`internal/runner/hub` 与 `internal/runner/exec/api/v1` 必须保持字节级 JSON 一致；一致性由 `go run ./hack/protocol-contract` 守护，不一致即 CI 失败。
+依赖方向由 hub 仓 `hack/wire-boundary.sh` 守护（CI 步骤 Wire boundary），违反即 CI 失败：
+- hub 二进制不得依赖 `internal/runner/exec/{execmode,jobbuild,config}`（exec 实现体会拖入 `golang.org/x/crypto` 与目标集群客户端代码）；
+- 协议包必须是叶子包，import 白名单仅 `encoding/json`、`k8s.io/api/core/v1`、`k8s.io/apimachinery/pkg/apis/meta/v1`——任何项目内 import 都会把一侧代码静默带进另一侧二进制。
 
 ### 8.5 退役常量说明
 
 `protocol.go` 中 `MessageAgentOp*` / `MessageCredential*` / `MessageHeartbeat` / `MessageNotifyJobs` / `MessageApproveTask` / `MessageRerunTask` / `MessageCancelPipelineRun` / `MessageRolloutControl` 常量**仅为 wire 类型对账完整性保留**，无生产者与消费者；agent 接入模型与控制指令入队已整体退役。
+
+## 变更历史
+
+| 日期 | 变更内容 | 原因 |
+| --- | --- | --- |
+| 2026-12-23 | §8 线协议类型一致性约定重写：删除 hub 侧派生快照 `internal/runner/hub`（36 个镜像类型 + 对账 fixtures），删除 410 行 AST 对账脚本 `hack/protocol-contract`；hub 与 exec 二进制改为直接 import 同一包 `internal/runner/exec/api/v1`（hub `c30694e`）。hub 私有的 `PendingQueue` 排队态与 `ValidTaskType` 写侧白名单迁至 `internal/run/models/wire_ext.go`。守卫改为 `hack/wire-boundary.sh`（CI 步骤 Wire boundary）：hub 禁依赖 exec 实现包、协议包 import 白名单、过期快照路径检测；`go list` 失败即视为违规。 | 快照的两个立项前提已失效：① 跨仓物理隔离（hub 与 runner 分仓）自 #38 exec 闭包迁入后不复存在；② 依赖隔离量化后仅剩 `execmode` 的 6 个 `golang.org/x/crypto/ssh*` 包，且可由 import 规则表达而非复制类型。快照实际成本：136 行逐字重复（历次审计均报且均以「有意为之」豁免）、410 行对账脚本、改协议须双写。单一包下类型漂移为编译错误，比对账脚本更强。兼容性规则（§8.3）与退役常量说明（§8.5）不变。 |
