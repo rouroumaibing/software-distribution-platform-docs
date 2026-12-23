@@ -40,6 +40,8 @@
       目标环境零 CRD / 零 CR / 零常驻 controller / 零 agent / 零 WS 长连接；凭据走 K8s Secret / secretRef，回调走 HTTPS exec-callback。
       **用户侧运行语义不变**：运行 / 停止 / 重试；审批门是自然等待（通过→续跑，拒绝→整 run Failed）；灰度（暂停/晋升/回滚）、重试、审批门这类运行态控制全部保留，由 hub 状态机驱动。
       **同步删除**：console 源码与本原型已同步摘除「Runner 页签 / agent 通道 / 心跳列 / enroll-token / join-bundle / install / upgrade」「agent-ops 操作台账」「升级审批」页及入口（S5，4 组 13 项→12 项）；原型与 console 源码、契约脚本三方一致。**运行态控制（审批/重试/灰度）不受影响**，由 hub 状态机在运行中心承载。
+  14) 2026-12-23 下线组织工作台入口页（console#14）：该页自创建起只有静态占位卡片、零 API 调用，却占用一级路由、左栏条件导航位与 L2 守卫分支。
+      入口、页面、原型演示开关（toggle-org）一并摘除；userinfo.orgAdmins 字段保留以与 hub wire 一致（当前无消费方），待组织级资源承载落地时再加回。
 -->
 <style>
 :root{
@@ -473,9 +475,7 @@ textarea.input{min-height:92px;resize:vertical;font-family:"SF Mono",ui-monospac
             <div class="um-item" data-user-act="pat">个人访问令牌</div>
             <div class="um-sep"></div>
             <div class="um-item" data-user-act="admin-dashboard">平台管理台</div>
-            <div class="um-item" data-user-act="org-dashboard">组织工作台 · acme-corp</div>
             <div class="um-item" data-user-act="toggle-caps">原型演示：${S.caps===null?'降级 Tab（无 component:component:manage）':'恢复全量 Tab'}</div>
-            <div class="um-item" data-user-act="toggle-org">原型演示：${S.orgAdmin?'隐藏组织入口':'显示组织入口（org_admin）'}</div>
             <div class="um-sep"></div>
             <button class="um-switch" data-user-act="toggle-glass" role="switch" aria-checked="true" id="glassSwitch">
               <span>玻璃透明效果</span>
@@ -580,8 +580,8 @@ const S = {
   /* 认证门禁（BFF/会话模型，shared/AUTH-ARCHITECTURE.md §2）：原型启动即未登录，须先经登录 / SSO 入系统 */
   authed:false, authMode:'login', authSso:null, authDemoForcePw:false, authErr:'',
   /* PLANS #30 UI 降级：caps=null = 认证旁路 / 拉取失败时全量展示（服务端 403 才是墙）；
-     数组 = GET /components/:id/capabilities 的有效动作集。orgAdmin / agentTarget 供原型演示角色与台账作用域。 */
-  caps:null, orgAdmin:false, org:'acme-corp', agentTarget:'kind-e2e-01',
+     数组 = GET /components/:id/capabilities 的有效动作集。agentTarget 供原型演示台账作用域。 */
+  caps:null, org:'acme-corp', agentTarget:'kind-e2e-01',
 };
 
 /* ============ 流水线编排：编辑器状态（阶段可前后移动、子任务上下移动、并行↔串行切换） ============ */
@@ -770,10 +770,6 @@ const NAV_GROUPS = [
   ]},
 ];
 // @sdp-contract END:nav_groups
-/* 组织工作台（L2）：按 org_admin 身份条件渲染，每个组织一个固定入口；
-   与资源数量无关（S5 不变量仍成立：固定项 + 身份条件，非随组件/组织数膨胀的列表）。 */
-const ORG_NAV = [['org-dashboard','acme-corp','layers']];
-
 function renderRail(){
   const rail = document.getElementById('rail');
   const navActive = (k)=>((k==='runs' && S.page==='rundetail') || S.page===k)?'active':'';
@@ -788,8 +784,6 @@ function renderRail(){
         const badge = k==='admin-approval' ? PERM_REQUESTS.filter(r=>r.status==='pending').length : 0;
         return `<div class="nav-item ${navActive(k)}" data-nav="${k}"><span class="ni">${svg(ic)}</span><span class="nlabel">${l}</span>${badge?`<span class="nav-badge">${badge}</span>`:''}</div>`;
       }).join('')}`).join('')}
-      ${S.orgAdmin ? `<div class="rgroup nlabel" style="margin-top:16px">组织</div>` +
-        ORG_NAV.map(([k,l,ic])=>`<div class="nav-item ${navActive(k)}" data-nav="${k}" data-org="${l}"><span class="ni">${svg(ic)}</span><span class="nlabel">${l}</span></div>`).join('') : ''}
     </div>`;
 }
 /* 左栏规模不变量：条目数 = 3(工作台) + 4(权限与审计) + 3(接入与环境) + 2(平台运维) = 恒 12 + 组织(按 org_admin 身份条件)，
@@ -831,7 +825,6 @@ const NOTE = {
   'admin-approval':['权限申请 <span class="mono">permission_requests</span> 的审批收件箱；批准后 hub 自动写绑定并带有效期。与运行审批 <span class="mono">pipeline_approvals</span> 严格分区（后者在运行详情页）。<b>提升为一级导航的理由</b>：待办类工作必须有独立可见入口 + 角标，藏在 Tab 后管理员看不到。'],
   'admin-audit':['平台级审计全局视图；审计覆盖运行 / 凭据 / 目标 / 权限多域，<b>不属于「用户与权限」的子分区</b>（原 Tab 归位）。全部操作由 hub 统一中间件落 <span class="mono">audit_log</span>，前端零手写。'],
   'admin-dashboard':['平台管理台（/admin/dashboard，L1 admin）：入口聚合页，链接到全部治理子页（各域同时也是左栏实项），不重复其交互。'],
-  'org-dashboard':['组织工作台（/org/dashboard?org=<slug>，L2 org_admin）：真实实现的守卫在 router.beforeEach，不满足 → /forbidden；原型以用户菜单「原型演示」模拟身份条件入口。'],
 };
 /* 运行中心承载三个视图（运行/发布/审批），备注按当前视图出（评审信息与附 A 同源，一处不落） */
 function noteKey(){
@@ -1953,20 +1946,6 @@ function pageAdminDashboard(){
     </div>
   </div>`;
 }
-/* 组织工作台（/org/dashboard?org=）：L2 org_admin，客户端二次校验 + 组织作用域入口占位。 */
-function pageOrgDashboard(){
-  const org = S.org || 'acme-corp';
-  return `<div class="wrap">
-    <div class="title">组织工作台 · ${esc(org)}</div>
-    <div class="sub">你是组织 <b>${esc(org)}</b> 的管理员（L2：org_admin）；真实实现的守卫不满足时重定向 /forbidden。</div>
-    <div class="row" style="gap:12px;margin-top:16px">
-      <div class="card" style="flex:1"><div class="title" style="font-size:14px">组织资源</div><div class="hint" style="margin-top:6px">组织作用域内的组件、环境与流水线（待接入）。</div></div>
-      <div class="card" style="flex:1"><div class="title" style="font-size:14px">组织成员</div><div class="hint" style="margin-top:6px">为该组织签发 RoleBinding / kubeconfig（ACCESS-CONTROL §7）。</div></div>
-    </div>
-    <div class="infobar" style="margin-top:14px"><div class="infobar-h">原型占位</div>
-      <div class="infobar-b">本页同步真实实现的 L2 守卫语义与入口占位；组织级资源承载与成员签发交互见 console 源码 OrgDashboardView.vue。</div></div>
-  </div>`;
-}
 /* 操作台账（/admin/targets/:targetId/agent-ops）：左侧操作历史 + 右侧 SSE 实时输出。 */
 function pageAgentOps(){
   const tid = S.agentTarget || 'kind-e2e-01';
@@ -2116,7 +2095,7 @@ const PAGES = {dashboard:pageDashboard, runs:pageRuns, rundetail:pageRunDetail,
   'admin-auth':()=>pageAdminPlaceholder('admin-auth'), 'admin-settings':()=>pageAdminPlaceholder('admin-settings'),
   'admin-credentials':()=>pageAdminPlaceholder('admin-credentials'),
   'admin-clusterperm':()=>pageAdminPlaceholder('admin-clusterperm'),
-  'admin-dashboard':pageAdminDashboard, 'org-dashboard':pageOrgDashboard,
+  'admin-dashboard':pageAdminDashboard,
   notif:pageNotifCenter, pat:pagePat, 'artifacts-global':pageGlobalArtifacts};
 
 /* ============ crumb（唯一面包屑；中间层可点，不再在内容区重复一条） ============ */
@@ -2134,7 +2113,6 @@ function renderCrumb(){
   else if(S.page==='admin-auth')     segs = [['权限与审计'],['认证设置']];
   else if(S.page==='admin-settings') segs = [['平台运维'],['平台设置']];
   else if(S.page==='admin-dashboard')    segs = [['平台运维'],['平台管理台']];
-  else if(S.page==='org-dashboard')      segs = [['组织'],[S.org||'acme-corp']];
   else if(S.page==='admin-target')       segs = [['接入与环境'],['接入管理']];
   else if(S.page==='admin-credentials')  segs = [['接入与环境'],['凭据管理']];
   else if(S.page==='admin-clusterperm')  segs = [['接入与环境'],['集群权限']];
@@ -2499,7 +2477,6 @@ document.getElementById('content').addEventListener('input', (e)=>{
 document.getElementById('content').addEventListener('click', (e)=>{
   const nav=e.target.closest('[data-nav]'); if(nav){
     if(nav.dataset.tid) S.agentTarget=nav.dataset.tid;
-    if(nav.dataset.org) S.org=nav.dataset.org;
     go(nav.dataset.nav, nav.dataset.runTab, nav.dataset.runFilter); return;
   }
   const rt=e.target.closest('[data-run-tab]'); if(rt){ S.runTab=rt.dataset.runTab; S.runFilter='all'; render(); return; }
@@ -3332,9 +3309,7 @@ document.getElementById('userDrop').addEventListener('click', (e)=>{
   if(act==='profile') openProfile();
   else if(act==='pat') go('pat');
   else if(act==='admin-dashboard') go('admin-dashboard');
-  else if(act==='org-dashboard'){ S.org='acme-corp'; go('org-dashboard'); }
   else if(act==='toggle-caps'){ S.caps = S.caps===null ? ['component:component:read'] : null; render(); }
-  else if(act==='toggle-org'){ S.orgAdmin=!S.orgAdmin; render(); }
   else if(act==='logout') openLogout();
 });
 document.addEventListener('click', ()=>{ const d=document.getElementById('userDrop'); if(d) d.hidden=true; });
