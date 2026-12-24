@@ -112,7 +112,7 @@
 | 路由 | 守卫输入 | 数据源 |
 | --- | --- | --- |
 | `/admin/dashboard`（平台管理面） | L1：`userinfo.roles` 含 `admin`（细分页按 §1.1 菜单面） | `/api/userinfo` |
-| `/org/dashboard`（组织工作台） | L2：`userinfo.orgAdmins` 含当前组织名 | `/api/userinfo` |
+| `/org/dashboard`（组织工作台） | **已下线**（console#14）：路由、导航入口与 L2 守卫一并移除；`userinfo.orgAdmins` 数据源保留，待组织级资源承载落地时再加回 | （当前无消费方） |
 
 - 守卫失败 → `/forbidden`（已有页），不回登录（已认证，只是无权）。
 - 菜单渲染同一数据源驱动（L1 → 平台级菜单树；L2 → 组织作用域菜单）。
@@ -195,7 +195,7 @@
 | 3 | 用户/组目录 + 组织归属 API | `/keycloak/users` `/keycloak/groups` 目录代理 + `/org-memberships` 显式绑定（bind/list/unbind，全量与按 org/subject 过滤） | ✅（创建用户/组不携带组织） |
 | 4 | 组 CRUD + 成员管理 + 保护规则 | 目录代理原子能力全有；默认 admin 组不可删；存量 `/org:` 组只读 | ⚠️ 层级子组编排未做（组为顶层、归属走 org_members） |
 | 5 | 组织独立 CRUD + org_manager + 归属真源 | `/orgs` CRUD（DELETE 收平台守卫）+ `org_members` 表（AutoMigrate，唯一键 `(subject_type,subject_id,org_id)`） | ✅ quotas 未落 |
-| 6 | 双路由 + 守卫 | `/admin/*` 五页有（L1 守卫）；`/org/dashboard` 守卫读 `userinfo.orgAdmins` | ✅ 数据源 = org_members |
+| 6 | 双路由 + 守卫 | `/admin/*` 五页有（L1 守卫）；`/org/dashboard` 入口已随 console#14 下线 | ✅ L1 在用；L2 通路保留数据源（`org_members` → `orgAdmins`），**无承载页** |
 | 7 | L1 → 菜单可见 | userinfo.roles 驱动 | ✅ |
 | 8 | L2 通路 | `userinfo.orgAdmins` 由 org_members 解析；org_admin attribute 停写 | ✅（attributes 载体退役） |
 | 9 | K8s RBAC 下发 | ClusterBinding + CSR 签发链路（见 §7/§8） | ✅ |

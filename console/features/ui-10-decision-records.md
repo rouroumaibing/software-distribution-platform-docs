@@ -33,6 +33,8 @@
 
 > 【状态更新】F9 已过期：hub 已注册全局 `GET /runs`（`cmd/hub/main.go` 的 `scoped.GET("/runs", pipelineRunHandler.ListAll)`）。本表为历史决策记录，原表述保留不改写；现口径见 附 A N-1。
 
+> 【状态更新】F2 / F6 的文件名已过期：`src/views/RunCenterView.vue` 现为 `RunCenterShell.vue`（运行中心改为 Shell + 嵌套子路由形态，与本文 D 系列决策一致落地）。原表述保留不改写；核对路径时以 `RunCenterShell.vue` 为准。
+
 ### B.2 方案 A：`/runs?view=pipelines`（query）
 
 **钢人（最强辩护）**

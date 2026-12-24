@@ -178,7 +178,7 @@ key 由服务端从 artifact ID 派生：`artifacts/<id[0:2]>/<id[2:4]>/<id>`（
   2. 清理 `uploading` 超过 24 小时的记录与对应文件（新增）。
   3. 清理 `.tmp` 下超过 1 小时的残留文件（新增）。
   4. 低频扫描孤儿文件（存储有、DB 无），**只删超过宽限期（24 小时）的**，避免误删正在上传的文件（对账骨架已有，补宽限期语义）。
-- **多副本锁**：复用 hub 协调框架（`Coordinator.Role()` master 门控，`coordGate` 同 `wireAgentOpReconciliation` 一型），对账（Reconciler）与 GC 均只有 master 副本执行，standby 静默跳过、接管后自动恢复；单实例部署（无 Coordinator）不门控，行为不变。删除虽幂等（键不存在即成功），但全量扫描多副本并发执行是纯浪费，且"对象先删、行后删"的窗口会被并发趟次放大。
+- **多副本锁**：复用 hub 协调框架（`Coordinator.Role()` master 门控，`coordGate` 同 `wireArtifactBackground` / `execCleanup.SetSweepGate` 一型），对账（Reconciler）与 GC 均只有 master 副本执行，standby 静默跳过、接管后自动恢复；单实例部署（无 Coordinator）不门控，行为不变。删除虽幂等（键不存在即成功），但全量扫描多副本并发执行是纯浪费，且"对象先删、行后删"的窗口会被并发趟次放大。
 
 ## 12. 配置模型
 

@@ -63,7 +63,9 @@
 ### 组件 / 配置 / 环境 / 制品 / 权限绑定
 - `POST /components` · `GET /components/:id` · `PUT /components/:id` · `DELETE /components/:id`
 - `GET /services/:id/components`（按 service 列组件；**无全局 `GET /components` 列表端点**）
-- `GET /components/:id/configs` · `PUT /components/:id/configs/:key` · `DELETE /components/:id/configs/:key`
+- `GET /components/:id/env-configs/:envId` · `PUT /components/:id/env-configs/:envId`（环境级有效配置文档；旧 `configs/:key` + `environmentId` query 形态随迁移 0027 退役）
+- `GET /components/:id/env-configs/:envId/versions` · `GET /components/:id/env-configs/:envId/versions/:version` · `GET /components/:id/env-configs/:envId/diff?from=&to=`
+- `GET /components/:id/chart-values`（Helm values 文档）
 - `GET /components/:id/environments`
 - `GET /components/:id/pipelines`
 - `GET /components/:id/artifacts`
@@ -73,7 +75,7 @@
 ### 环境（environment/handler/environment.go）
 - `POST /environments` · `GET /environments/:id` · `PUT /environments/:id` · `DELETE /environments/:id`（经 `common.RegisterCRUD[models.Environment]` 注册；**无全局 `GET /environments` 列表端点**，列表走组件作用域）
 - `GET /components/:id/environments`（按组件列环境）
-- `POST /environments/:id/test` · `POST /environments/:id/exec`（见上方「凭据 / 直连 / 接入编排端点」表）
+- `POST /environments/:id/test`（见上方「凭据 / 直连 / 接入编排端点」表；旧 `POST /environments/:id/exec` 已删除，执行统一下沉为 dispatch 队列）
 
 ### 环境组（environmentgroup/handler/environment_group.go）
 - `POST /environment-groups` · `GET /environment-groups/:id` · `PUT /environment-groups/:id` · `DELETE /environment-groups/:id`
@@ -265,9 +267,9 @@ console 编排器「保存」时生成的标准请求体，统一映射：
 | `/api/component/:id/environments` | `GET /components/:id/environments` + `POST/GET/PUT/DELETE /environments`（CRUD）+ `POST /environments/:id/test` / `exec` | 保留；环境除组件作用域查询外另有顶层 `/environments` 端点（旧 `/api/environment` 的 CRUD 对应物） |
 | `/api/component/:id/products` | —（删除） | 产品分组在现模型无对应，见 §5 |
 | `/api/component/:id/changes` | —（删除） | 变更日志由 runs/releases 历史覆盖，见 §5 |
-| `/api/component/:id/parameters`(env 作用域) | `GET/PUT/DELETE /components/:id/configs`(key + environmentId) | 重命名为 configs；语义近似（组件级键值配置） |
+| `/api/component/:id/parameters`(env 作用域) | `GET/PUT /components/:id/env-configs/:envId` | 环境作用域一等子资源保留；形态从逐 key 改为整份配置文档 + 版本/diff |
 | `/api/pipeline`(CRUD) + `/:id/jobs` | `POST/GET/PUT/DELETE /pipelines` + `POST/GET /pipelines/:id/runs` | jobs→runs，且 runs 升级为完整执行态子系统 |
-| `/api/environment`(CRUD) | `POST/GET/PUT/DELETE /environments` + `GET /components/:id/environments` | 环境经 `common.RegisterCRUD` 有顶层端点（组件作用域列表另保留）；另含 `test` / `exec` 动作端点 |
+| `/api/environment`(CRUD) | `POST/GET/PUT/DELETE /environments` + `GET /components/:id/environments` | 环境经 `common.RegisterCRUD` 有顶层端点（组件作用域列表另保留）；另含 `test` 动作端点（`exec` 已删除） |
 | `/api/product` `/api/change`(CRUD) | — | 删除，见 §5 |
 | `/api/auth/*`(login/register/sms/wechat/qq) | Keycloak OIDC（外部 IdP） | 自建认证下沉到 IdP；hub **不存用户表**（D3）⇒ 无用户目录端点，主体按 `sub` 标识 |
 | — | `orgs` / `targets` / `stages` / `tasks` / `runs` / `releases` / `artifacts` / `role-bindings` | 现 hub 新增能力（多租户 / 接入 / 编排 / 执行 / 发布 / 制品 / RBAC） |
@@ -284,7 +286,7 @@ console 编排器「保存」时生成的标准请求体，统一映射：
 ## 5. 被删除 / 下沉的资源与合理性（详见 §7 钢人论证）
 
 - **product / change**：first-class 资源在现 hub 被移除；change 由 runs/releases 历史取代，product 分组暂无对应。若 console 需要产品级 / 变更历史视图，这是当前缺口（须决策是否补回）。
-- **parameters → configs**：改名 + 作用域表达变化（env-keyed → key + `environmentId` query），语义保留。
+- **parameters → env-configs**：环境作用域一等子资源语义保留（`:envId` 路径参数）；形态从逐 key 键值改为整份配置文档 + 版本 / diff。中途曾降级为 `configs/:key + environmentId` query，已随迁移 0027 收口。
 - **auth 自建 → Keycloak**：登录 / 注册 / 短信 / 微信 / QQ 登录全部下沉到 IdP；hub 只做 OIDC 校验 + 内部 RBAC。
 
 ---
@@ -312,7 +314,7 @@ console 编排器「保存」时生成的标准请求体，统一映射：
 1. **product / change 被砍是能力回退**：old 把"产品"和"变更日志"作为一等实体，现 hub 完全移除——若 console 需要"某产品下所有组件 / 某组件的历史变更"视图，现模型无原生支撑，要靠 runs/releases 历史反推，查询成本高。
 2. **自建 auth 下沉到 Keycloak 牺牲自包含**：old 一套 `/api/auth/*` 即可自注册 / 登录 / 短信 / 第三方，现 hub 强依赖外部 IdP 才能跑通登录；离线 / 内网无 IdP 时需额外部署 Keycloak，部署面变大（dev 模式靠免认证绕过，生产必须具备）。
 3. **服务树从"单树资源"拆成 org + services + components 三层**，删除 / 移动节点的级联语义变复杂（见 §4）；old 一个 `DELETE /api/servicetree/:id` 递归清整棵子树，现 hub 需分别删 service/component 并各自级联——409 级联校验与同事务 guard 复检已落地（见下方钢人结论修正），剩余代价是语义复杂度高于单端点递归删除，而非能力缺失。
-4. **参数（parameters）从 env 作用域的一等子资源降级为 key + `environmentId` query 的 configs**，旧 `/api/component/:id/parameters/:environment_id` 直读某环境参数的语义丢失，需前端带 query 拼。
+4. **参数（parameters）一度从 env 作用域的一等子资源降级为 key + `environmentId` query 的 configs**（旧 `/api/component/:id/parameters/:environment_id` 直读某环境的语义一度丢失）；该降级已在后续版本回退为 `env-configs/:envId` 一等子资源，此条仅作历史记录。
 
 ### 钢人结论
 - **方向正确**：现 hub 的资源导向 + 父作用域 + 复数统一 CRUD，是支撑"多租户 + 组件为锚 + 运行 / 发布编排"目标的更优形态，且与 console 导航、RBAC action 一一对应；old 的扁平 / 分组 URL 与散落 auth 不适合该目标。

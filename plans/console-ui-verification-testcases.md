@@ -271,11 +271,6 @@
 - **判据**：统一跳 `/forbidden`，不渲染管理台内容；URL 带来源记录。
 - **证据**：`UI-P01.json` 含 `attempted/landed`。
 
-### UI-P02 L2 守卫
-- **步骤**：非 `orgAdmins` 打开 `/org/dashboard?org=<slug>`；组织管理员再打开一次。
-- **判据**：前者跳 `/forbidden`；后者进入且组织卡片渲染（页面占位状态按现状标注）。
-- **证据**：`UI-P02.png/json`。
-
 ### UI-P03 未认证跳转
 - **步骤**：清 session 后打开需登录页 → 观察登录 URL。
 - **判据**：跳 `/user/login?redirect=<原路径>`；登录后回跳原路径。
@@ -321,9 +316,8 @@
 
 | 位置 | 现状 | 用例中的处理 |
 | --- | --- | --- |
-| `OrgDashboardView.vue:4,28` | 组织台为入口占位 | UI-P02 判据注明 |
 | `ComponentDetailView.vue:24-25` | 面包屑降级为 repoUrl | UI-B06 判据注明 |
-| `RunCenterView.vue:308` | 全局聚合端点待补，按最近 N 条聚合 | UI-B04 判据注明 |
+| `RunCenterShell.vue` | 全局聚合端点待补，按最近 N 条聚合 | UI-B04 判据注明 |
 | `RunMonitorView.vue:95` | 日志端点缺失静默占位 | UI-B10 / UI-S09 判据注明 |
 | `ConfigTab.vue:83` | 删除配置后端不支持 | UI-F01 环境准备时记录 |
 | `ArtifactsTab.vue` + `ui-05:220` | 制品库错误态未实现 | UI-S08 标 `known-gap` 转缺陷 |

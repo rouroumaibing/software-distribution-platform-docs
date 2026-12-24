@@ -44,7 +44,7 @@ stage 层没有任何操作：stage 在 console 是展示分组（`stageGroups`�
 | 状态帧 wire 真源（含 `TaskRunStatusSummary.UID`）；hub 与 exec 直接 import 同一包，无快照 | hub `internal/runner/exec/api/v1/protocol.go` |
 | `task_runs` 一任务一行；`UID` 为当前代标识；`awaiting_generation` 由 rerun 端点置位、新代首帧清除 | hub `internal/run/models/task_run.go`、`internal/run/repository/task_run.go` |
 | `task_run_attempts` 以 `(task_run_id, uid)` 联合唯一，`ON CONFLICT DO NOTHING` 幂等归档 | hub `internal/run/models/task_run.go`、`internal/run/repository/task_run.go` |
-| 三个外键指向 `task_runs` 当前行：`approval.TaskRunID`、`pipeline_approval.TaskRunID`、`rollout_run.TaskRunID` | hub `internal/run/models/approval.go`、`pipeline_approval.go`、`rollout_run.go` |
+| 指向 `task_runs` 当前行的外键：`pipeline_approval.TaskRunID`、`rollout_run.TaskRunID` | hub `internal/run/models/pipeline_approval.go`、`rollout_run.go`（历史上的第三个载体 `approval.go` 已退役，审批实体统一为 `pipeline_approval.go`） |
 | `RerunTask`：重置闭包内任务行为 Pending（目标任务 `RetryCount++`）、MarkDead 活跃段、run 翻回 Running、入队 resume 段、`MarkAwaitingGeneration` | hub `internal/run/service/run_control.go` |
 | `Redispatch`：复制最近 apply payload，经 `enqueueDispatch` 换发 token 重新入队 | hub `internal/run/service/pipeline_run.go` |
 | `enqueueDispatch` 为 dispatch 唯一写入点：mint 失败即拒绝入队 | hub `internal/run/service/pipeline_run.go` |

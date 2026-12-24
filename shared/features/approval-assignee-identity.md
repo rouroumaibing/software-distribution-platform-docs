@@ -19,7 +19,7 @@
 | 真源 | 原文口径 | 采用结论 |
 | --- | --- | --- |
 | `ui-09` 附 A · N-2 | 建议 `GET /runs?filter=awaiting_me` 或 `assignee=me&phase=WaitingApproval` | 采用后者：`assignee=me` 作为**可选参数**加在 `GET /runs`，与既有 phase 参数正交组合。`filter=awaiting_me` 不引入（新枚举无必要）。 |
-| hub `internal/run/handler/approval_center.go` + `repository/approval.go` | `GET /approvals?view=pending` 已按 `middleware.CurrentSubject(c)` 过滤：`assignee = '' OR assignee LIKE '%"<sub>"%'` | **身份谓词以此为准**。`GET /runs?assignee=me` 复用同一谓词（抽公共函数），禁止两套实现漂移。 |
+| hub `internal/run/handler/approval_center.go` + `repository/approval.go` | `GET /approvals?view=pending` 已按 `middleware.CurrentSubject(c)` 过滤：`assignee = '' OR assignee LIKE '%"<sub>"%'`，**且未指派池逐行经 `CanApprove` 门控**（hub 09bf9e8：仅持该组件 `pipeline:approval:approve` 或平台级审批权者可见） | **身份谓词以此为准**。`GET /runs?assignee=me` 复用同一 SQL 谓词（`assigneePendingClause`），但**不做** `CanApprove` 门控——两处对未指派行的可见集合因此不同（见下方「两处差异」）。 |
 | 通知中心留守裁定（git 历史） | `GET /notifications?assignee=me` 留守权限控制主线；console 暂用 `phase=WaitingApproval` 近似 | 留守部分**不推翻**（通知中心域不在本设计范围）；但运行视图的近似在此收口——有现成审批实体可关联，无需等通知侧的 per-user 权限解析。 |
 | `ui-12` §5.1 | 审批中心三视图 `GET /approvals?view=pending\|initiated\|decided` | 保持不动。它与运行视图「待我审批」是**同一身份谓词的两个呈现面**（审批实体 vs 运行实体），不合并入口。 |
 | `ui-04` §79 / `ui-05` §51 / 原型 `todoCard` | 待办卡深链：`/runs?view=runs&phase=WaitingApproval`、`phase=Failed`、发布视图 | 深链形态沿用，只把数量来源与筛选语义写实（见 §4.3）。 |
@@ -30,7 +30,7 @@
 | --- | --- | --- |
 | 「我」的定义 | `middleware.CurrentSubject(c)`，即 token `sub`（Keycloak 不可变身份键；auth 关闭时为 `dev`） | `ACCOUNT-PERMISSION-MODEL` §5.3：sub 是系统**唯一**身份键；`preferred_username` 仅供审计展示，不作 key。 |
 | 策略指派值 | `ApprovalPolicy.Assignees` / `PipelineApproval.Assignee` 的 JSON 数组元素填 **sub**，不是显示名 | 代码注释与测试示例用 `["alice","bob"]`，但 console 尚无策略配置 UI（`api/approval.ts` 只有 API 封装），**无历史数据包袱**，可直接钉死 sub 口径，无需迁移。 |
-| 空指派 | `assignee = ''` 表示任意持 `approval:approve` 权限者可决 → 对**所有**用户都算"待我" | 现有 `ListCenter` 语义，保留。否则没配策略的审批会让所有人看不到待办。 |
+| 空指派 | `assignee = ''` 表示任意持 `approval:approve` 权限者可决 → **审批中心**只对持该组件审批权（或平台级审批权）的用户算"待我"（`CanApprove` 逐行门控，hub 09bf9e8）；无审批权者的 pending 视图收窄为"指派给我的行" | 未指派池是审批人的认领队列而非公开数据；没配策略的审批对有审批权者仍可见，不至于看不到待办。 |
 | 参数取值 | `assignee` 只接受字面量 `me`；其他值返回 400 | 前端不能指定他人身份做越权查询；subject 只从 token 取。 |
 | 历史数据边界 | `WaitingApproval` 但**无** `pipeline_approvals` 行的 run，不出现在「待我审批」 | 无审批实体即无从判定"待谁"；属有意收敛，不是数据丢失。 |
 
@@ -84,7 +84,7 @@
 
 - **hub**：`go build ./...` + `go vet ./...` + `go test ./...` + `gofmt -l`（改动文件零输出）。
 - **console**：`vue-tsc --noEmit` + `vite build` + 全量 12 套冒烟（runcenter / prototype-contract 必绿）。
-- **契约**：`assignee=me` 与 `/approvals?view=pending` 对同一 subject 返回**同一批 run**（审批实体→runId 映射后集合相等）；空指派 run 同时出现在两边。
+- **契约**：`assignee=me` 与 `/approvals?view=pending` 对同一 subject 的**指派行**返回同一批 run（审批实体→runId 映射后集合相等）。**两处差异**：空指派 run 在 `/runs?assignee=me` 对所有用户可见（纯 SQL 谓词），在审批中心仅对持审批权者可见（`CanApprove` 门控）——这是有意的权限收窄，不是缺陷。
 - **不变量**：`?view=releases&phase=WaitingApproval` 仍被 `isValidRunFilter` 拒绝；Dashboard 三卡深链落地后筛选控件处于选中态（不是仅跳页）。
 
 ## 7. 已知边界与不做

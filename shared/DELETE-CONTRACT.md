@@ -129,7 +129,7 @@
 | Pipeline | `DELETE /pipelines/:id` · `pipeline/service/pipeline.go:123` | **软删** | ✅ **有**：`CountActiveByPipeline>0` → `409`（仅**活跃** run 拒：Pending/Running/WaitingApproval；历史终态放行，§2.3） | `mockDeletePipeline` |
 | EnvironmentGroup | `environmentgroup/service/environment_group.go` | 硬删（表已建，B-13） | ✅ **有**：组内有环境 → `409 + {reasons}`（§6.4 #11） | 组内有环境即拒 |
 | PipelineStage / TaskTemplate | `pipeline/service/stage.go:200` / `task_template.go` | **软删**（B-15，`migrations/0009`） | 删 stage 先级联软删其全部模板、再软删 stage（模板先删、stage 后删，可重试）；无活跃运行类检查 | — |
-| ComponentConfig | `component/service/config.go:56` | 硬删 | 无（但写 `component_config_history` 审计） | — |
+| ComponentConfig | `component/service/config.go:56` | 硬删 | 无（但写 `component_config_history` 审计） | **已退役**（迁移 0027）：逐 key 配置模型下线，现行为环境级 `ComponentEnvConfig`（`component/service/env_config.go`） |
 | Artifact | `artifact/service/artifact.go:116` | 硬删（带 `cleanup_state` 标记） | 删 DB 行后删对象；对象删失败**记 `applog.Warnf` 结构化日志**（不吞错，孤儿可观测），对账/GC 兜底（B-16） | — |
 | RolloutRun（= Release 视图） | `run/service/release.go:41` | 硬删 | 无 | — |
 | Binding / Target | `permission/service/*` · `target/service/target.go:29` | 硬删 | 无（无 User 行：`users` 表不存在——D3，`migrations/0015`） | — |
@@ -185,6 +185,7 @@
 - **判定**：**不必检；级联硬删**（environment 本就是硬删表）。**集群侧资源不回收**（**平台侧与目标侧生命周期解耦**：无论哪条接入通道，删除平台记录都不回收目标侧资源，避免误伤生产；§6.5 决策 1）→ **不构成残留**。**残留：有（可控）** —— 仅指**平台侧** environments 孤儿行（无 `deleted_at`，须服务层显式级联）。
 
 #### ⑤ Component 删除 ← 有下级 ComponentConfig？
+> **已退役（迁移 0027 后）**：逐 key 的 `ComponentConfig` / `ComponentConfigHistory`（`component_config_history`）模型已整体下线，组件配置改为环境级的 `ComponentEnvConfig`（`internal/component/models/env_config.go`）。本节的级联判定仅作历史记录；现行删除契约见 §6.4 表「ComponentEnvConfig」行。
 - **钢人**：配置是平台的权威参数记录，删组件等于丢弃全部参数，应提示。
 - **假钢人**：config 的 `component_id` 是 `NOT NULL + cascade`，组件没了配置无归宿；且 config 是**目标态**而非历史，历史在 `component_config_history`。
 - **判定**：**不必检；级联删**。注意：因组件软删，cascade **不触发** → 须服务层显式删；而 `component_config_history` 挂在 component 下同为 cascade，**审计历史随组件保留反而合理**（显式删时不要连历史一起删）。**残留：有（可控）** —— 历史行是有意保留。
@@ -309,6 +310,8 @@
   （`environment_id` 列保留为"尽力引用"，仅去约束；写入时同时落 `environment_key`。backlog B-14）
 
 ##### 6.6-2 落地记录
+
+> **已退役（迁移 0027 后）**：本落地记录描述的 `component_config_history.environment_key` 快照列随逐 key 配置模型（`ComponentConfig` / `ComponentConfigHistory`）整体下线，hub 代码中已无 `ComponentConfigHistory` / `component_config_history`（Go 全仓零命中）。环境级配置 `ComponentEnvConfig` 自带版本历史（`env-configs/:envId/versions`），不再需要独立的历史表与环境键快照列。以下内容保留为决策过程记录。
 
 **已实现**，与本节的迁移草案一致（backlog B-14 ✅）：
 

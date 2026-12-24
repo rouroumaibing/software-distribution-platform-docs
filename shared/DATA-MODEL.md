@@ -77,7 +77,7 @@ Pipeline  ──1:N──▶  PipelineRun    (pipeline_runs.pipeline_id + target
 | Pipeline（流水线） | `internal/pipeline/models/pipeline.go` | `ComponentID` |
 | Environment（环境） | `internal/environment/models/environment.go` | `ComponentID` |
 | Artifact（制品） | `internal/artifact/models/artifact.go` | `ComponentID` |
-| Component Config（组件配置） | `internal/component/models/config.go` | `ComponentID` |
+| Component Config（组件配置） | `internal/component/models/env_config.go`（`ComponentEnvConfig`，环境级配置文档；逐 key 的 `models/config.go` 已随迁移 0027 退役） | `ComponentID` + `EnvironmentID` |
 | Permission Binding（权限绑定） | `internal/permission/models/binding.go` | `ComponentID` |
 
 ---

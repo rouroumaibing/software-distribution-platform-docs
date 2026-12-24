@@ -38,9 +38,9 @@
 | Org | `GET /orgs/:id/service-tree` | org.ts ✅ |
 | Catalog | `GET /service-trees/:treeId/services` | catalog.ts ✅ |
 | Component | `GET /services/:serviceId/components` | component.ts ✅ |
-| Config | `GET /components/:componentId/configs?environmentId=` | component.ts ✅ |
-| Config | `PUT /components/:componentId/configs/:key` | component.ts ✅ |
-| Config | `DELETE /components/:componentId/configs/:key` | component.ts ✅（G3 已修） |
+| Config | `GET /components/:componentId/env-configs/:envId` | envconfig.ts ✅ |
+| Config | `PUT /components/:componentId/env-configs/:envId` | envconfig.ts ✅ |
+| Config | `GET /components/:componentId/env-configs/:envId/versions` · `…/diff` | envconfig.ts ✅（旧 `configs/:key` 形态随迁移 0027 退役） |
 | Target | `GET /targets` | target.ts ✅ |
 | Environment | `GET /components/:componentId/environments` | environment.ts ✅ |
 | Pipeline | `GET /components/:componentId/pipelines` | pipeline.ts ✅ |

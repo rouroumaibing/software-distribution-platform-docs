@@ -44,7 +44,7 @@
 
 | 行为 | 位置 |
 |------|------|
-| 任务镜像四件覆盖位 | hub `internal/runner/exec/execmode/kube.go`（`envOr("SDP_JOB_IMAGE_*", executor.Default*Image)`）→ `internal/runner/exec/executor/job_builder.go` |
+| 任务镜像四件覆盖位 | hub `internal/runner/exec/execmode/kube.go`（`envOr("SDP_JOB_IMAGE_*", executor.Default*Image)`）→ `internal/runner/exec/jobbuild/job_builder.go` |
 | exec 镜像 | hub chart `build/hub/charts/software-distribution-platform-hub/values.yaml`（`execImage`）→ hub env `EXEC_IMAGE`（`internal/config/config.go`，缺失即启动 fatal） |
 | 组件镜像 `imageAddr` 覆盖 | hub / console chart `image.imageAddr` |
 | 拉取凭据 `imagePullSecrets` | 同上 `image.imagePullSecrets` |

@@ -59,7 +59,7 @@
 | --- | --- |
 | O-17 / O-18 / O-22 | `plans/PLANS.md` §2 行（G-3 / G-4 follow-up；HARBOR 余量见 hub#42） |
 | O-24 ~ O-30 | `plans/PLANS.md` §2 行 |
-| O-31 ~ O-33 | 已退役：任务容器加固随 exec 闭包迁入 hub（`internal/runner/exec/executor/job_builder.go`）；per-target 鉴权随 agent 通道删除 |
+| O-31 ~ O-33 | 已退役：任务容器加固随 exec 闭包迁入 hub（`internal/runner/exec/jobbuild/job_builder.go`）；per-target 鉴权随 agent 通道删除 |
 | O-34 / O-35 / O-37 | `shared/features/api-edge-hardening.md` |
 | O-36 | `shared/features/notifications.md` |
 | O-38 / O-39 / O-41 | `shared/features/run-governance.md` |
