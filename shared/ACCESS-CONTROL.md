@@ -47,7 +47,7 @@
 
 - **载体**：hub `org_members` 表的 `role=admin` 行（多组织天然支持）。**不是 realm role**，也**不再是** KC user attribute（`org_admin` attribute 载体已废弃，不再写入）。
 - **进前端**：hub `GET /api/userinfo` 的 `orgAdmins` 字段——由 `UserContext` 从 `org_members` 解析（按 token `sub` + 组路径查询 role=admin 行的组织 slug）。
-- **判定**：前端路由守卫查「当前用户的 `orgAdmins` 含当前组织」→ 放行 `/org/dashboard` 及组织作用域菜单。
+- **判定**：`orgAdmins` 由 `UserContext` 解析并经 `userinfo` 下发，供组织作用域菜单与资源承载消费（`/org/dashboard` 路由已下线，见 §6；当前无路由守卫消费方）。
 - **事实源**：`org_memberships` 显式绑定 API（§3.2）——组织管理员把主体（user `sub` / 组路径）绑到组织并给 `admin` 角色；bootstrap admin 经 `/admin` 组路径由启动编排写入。
 
 ### 1.3 前端数据源
@@ -115,8 +115,8 @@
 | `/org/dashboard`（组织工作台） | **已下线**（console#14）：路由、导航入口与 L2 守卫一并移除；`userinfo.orgAdmins` 数据源保留，待组织级资源承载落地时再加回 | （当前无消费方） |
 
 - 守卫失败 → `/forbidden`（已有页），不回登录（已认证，只是无权）。
-- 菜单渲染同一数据源驱动（L1 → 平台级菜单树；L2 → 组织作用域菜单）。
-- 既有 `/admin/*` 五页（targets/credentials/audit/settings/upgrade-approvals）并入 L1 守卫；`/org/dashboard` 为新增面。
+- 菜单渲染同一数据源驱动（L1 → 平台级菜单树；L2 → 组织作用域菜单，待组织级资源承载落地后接线）。
+- 既有 `/admin/*` 五页（targets/credentials/audit/settings/upgrade-approvals）并入 L1 守卫；`/org/dashboard` 已随 console#14 下线，不再是新增面。
 
 ---
 
@@ -215,7 +215,13 @@
 | 5 | console：双路由 + 菜单守卫（数据源 userinfo） | pnpm build + smoke |
 | 6 | K8s RBAC 层：五角色模板 + CRB 下发 + kubeconfig 签发（CSR）+ 吊销（换 subject） | kind 集群 E2E：签发 → kubectl 通 → 吊销 → kubectl 拒 |
 
-## 14. 相关文档
+## 14. 变更历史
+
+| 日期 | 变更 | 触发 |
+|---|---|---|
+| 2026-12-25 | §1.2 判定条：`/org/dashboard` 守卫描述改为「`orgAdmins` 下发供组织作用域菜单/资源承载消费，当前无路由守卫消费方」；§6 末条「`/org/dashboard` 为新增面」改为「已随 console#14 下线」，菜单条注明 L2 菜单待资源承载落地后接线 | docs#8：与 §6 表格「已下线（console#14）」自相矛盾 |
+
+## 15. 相关文档
 
 | 文档 | 关系 |
 | --- | --- |

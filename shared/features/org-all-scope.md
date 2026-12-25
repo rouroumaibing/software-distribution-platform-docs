@@ -61,4 +61,11 @@ bootstrap 身份锚点的一部分（`/admin` 组 claim + 平台绑定 + 组织�
   非 admin 主体 All 行放行单测；`go vet/build/test` 全绿。
 - console：冒烟断言 isAllOrgMembership、All chip 三处渲染入口、创建弹窗默认组织
   与绑定落点；`pnpm test`、typecheck、build 全绿。
-- 部署后：admin 访问任意组织（含新建）`/org/dashboard` 守卫通过；All 行解绑 403。
+- 部署后：All 行解绑 403；`userinfo.orgAdmins` 对含 All 行的管理员返回所覆盖的全部组织
+  （`/org/dashboard` 守卫判据随 console#14 路由下线而移除）。
+
+## 6. 变更历史
+
+| 日期 | 变更 | 触发 |
+|---|---|---|
+| 2026-12-25 | §5 部署后判据：移除「`/org/dashboard` 守卫通过」（路由已下线），改为 `userinfo.orgAdmins` 返回全量覆盖组织 + All 行解绑 403 | docs#8：原判据引用 console#14 已下线路由，不可执行 |
