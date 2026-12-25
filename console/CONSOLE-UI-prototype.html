@@ -42,6 +42,11 @@
       **同步删除**：console 源码与本原型已同步摘除「Runner 页签 / agent 通道 / 心跳列 / enroll-token / join-bundle / install / upgrade」「agent-ops 操作台账」「升级审批」页及入口（S5，4 组 13 项→12 项）；原型与 console 源码、契约脚本三方一致。**运行态控制（审批/重试/灰度）不受影响**，由 hub 状态机在运行中心承载。
   14) 2026-12-23 下线组织工作台入口页（console#14）：该页自创建起只有静态占位卡片、零 API 调用，却占用一级路由、左栏条件导航位与 L2 守卫分支。
       入口、页面、原型演示开关（toggle-org）一并摘除；userinfo.orgAdmins 字段保留以与 hub wire 一致（当前无消费方），待组织级资源承载落地时再加回。
+  15) 2026-12-25 原型 agent/Runner 残留清理（docs#6）：第 13) 条声明「同步摘除」后，原型正文仍残留 Runner 页签 / agent-ops 操作台账 /
+      agent 通道 option / Runner 安装·升级·详情弹窗 / 版本比较工具 / 环境接入面板的 agent 分支函数 / agent 模式 mock 数据，与声明自相矛盾。
+      根因：console 契约脚本契约 7 只扫源码不扫原型，残留无 gate 可见。本轮全部摘除并把 K8s mock 统一为 kubeconfig 通道
+      （hub validateAccessMode 只接受 kubeconfig|ssh），契约 7 补原型侧断言（14 个死符号 + 4 个正向锚）防回流。
+      无头冒烟（node 桩 DOM）：接入管理 4 页签 + 4 个 mock 环境接入面板渲染 29/29 通过。
 -->
 <style>
 :root{
@@ -580,8 +585,8 @@ const S = {
   /* 认证门禁（BFF/会话模型，shared/AUTH-ARCHITECTURE.md §2）：原型启动即未登录，须先经登录 / SSO 入系统 */
   authed:false, authMode:'login', authSso:null, authDemoForcePw:false, authErr:'',
   /* PLANS #30 UI 降级：caps=null = 认证旁路 / 拉取失败时全量展示（服务端 403 才是墙）；
-     数组 = GET /components/:id/capabilities 的有效动作集。agentTarget 供原型演示台账作用域。 */
-  caps:null, org:'acme-corp', agentTarget:'kind-e2e-01',
+     数组 = GET /components/:id/capabilities 的有效动作集。 */
+  caps:null, org:'acme-corp',
 };
 
 /* ============ 流水线编排：编辑器状态（阶段可前后移动、子任务上下移动、并行↔串行切换） ============ */
@@ -1240,9 +1245,9 @@ function pageComponent(){
    · role='platform' → 平台底座集群：单机版下平台底座与目标同集群（旧叙事称"runner 是接入侧代理"；
      新架构 runner 已收编为 hub 内置执行器，随 hub 多副本部署，见 plans/HUB-CONTROL-PLANE） */
 const TARGETS = [
-  { id:'c1', kind:'k8s',  name:'kind-e2e-01',      vendor:'self-hosted', region:'local',    mode:'agent',      status:'online',  agent:'v0.4.2', osarch:'linux/amd64', hb:'12s 前', refs:3, role:'platform' },
-  { id:'c2', kind:'k8s',  name:'kind-e2e-02',      vendor:'self-hosted', region:'local',    mode:'agent',      status:'online',  agent:'v0.4.2', osarch:'linux/amd64', hb:'40s 前', refs:1 },
-  { id:'c3', kind:'k8s',  name:'tx-prod-gz',       vendor:'tencent',     region:'gz',       mode:'agent',      status:'offline', agent:'v0.4.1', osarch:'linux/arm64', hb:'6h 前',  refs:0 },
+  { id:'c1', kind:'k8s',  name:'kind-e2e-01',      vendor:'self-hosted', region:'local',    mode:'kubeconfig', status:'online',  agent:'—',      osarch:'—',           hb:'—',      refs:3, role:'platform' },
+  { id:'c2', kind:'k8s',  name:'kind-e2e-02',      vendor:'self-hosted', region:'local',    mode:'kubeconfig', status:'online',  agent:'—',      osarch:'—',           hb:'—',      refs:1 },
+  { id:'c3', kind:'k8s',  name:'tx-prod-gz',       vendor:'tencent',     region:'gz',       mode:'kubeconfig', status:'offline', agent:'—',      osarch:'—',           hb:'—',      refs:0 },
   { id:'c4', kind:'k8s',  name:'ali-test-sh',      vendor:'aliyun',      region:'sh',       mode:'kubeconfig', status:'unknown', agent:'—',      osarch:'—',           hb:'—',      refs:1 },
   { id:'h1', kind:'host', name:'edge-01.internal', vendor:'—',           region:'shanghai', mode:'ssh',        status:'online',  agent:'—',      osarch:'—',           hb:'—',      refs:1, addr:'10.20.3.11', user:'deploy' },
   { id:'h2', kind:'host', name:'edge-02.internal', vendor:'—',           region:'shanghai', mode:'ssh',        status:'offline', agent:'—',      osarch:'—',           hb:'—',      refs:0, addr:'10.20.3.12', user:'deploy' },
@@ -1261,10 +1266,9 @@ const TARGET_KINDS = [
 const CHANNELS = { k8s:['kubeconfig'], host:['ssh'] };
 /* 每条通道的"事实卡"：谁发起 / 凭据归谁 / 执行载体 / 工作区 / 隔离边界。
    新架构（PLANS #41）：agent 通道已退役，exec 唯一通道下 hub 底座 Job 出站连目标侧执行；
-   k8s 在目标集群建一次性 task Job，vm ssh 到目标机跑脚本。agent 行保留仅为遗留 UI 兼容，随 runner 下线清理。 */
+   k8s 在目标集群建一次性 task Job，vm ssh 到目标机跑脚本。hub `validateAccessMode` 只接受
+   kubeconfig | ssh 两态（agent 400），原型不再保留 agent 行。 */
 const CHANNEL_INFO = {
-  agent:      { label:'平台集群（Agent·已退役）', by:'旧：Runner 回连（目标 → 平台）', cred:'旧：平台不持有（凭据在目标侧）',
-                carrier:'（已退役）', work:'—', guard:'—' },
   kubeconfig: { label:'外部集群直连',      by:'hub 底座 Job → 目标 kube-apiserver', cred:'hub 持有（引用名 → hub 侧 Secret）',
                 carrier:'目标集群一次性 task Job', work:'EmptyDir 卷',        guard:'namespace + SA + RoleBinding' },
   ssh:        { label:'主机（SSH）',       by:'hub 底座 Job → 目标 sshd',           cred:'hub 持有（引用名 → hub 侧 Secret）',
@@ -1376,20 +1380,6 @@ const VERSION_MATRIX = {
         'comp-api|staging':'2.0.0-rc2','comp-api|alpha':'—','comp-api|production':'1.9.4',
         'comp-worker|staging':'0.7.1','comp-worker|alpha':'—','comp-worker|production':'0.6.9'},
 };
-/* Runner 升级的期望态 = GET /package-versions.runner（人工维护的镜像 tag，不是扫 registry latest）；
-   观测态 = 每行 Target.agentVersion（runner 身份帧自报）。逐段数值比较，严格更新才开放升级按钮。 */
-const PLATFORM_RUNNER_VERSION = '26.12.0.20261209100000';
-function protoRunnerVersion(v){
-  const m = /^[vV]?(\d+)\.(\d+)\.(\d+)(?:\.(\d+))?(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.exec((v||'').trim());
-  return m ? [Number(m[1]),Number(m[2]),Number(m[3]),m[4]?Number(m[4]):null] : null;
-}
-function protoHasNewerVersion(current, available){
-  const a=protoRunnerVersion(current), b=protoRunnerVersion(available);
-  if(!a||!b) return false;
-  for(let i=0;i<3;i++){ if(b[i]!==a[i]) return b[i]>a[i]; }
-  if(a[3]!==null && b[3]!==null && a[3]!==b[3]) return b[3]>a[3];
-  return false;
-}
 /* 审计追加（审批 / 取消 / 触发等动作复用） */
 function audit(who, act, target, detail){ AUDIT_LOGS.unshift({at:'刚刚', who, act, target, detail}); }
 
@@ -1441,10 +1431,10 @@ function envModel(comp){
   if(!ENV[comp]){
     ENV[comp] = { groups:[
       { name:'类生产', envs:[
-        { name:'staging', envType:'test', targetKind:'k8s', access:'agent', targetId:'c1', ns:'platform-eng-web-staging',
-          status:'succeeded', lastTest:'12s 前', check:null, kube:blankKube(), ssh:blankSsh() },
-        { name:'alpha', envType:'test', targetKind:'k8s', access:'agent', targetId:'c2', ns:'platform-eng-web-alpha',
-          status:'succeeded', lastTest:'3m 前', check:null, kube:blankKube(), ssh:blankSsh() },
+        { name:'staging', envType:'test', targetKind:'k8s', access:'kubeconfig', targetId:'c1', ns:'platform-eng-web-staging',
+          status:'succeeded', lastTest:'12s 前', check:null, kube:{ ...blankKube(), credRef:'cred-k8s-ali-sh', server:'https://10.20.0.11:6443', caSet:true, ctx:'kind-e2e-01' }, ssh:blankSsh() },
+        { name:'alpha', envType:'test', targetKind:'k8s', access:'kubeconfig', targetId:'c2', ns:'platform-eng-web-alpha',
+          status:'succeeded', lastTest:'3m 前', check:null, kube:{ ...blankKube(), credRef:'cred-k8s-extra', server:'https://10.20.0.12:6443', caSet:true, ctx:'kind-e2e-02' }, ssh:blankSsh() },
       ]},
       { name:'生产', envs:[
         { name:'production', envType:'production', targetKind:'k8s', access:'kubeconfig', targetId:'', ns:'platform-eng-web-prod',
@@ -1946,42 +1936,17 @@ function pageAdminDashboard(){
     </div>
   </div>`;
 }
-/* 操作台账（/admin/targets/:targetId/agent-ops）：左侧操作历史 + 右侧 SSE 实时输出。 */
-function pageAgentOps(){
-  const tid = S.agentTarget || 'kind-e2e-01';
-  const ops = [
-    {t:'upgrade', v:'v0.4.2 → v0.5.0', st:'succeeded', at:'今天 14:32', by:'张三'},
-    {t:'install', v:'v0.4.2', st:'running', at:'今天 11:08', by:'李四'},
-    {t:'exec', v:'—', st:'failed', at:'昨天 18:45', by:'张三'},
-  ];
-  return `<div class="wrap">
-    <div class="title">操作台账 · <span class="mono">${esc(tid)}</span></div>
-    <div class="sub">目标上的 install / upgrade / exec 历史；右侧实时输出由 SSE（<span class="mono">/agent-ops/:id/stream</span>）推送，离线重连重放全量日志。</div>
-    <div class="row" style="gap:14px;align-items:stretch;margin-top:16px">
-      <div class="card flush" style="width:47%"><table class="table"><thead><tr><th>类型</th><th>版本</th><th>状态</th><th>时间</th><th>操作人</th></tr></thead><tbody>
-        ${ops.map(o=>`<tr><td>${o.t}</td><td class="mono">${o.v}</td><td>${badge(o.st==='succeeded'?'succeeded':o.st==='running'?'running':'failed')}</td><td class="mono">${o.at}</td><td>${o.by}</td></tr>`).join('')}
-      </tbody></table></div>
-      <div class="card" style="flex:1"><div class="title" style="font-size:14px">实时输出 · SSE</div>
-        <pre class="mono" style="margin-top:10px;padding:12px;background:var(--surface-2);border-radius:8px;font-size:12px;line-height:1.6;white-space:pre-wrap">[14:32:01] 拉取镜像 sdp-runner:v0.5.0 ...
-[14:32:12] 校验签名 OK
-[14:32:45] rolling update 3/3
-[14:33:02] upgrade succeeded</pre>
-        <div class="hint" style="margin-top:10px">平台包版本矩阵 GET /package-versions：console v1.4.0 / hub v1.4.0 / runner v0.5.0</div>
-      </div>
-    </div>
-  </div>`;
-}
 /* 「平台管理 → 接入管理」= 接入目标的统一注册表（K8s 集群 + 主机 + 凭据）。
    层级关系：目标（注册表里的一行）→ 环境（引用一行 + ns / 主机列表）。
    两者是**引用关系**而非从属：同一集群可被多个组件的多个环境引用，所以注册表在平台管理下、环境在组件详情下。 */
 function pageAdminTarget(){
   const tab = S.adminTab || 'k8s';
-  const tabs = [['k8s','K8s 集群',K8S_TARGETS.length],['hosts','主机（SSH）',HOSTS.length],['runner','Runner',RUNNERS.length],['creds','凭据',CREDS.length],['clusterperm','集群权限','']];
+  const tabs = [['k8s','K8s 集群',K8S_TARGETS.length],['hosts','主机（SSH）',HOSTS.length],['creds','凭据',CREDS.length],['clusterperm','集群权限','']];
   const seg = `<span class="seg">${tabs.map(([k,l,n])=>`<button class="${tab===k?'on':''}" data-act="admin-tab" data-tab="${k}">${l} <span class="mono">${n}</span></button>`).join('')}</span>`;
   const TSTAT = { online:'<span class="badge b-succ">在线</span>', offline:'<span class="badge b-fail">离线</span>', unknown:'<span class="badge b-pend">未验证</span>' };
   const tstat = s => TSTAT[s] || TSTAT.unknown;
   const chanOf = m => `<span class="chip">${esc((CHANNEL_INFO[m]||{}).label||m)}</span>`;
-  const platTag = t => t.role==='platform' ? ' <span class="chip" title="平台底座所在集群：单机版下平台底座与目标同集群（runner 是接入侧代理，身份与部署形态无关）">平台底座</span>' : '';
+  const platTag = t => t.role==='platform' ? ' <span class="chip" title="平台底座所在集群：单机版下平台底座与目标同集群（仅部署位置的巧合，与接入方式无关）">平台底座</span>' : '';
   let head='', rows='', info='';
   if(tab==='hosts'){
     head = '<tr><th>主机</th><th>地址</th><th>登录用户</th><th>接入通道</th><th>状态</th><th>被引用</th><th>健康依据</th><th></th></tr>';
@@ -1994,8 +1959,8 @@ function pageAdminTarget(){
         <td class="mono">${h.refs} 个环境${h.refs?' <span class="chip">cred-ssh-edge</span>':' <span class="hint">未引用</span>'}</td>
         <td><span class="hint">连接测试</span></td>
         <td style="text-align:right"><button class="link" data-act="target-note">详情</button></td></tr>`).join('');
-    info = `<div class="infobar"><div class="infobar-h">主机目标没有常驻 Agent</div>
-      <div class="infobar-b">K8s 集群靠 Runner 心跳维护在线状态；<b>主机不能</b>——平台只在「连接测试」或「发布 / 执行」时才出站连它一次，
+    info = `<div class="infobar"><div class="infobar-h">主机目标没有常驻进程</div>
+      <div class="infobar-b">平台没有常驻 agent 维护心跳——K8s 集群与主机的在线状态都来自<b>最近一次连接测试</b>。主机尤其如此：平台只在「连接测试」或「发布 / 执行」时才出站连它一次，
       所以状态是<b>上次测试的结果</b>，需要主动测试才刷新。发布形态目前按<b>搬运工模型</b>设计（平台把制品包放到主机 + 执行目标上已有的启停脚本），
       平台不解释主机上的编排（systemd / docker-compose / Ansible）——该假定待确认，见 hub/DATA-MODEL.md §9.7 未定项。</div></div>`;
   } else if(tab==='creds'){
@@ -2012,18 +1977,6 @@ function pageAdminTarget(){
       <div class="infobar-b">沿用 <span class="mono">components.repo_secret_ref</span> / <span class="mono">component_configs.secret_ref</span> 的同一套规则：
       平台 DB 只存<b>引用名</b>，明文在 hub 侧 Secret；接口回显 <span class="mono">xxxSet:true</span> 布尔而永不返回明文。
       轮转 = 在凭据库换值，所有引用它的环境<b>无需改动</b>——这正是"只存引用名"的收益，也是这里唯一该展示凭据的地方。</div></div>`;
-  } else if(tab==='runner'){
-    head = '<tr><th>Runner</th><th>版本</th><th>绑定目标</th><th>队列</th><th>健康</th><th>最近心跳</th><th></th></tr>';
-    rows = RUNNERS.map(r=>`<tr>
-        <td><span class="mono">${esc(r.name)}</span></td>
-        <td class="mono">${esc(r.version)}</td>
-        <td><span class="chip">${esc(r.target)}</span></td>
-        <td>${r.queued} 待执行 / ${r.running} 执行中</td>
-        <td>${r.status==='online'?'<span class="badge b-succ">在线</span>':r.status==='offline'?'<span class="badge b-fail">离线</span>':'<span class="badge b-pend">未知</span>'}</td>
-        <td class="mono">${esc(r.hb)}</td>
-        <td style="text-align:right"><button class="link" data-act="runner-detail" data-rid="${esc(r.name)}">详情</button> · <button class="link" data-nav="agent-ops">操作记录</button> · ${protoHasNewerVersion(r.version, PLATFORM_RUNNER_VERSION)?`<button class="link" data-act="runner-upgrade" data-tid="${esc(r.target)}">升级</button>`:`<span class="hint" title="当前已是最新版本">升级</span>`}</td></tr>`).join('');
-    info = `<div class="infobar"><div class="infobar-h">Runner = 接入侧代理（身份与部署形态无关）</div>
-      <div class="infobar-b">Runner 在目标集群内回连 hub，承接构建 / 发布 / 执行任务；队列与心跳来自 Runner 自身上报。升级 = <span class="mono">POST /targets/:id/upgrade</span>，仅当版本矩阵 <span class="mono">GET /package-versions.runner</span> 严格新于本行版本时可发起；提交后待平台管理员审批，批准后 Runner 建 Job 自替换、重连身份帧对账终态。安装命令 = <span class="mono">POST /targets/:id/join-bundle</span>。canary 的 CurrentWeight / agent_version / TaskRun 产物三项回流为 runner→hub 已知协议缺口（联调勿依赖）。</div></div>`;
   } else if(tab==='clusterperm'){
     const [title,desc] = ADMIN_PLACEHOLDERS['admin-clusterperm'];
     head = '<tr><th>主体</th><th>目标集群</th><th>角色</th><th>命名空间</th><th>来源</th><th></th></tr>';
@@ -2035,56 +1988,51 @@ function pageAdminTarget(){
         <td class="hint">kubeconfig 驱动角色绑定</td>
         <td class="hint">创建 / 吊销见 console 源码</td></tr>`;
     info = `<div class="infobar"><div class="infobar-h">${title}（方案 A 并入本页页签）</div>
-      <div class="infobar-b">${desc} 即 kubeconfig 直连通道下，hub 在目标集群内为 Runner ServiceAccount 建立 RoleBinding；agent 通道由集群内 Runner 回连，不需要此类绑定。完整交互见 console 源码对应视图。</div></div>`;
+      <div class="infobar-b">${desc} 即 kubeconfig 直连通道下，hub 在目标集群内为执行 Job 的 ServiceAccount 建立 RoleBinding。完整交互见 console 源码对应视图。</div></div>`;
   } else {
-    head = '<tr><th>目标</th><th>厂商 / 地域</th><th>接入通道</th><th>状态</th><th>Runner</th><th>OS / 架构</th><th>最近心跳</th><th>被引用</th><th>健康依据</th><th></th></tr>';
+    head = '<tr><th>目标</th><th>厂商 / 地域</th><th>接入通道</th><th>状态</th><th>OS / 架构</th><th>被引用</th><th>健康依据</th><th></th></tr>';
     rows = K8S_TARGETS.map(c=>`<tr>
         <td><span class="mono">${esc(c.name)}</span>${platTag(c)}</td>
         <td class="hint">${esc(c.vendor)} / ${esc(c.region)}</td>
         <td>${chanOf(c.mode)}</td>
         <td>${tstat(c.status)}</td>
-        <td class="mono">${esc(c.agent)}</td>
         <td class="mono">${esc(c.osarch||'—')}</td>
-        <td class="mono">${esc(c.hb)}</td>
         <td class="mono">${c.refs} 个环境</td>
-        <td>${c.mode==='agent'?'<span class="hint">Runner 心跳</span>':'<span class="hint">连接测试</span>'}</td>
-        <td style="text-align:right"><button class="link" data-act="target-note">详情</button>${c.mode==='agent'?` · <button class="link" data-act="runner-inst" data-tid="${c.id}">安装命令</button> · <button class="link" data-nav="agent-ops" data-tid="${c.id}">操作记录</button> · ${protoHasNewerVersion(c.agent, PLATFORM_RUNNER_VERSION)?`<button class="link" data-act="runner-upgrade" data-tid="${c.id}">升级</button>`:`<span class="hint" title="当前 ${esc(c.agent||'未知')} 已是最新版本（期望态 ${esc(PLATFORM_RUNNER_VERSION)}）">升级</span>`}`:''}</td></tr>`).join('');
+        <td><span class="hint">连接测试</span></td>
+        <td style="text-align:right"><button class="link" data-act="target-note">详情</button></td></tr>`).join('');
     info = `<div class="infobar"><div class="infobar-h">单机版：平台底座所在集群也在本表</div>
       <div class="infobar-b">平台底座所在集群也在这张表里——它既是<b>平台底座</b>（hub / console 跑在里面），
-      也是<b>被发布目标</b>（本地 Runner 回连、流水线在本地集群执行）。这只是<b>部署位置</b>的巧合；Gen0 安装是<b>一体化</b>的（console / hub / runner 同批装齐），故本行<b>天然已装 runner</b>（表内 <span class="mono">agent=v0.4.2</span> 即此义），动作为<b>升级</b>；
-      <b>runner 是独立接入代理，其身份与部署形态无关</b>（docs/hub/DATA-MODEL.md §9.3）。另：<span class="mono">ali-test-sh</span> 与 <span class="mono">主机</span>都<b>不在</b>
-      「平台管理 → 接入管理」的 Runner 心跳口径内——它们的健康靠连接测试，走的是直连通道（凭据由 hub 持有）。
-      「OS / 架构」列是 runner 身份帧上报的<b>运行事实</b>，只读展示、<b>无表单可配置</b>（手填事实必漂移；K8s nodeInfo / Actions runner labels 同款模式）；容器引擎类型不采集——构建/部署走 K8s Job API，CRI 已抽象引擎差异。
-      「升级」仅在版本矩阵期望态 <span class="mono">GET /package-versions.runner</span> <b>严格新于</b>本行 agent 版本时可点；提交后进入 <span class="mono">pending_approval</span>，由平台管理员审批后派发。</div></div>`;
+      也是<b>被发布目标</b>（流水线在本地集群执行）。这只是<b>部署位置</b>的巧合，与接入方式无关。
+      所有 K8s 目标统一走 <span class="mono">kubeconfig</span> 直连通道（hub 底座 Job 出站连目标 kube-apiserver，凭据由 hub 侧 Secret 持有）；
+      <span class="mono">ali-test-sh</span> 与 <span class="mono">主机</span>的健康同样靠连接测试刷新。
+      「OS / 架构」列为只读展示（K8s nodeInfo 同款模式）；容器引擎类型不采集——构建 / 部署走 K8s Job API，CRI 已抽象引擎差异。</div></div>`;
   }
-  const addBtn = tab==='creds' ? '＋ 新建凭据' : (tab==='hosts' ? '＋ 登记主机' : (tab==='runner' ? '' : (tab==='clusterperm' ? '' : '＋ 注册目标')));
+  const addBtn = tab==='creds' ? '＋ 新建凭据' : (tab==='hosts' ? '＋ 登记主机' : (tab==='clusterperm' ? '' : '＋ 注册目标'));
   return `<div class="wrap">
     <div class="title">接入管理</div>
-    <div class="sub">接入目标的统一注册表 —— <b>环境只是"引用其中一行"</b>。K8s 集群靠 Runner Agent 回连或 hub 直连 apiserver；
+    <div class="sub">接入目标的统一注册表 —— <b>环境只是"引用其中一行"</b>。K8s 集群由 hub 底座 Job 直连 kube-apiserver；
       <b>主机</b>（物理机 / VM / 裸金属 / 归档机）只有 SSH 一条通道，且凭据由 hub 侧持有。</div>
     <div class="toolbar2" style="margin-top:18px">${seg}<div class="spacer"></div>
       ${tab==='creds'
         ? '<button class="btn btn-primary btn-sm" data-act="cred-create">＋ 新建凭据</button>'
-        : (tab==='runner' || tab==='clusterperm')
+        : (tab==='clusterperm')
         ? ''
         : `<button class="btn btn-primary btn-sm" data-act="reg-target" data-kind="${tab==='hosts'?'host':'k8s'}">${addBtn}</button>`}</div>
     <div class="card flush"><table class="table"><thead>${head}</thead><tbody>${rows}</tbody></table></div>
     <div style="margin-top:14px">${info}</div>
   </div>`;
 }
-/* 目标 / 凭据的增改都还是"设计占位"：后端尚无统一注册表与凭据管理端点，先把需要的契约摊开 */
+/* 目标 / 凭据的增改：后端已落地 /targets 一族、/credentials 与 /environments/:id/test；非容器 / 直连目标的扩表仍待补 */
 function openTargetNote(){
-  openModal('<h3>接入目标的注册与凭据（设计占位）</h3>' +
-    '<div class="mb">本页三张表：后端已落地 <span class="mono">/targets</span> 一族、<span class="mono">/credentials</span>（AES-GCM 加密落库、仅回 <span class="mono">valueSet</span>）与 <span class="mono">/environments/:id/test</span>；非容器 / 直连目标的扩表仍待补（§9.7）。</div>' +
+  openModal('<h3>接入目标的注册与凭据</h3>' +
+    '<div class="mb">本页几张表对应的后端端点：<span class="mono">/targets</span> 一族、<span class="mono">/credentials</span>（AES-GCM 加密落库、仅回 <span class="mono">valueSet</span>）与 <span class="mono">/environments/:id/test</span>；非容器 / 直连目标的扩表仍待补（§9.7）。</div>' +
     '<div class="infobar-b" style="display:grid;grid-template-columns:180px 1fr;gap:5px 10px">' +
-      '<span class="hint">K8s 集群注册</span><span class="mono">POST /targets（已落地）· POST /targets/:id/enroll-token（已落地，一次性引导令牌）</span>' +
-      '<span class="hint">主机登记</span><span class="mono">POST /targets（已落地，含 targetKind；ssh / 非容器直连扩表待补 §9.7）</span>' +
-      '<span class="hint">凭据 CRUD</span><span class="mono">/credentials（已落地，AES-GCM 加密落库）</span>' +
+      '<span class="hint">K8s 集群注册</span><span class="mono">POST /targets（已落地；accessMode=kubeconfig，需 credentialRef）</span>' +
+      '<span class="hint">主机登记</span><span class="mono">POST /targets（已落地，envType=vm / accessMode=ssh）</span>' +
+      '<span class="hint">凭据 CRUD</span><span class="mono">/credentials（已落地，AES-GCM 加密落库）· POST /credentials/parse-kubeconfig（结构预检）</span>' +
       '<span class="hint">连通性测试</span><span class="mono">POST /environments/:id/test（已落地，逐项 checklist）</span>' +
-      '<span class="hint">手动执行</span><span class="mono">POST /environments/:id/exec（已落地·hub 侧；console 消费 UI 待补）</span>' +
-      '<span class="hint">版本矩阵</span><span class="mono">GET /package-versions（hub 已落地；接入管理 / 操作台账消费）</span>' +
-      '<span class="hint">安装命令</span><span class="mono">POST /targets/:id/join-bundle（hub 已落地；console 展示并复制）</span>' +
-      '<span class="hint">升级 runner</span><span class="mono">POST /targets/:id/upgrade（hub 已落地；pending_approval → 审批 → Runner 自替换）</span>' +
+      '<span class="hint">手动执行</span><span class="mono">POST /pipelines/:id/runs（已落地；执行由 hub dispatch 队列派发，旧 /environments/:id/exec 已删除）</span>' +
+      '<span class="hint">版本矩阵</span><span class="mono">GET /package-versions（平台自身 console / hub 版本；组件级版本见 GET /components/:id/versions）</span>' +
     '</div>' +
     '<div class="modal-foot"><button class="btn btn-primary" data-close>知道了</button></div>');
 }
@@ -2476,7 +2424,6 @@ document.getElementById('content').addEventListener('input', (e)=>{
 });
 document.getElementById('content').addEventListener('click', (e)=>{
   const nav=e.target.closest('[data-nav]'); if(nav){
-    if(nav.dataset.tid) S.agentTarget=nav.dataset.tid;
     go(nav.dataset.nav, nav.dataset.runTab, nav.dataset.runFilter); return;
   }
   const rt=e.target.closest('[data-run-tab]'); if(rt){ S.runTab=rt.dataset.runTab; S.runFilter='all'; render(); return; }
@@ -2623,7 +2570,6 @@ document.getElementById('content').addEventListener('click', (e)=>{
   else if(a==='cfg-version') openConfigVersionDrawer();
   else if(a==='triggers') openTriggerConfig();
   else if(a==='audit-filter'){ S.auditFilter=act.dataset.f; render(); }
-  else if(a==='runner-detail') openRunnerDetail(act.dataset.rid);
   /* —— 运行域闭环（2026-10-08 补充：详情 / 审批 / 取消 / 重跑 / 灰度控制 / 分页 / 时间筛选）—— */
   else if(a==='open-run'){ S.runDetail=act.dataset.rid; S.plState='success'; go('rundetail'); }
   else if(a==='approve-run') openApproval(act.dataset.rid);
@@ -2633,10 +2579,8 @@ document.getElementById('content').addEventListener('click', (e)=>{
   else if(a==='canary-ctrl') openCanaryCtrl(act.dataset.comp, act.dataset.env);
   else if(a==='runs-time'){ S.runsTime=act.dataset.t; S.runsPage=1; render(); }
   else if(a==='runs-page'){ S.runsPage=+act.dataset.p; render(); }
-  /* —— 接入管理补充（注册目标 / Runner 安装升级 / 凭据轮转）—— */
+  /* —— 接入管理补充（注册目标 / 凭据轮转 / 版本矩阵）—— */
   else if(a==='reg-target') openRegisterTarget(act.dataset.kind);
-  else if(a==='runner-inst') openRunnerInst(act.dataset.tid);
-  else if(a==='runner-upgrade') openRunnerUpgrade(act.dataset.tid);
   else if(a==='cred-rotate') openCredRotate(act.dataset.ref);
   else if(a==='ver-matrix') openVersionMatrix();
   /* —— 用户与权限页（§7.14 M1–M6：用户 / 组 / 角色与绑定 / 权限审批 / 审计）—— */
@@ -2754,7 +2698,7 @@ function openAddOrg(){
      创建时**不落任何凭据明文**，凭据一律走引用名；细化凭据可创建后在环境详情页补。
    向导自持状态 S.neWiz，直接改写 #modal —— openModal 只支持「点确定即关闭」，容不下多步。 */
 function openAddEnv(group){
-  S.neWiz = { step:1, group, name:'', envType:'test', targetKind:'k8s', access:'agent',
+  S.neWiz = { step:1, group, name:'', envType:'test', targetKind:'k8s', access:'kubeconfig',
               targetId:'', ns:'', kubeSource:'ref', credRef:'', kubeconfig:'',
               ssh:{ host:'', port:'22', user:'', authType:'password', secretRef:'' } };
   renderEnvWizard();
@@ -2839,16 +2783,16 @@ function envWizardAct(a, el){
 
 /* 通道角标（环境树叶子）：一眼看出这个环境「目标类型 · 走哪条通道」 */
 const KIND_SHORT = { k8s:'K8s', host:'主机' };
-const CHAN_SHORT = { agent:'Agent', kubeconfig:'直连', ssh:'SSH' };
+const CHAN_SHORT = { kubeconfig:'直连', ssh:'SSH' };
 function chanTag(e){ return (KIND_SHORT[(e&&e.targetKind)||'k8s']||'K8s') + '·' + (CHAN_SHORT[e&&e.access]||'—'); }
 /* 通道说明卡：「谁发起连接 / 凭据归谁 / 执行载体 / 工作区 / 隔离边界」五问一次说清。
-   agent 与两条直连通道的本质差别只有"连接方向 + 凭据归属"两处，其余是同构的；
-   host 则连执行载体与隔离边界都换了（无 Job、无 RBAC）——这正是它必须单列一条通道的原因。 */
+   kubeconfig 与 ssh 两条通道同构（hub 底座 Job 出站 + 凭据由 hub 持有），差别在执行载体与隔离边界：
+   host 无 Job、无 RBAC——这正是它必须单列一条通道的原因。 */
 function channelCard(env){
   const c = CHANNEL_INFO[(env&&env.access)||'kubeconfig'] || CHANNEL_INFO.kubeconfig;
   const rows = [['谁发起连接', c.by], ['凭据归属', c.cred], ['执行载体', c.carrier], ['工作区', c.work], ['隔离边界', c.guard]];
   return `<div class="infobar" style="margin-bottom:14px">
-      <div class="infobar-h">通道说明 · <span class="mono">${esc((env||{}).access||'agent')}</span>${env&&env.access==='ssh'?'（主机目标的唯一通道）':''}</div>
+      <div class="infobar-h">通道说明 · <span class="mono">${esc((env||{}).access||'kubeconfig')}</span>${env&&env.access==='ssh'?'（主机目标的唯一通道）':''}</div>
       <div class="infobar-b" style="display:grid;grid-template-columns:96px 1fr;gap:3px 12px;margin-top:5px">
         ${rows.map(([a,b])=>`<span class="hint">${a}</span><span>${esc(b)}</span>`).join('')}
       </div></div>`;
@@ -2856,7 +2800,6 @@ function channelCard(env){
 /* 配置完整度：none = 关键字段缺失；set = 已配置（是否验证通过另看 env.status） */
 function envConfigState(env){
   if(!env) return 'none';
-  if(env.access==='agent') return (env.targetId && env.ns) ? 'set' : 'none';
   if(env.access==='kubeconfig'){
     const k = env.kube || {};
     const has = k.source==='ref'   ? !!k.credRef
@@ -2878,30 +2821,11 @@ function envStatusBadge(env){
 }
 
 function envAccessBody(env){
-  if(env.access==='kubeconfig') return kubeAccessBody(env);
   if(env.access==='ssh')        return sshAccessBody(env);
-  return agentAccessBody(env);
+  return kubeAccessBody(env);
 }
 
-/* ① 平台集群（Agent 回连）：不需要任何凭据 */
-function agentAccessBody(env){
-  const list = K8S_TARGETS.filter(c=>c.mode==='agent');
-  const opts = list.map(c=>`<option value="${c.id}" ${env.targetId===c.id?'selected':''}>${esc(c.name)} · ${esc(c.vendor)}/${esc(c.region)} · ${c.status==='online'?'在线':'离线'}</option>`).join('');
-  const c = K8S_TARGETS.find(x=>x.id===env.targetId);
-  return `<div class="env-grid">
-      <div class="field"><label>接入目标（GET /api/v1/targets）</label>
-        <select class="input" data-env-field="targetId"><option value="">— 请选择 —</option>${opts}</select></div>
-      <div class="field"><label>命名空间 namespace</label>
-        <input class="input mono" data-env-field="ns" value="${esc(env.ns||'')}" placeholder="{org}-{component}-{env}" /></div>
-    </div>
-    <div class="infobar"><div class="infobar-h">Agent 回连模式：不需要 kubeconfig，也不需要 kube-apiserver 地址</div>
-      <div class="infobar-b">集群内 Runner Agent 主动<b>出站</b>回连 hub${c?`（${esc(c.name)} · 心跳 ${c.hb} · agent ${c.agent}）`:''}，
-      平台把 PipelineRunSpec 经已有长连接下发，<b>hub 不持有该集群的任何凭据</b>（仅 <span class="mono">agent</span> 通道如此） —— 这就是 hub <span class="mono">targets</span> 表
-      只有 <span class="mono">name/vendor/region/status/heartbeat</span>、没有 kubeconfig 字段的原因。
-      目标注册与 Agent 生命周期在「平台管理 → 接入管理」维护。</div></div>`;
-}
-
-/* ② 外部集群直连：凭据来源三选一，明文一律不落环境记录 */
+/* ① 外部集群直连：凭据来源三选一，明文一律不落环境记录 */
 function kubeAccessBody(env){
   const k = env.kube || blankKube();
   const seg = `<span class="seg">${[['ref','引用凭据'],['paste','粘贴 kubeconfig'],['manual','手工填写']]
@@ -3020,9 +2944,9 @@ function openRemoteExec(kind){
   const target = (kind==='ssh')
     ? (t0 ? (t0.user+'@'+t0.host+':'+(t0.port||'22')) : '（未配置主机）')
     : ((e.kube && e.kube.server) ? e.kube.server : '（未配置 kube-apiserver）');
-  const cmd = (kind==='ssh') ? 'systemctl status sdp-agent --no-pager' : 'kubectl -n prod rollout status deploy/web --timeout=30s';
+  const cmd = (kind==='ssh') ? 'systemctl status sdp-app --no-pager' : 'kubectl -n prod rollout status deploy/web --timeout=30s';
   const out = (kind==='ssh')
-    ? '$ systemctl status sdp-agent --no-pager\n● sdp-agent.service - SDP deploy agent\n     Active: active (running) since Mon 2026-09-21 09:12:04 CST\n   Main PID: 1832\n     Memory: 24.1M'
+    ? '$ systemctl status sdp-app --no-pager\n● sdp-app.service - SDP app (搬运工模型：平台只搬运 + 调用启停脚本)\n     Active: active (running) since Mon 2026-09-21 09:12:04 CST\n   Main PID: 1832\n     Memory: 24.1M'
     : '$ kubectl -n prod rollout status deploy/web --timeout=30s\ndeployment "web" successfully rolled out';
   openModal('<h3>远程执行命令（诊断通道）</h3>'+
     '<div class="mb">目标：<b class="mono">'+esc(target)+'</b> · 经 <span class="mono">'+esc(kind)+'</span> 由 <b>hub 侧</b>发起连接（<b>不经 Runner</b>）。</div>'+
@@ -3060,14 +2984,7 @@ function parseKubeconfig(text){
 function mockEnvTest(env){
   const items = [];
   const push = (ok,name,detail)=>items.push({ok:!!ok, name, detail});
-  if(env.access==='agent'){
-    const c = K8S_TARGETS.find(x=>x.id===env.targetId);
-    const online = !!(c && c.status==='online');
-    push(!!c, '目标已注册', c ? `${c.name} · ${c.vendor}/${c.region}` : '未选择集群');
-    push(online, 'Runner Agent 在线', c ? (online ? `心跳 ${c.hb} · agent ${c.agent}` : `心跳 ${c.hb}，离线无法下发`) : '—');
-    push(!!env.ns, '命名空间已声明', env.ns || '未填写 namespace');
-    push(online && !!env.ns, '部署权限（dry-run create deployment）', online && env.ns ? 'ServiceAccount 具备 create deployments' : '前置项未通过，跳过');
-  } else if(env.access==='kubeconfig'){
+  if(env.access==='kubeconfig'){
     const k = env.kube || {};
     const server = k.source==='manual' ? k.server : ((k.parsed && k.parsed.server) || '');
     const caOK   = k.insecure || k.caSet || !!(k.parsed && k.parsed.ca);
@@ -3419,13 +3336,6 @@ const VARSECRETS = {
   ],
 };
 
-/* ---- 数据：Runner 舰队（6.3） ---- */
-const RUNNERS = [
-  {name:'runner-kind-e2e-01', version:'v0.4.2', target:'kind-e2e-01', queued:0, running:1, status:'online', hb:'8s 前'},
-  {name:'runner-kind-e2e-02', version:'v0.4.2', target:'kind-e2e-02', queued:2, running:0, status:'online', hb:'11s 前'},
-  {name:'runner-tx-prod-gz', version:'v0.4.1', target:'tx-prod-gz', queued:0, running:0, status:'offline', hb:'6h 前'},
-  {name:'runner-ali-test-sh', version:'—', target:'ali-test-sh', queued:0, running:0, status:'unknown', hb:'—'},
-];
 
 const NOTIF_READ = {};
 
@@ -3816,14 +3726,14 @@ function openRegisterTarget(kind){
   const isK8s = kind!=='host';
   openModal(`<h3>${isK8s?'注册 K8s 集群':'登记主机（SSH）'}</h3>
     <div class="mb">${isK8s
-      ? 'agent 通道 = 平台零凭据（Runner 回连）；kubeconfig 通道 = hub 持凭据直连 apiserver。注册后需在集群内安装 Runner（注册表行「Runner」动作）。'
+      ? 'K8s 集群统一走 kubeconfig 直连：hub 底座 Job 出站连目标 kube-apiserver，凭据由 hub 侧 Secret 持有（目标只存引用名）。粘贴 kubeconfig 可先做结构预检。'
       : '主机无常驻 Agent：状态只反映「上次连接测试结果」，需主动测试刷新。凭据只存引用名，明文在 hub 侧 Secret。'}</div>
     <div class="field"><label>${isK8s?'集群名':'主机名'}</label><input id="rt-name" class="input mono" placeholder="${isK8s?'tx-staging-bj':'edge-03.internal'}" /></div>
     ${isK8s
       ? `<div class="row" style="gap:8px"><div class="field" style="flex:1"><label>厂商</label><input id="rt-vendor" class="input" placeholder="tencent / aliyun / self-hosted" /></div>
          <div class="field" style="flex:1"><label>地域</label><input id="rt-region" class="input" placeholder="gz" /></div></div>
-         <div class="field"><label>接入通道</label><select id="rt-mode" class="input"><option value="agent">agent（Runner 回连 · 平台零凭据）</option><option value="kubeconfig">kubeconfig（hub 直连 · 持凭据）</option></select></div>
-         <div class="field"><label>kubeconfig 内容（YAML · 服务端 parse-kubeconfig 校验；注意 (?m) clusters 正则缺陷已修）</label><textarea id="rt-kube" class="input mono" rows="4" placeholder="apiVersion: v1&#10;clusters:&#10;- cluster:&#10;    server: https://…"></textarea></div>`
+         <div class="field"><label>接入通道</label><input class="input" value="kubeconfig（hub 直连 · 凭据由 hub 持有）" disabled /></div>
+         <div class="field"><label>kubeconfig 内容（YAML · 仅做服务端 parse-kubeconfig 结构预检，不随目标保存）</label><textarea id="rt-kube" class="input mono" rows="4" placeholder="apiVersion: v1&#10;clusters:&#10;- cluster:&#10;    server: https://…"></textarea></div>`
       : `<div class="row" style="gap:8px"><div class="field" style="flex:1"><label>地址</label><input id="rt-addr" class="input mono" placeholder="10.20.3.13" /></div>
          <div class="field" style="flex:1"><label>登录用户（建议非 root + sudo）</label><input id="rt-user" class="input mono" placeholder="deploy" /></div></div>
          <div class="field"><label>凭据引用（hub 侧 Secret 名）</label><input id="rt-ref" class="input mono" placeholder="cred-ssh-edge" /></div>`}
@@ -3834,42 +3744,13 @@ function openRegisterTarget(kind){
       const id=(isK8s?'c':'h')+(TARGETS.length+1);
       const t = isK8s
         ? {id, kind:'k8s', name, vendor:(document.getElementById('rt-vendor')||{}).value||'—', region:(document.getElementById('rt-region')||{}).value||'—',
-           mode:(document.getElementById('rt-mode')||{}).value||'agent', status:'unknown', agent:'—', hb:'—', refs:0}
+           mode:'kubeconfig', status:'unknown', agent:'—', hb:'—', refs:0}
         : {id, kind:'host', name, vendor:'—', region:'—', mode:'ssh', status:'unknown', agent:'—', hb:'—', refs:0,
            addr:(document.getElementById('rt-addr')||{}).value||'', user:(document.getElementById('rt-user')||{}).value||''};
       TARGETS.push(t); (isK8s?K8S_TARGETS:HOSTS).push(t);
       audit('张三','target.register',name,'POST /targets（'+kind+'）');
       toast('已注册 '+name+'（示意，状态=未验证）');
     });
-}
-
-/* ---------- Runner 安装 / 升级（POST /targets/:id/install|upgrade，hub 已落地·执行器 §9.9） ---------- */
-function openRunnerInst(tid){
-  const t = TARGETS.find(x=>x.id===tid); if(!t) return;
-  const installed = t.agent && t.agent!=='—';
-  const canUpgrade = protoHasNewerVersion(t.agent, PLATFORM_RUNNER_VERSION);
-  openModal(`<h3>Runner 安装命令 · ${esc(t.name)}</h3>
-    <div class="mb">当前版本 <b class="mono">${esc(t.agent)}</b> · 期望版本 <b class="mono">${esc(PLATFORM_RUNNER_VERSION)}</b> · 接入通道 <span class="chip">${esc((CHANNEL_INFO[t.mode]||{}).label||t.mode)}</span> · 心跳 ${esc(t.hb)}<br>
-      ${installed?'升级 = 滚动替换目标集群内 Runner Deployment；只有当版本矩阵严格新于当前版本时才可发起。':'该目标尚无 Runner：安装后经一次性 enroll-token 引导回连 hub，换取 per-target 凭据落盘；后续拨号 / claim 用凭据，hub 推帧自续期。'}</div>
-    <div class="modal-foot"><button class="btn btn-ghost" data-close>关闭</button>
-      ${installed?`<button class="btn btn-primary" id="ri-go" ${canUpgrade?'':'disabled title="当前已是最新版本"'}>升级 Runner</button>`:'<button class="btn btn-primary" id="ri-go">安装 Runner</button>'}</div>`, null);
-  document.getElementById('ri-go').onclick = ()=>{
-    if(installed && !canUpgrade) return;
-    audit('张三', installed?'runner.upgrade':'runner.install', t.name, 'POST /targets/:id/'+(installed?'upgrade':'install'));
-    closeModal(); toast(installed?'升级申请已提交（待 ops:ops:manage 审批）':'安装指令已提交（示意）');
-  };
-}
-function openRunnerUpgrade(tid){
-  const t = TARGETS.find(x=>x.id===tid || x.name===tid); if(!t) return;
-  if(!protoHasNewerVersion(t.agent, PLATFORM_RUNNER_VERSION)) return;
-  openModal(`<h3>升级 Runner · ${esc(t.name)}</h3>
-    <div class="mb">当前 <b class="mono">${esc(t.agent)}</b> → 目标 <b class="mono">${esc(PLATFORM_RUNNER_VERSION)}</b>（来源 <span class="mono">GET /package-versions.runner</span>）<br>
-      提交写入 <span class="mono">agent_ops(pending_approval)</span>；平台管理员批准后经网关派发，Runner 建 Job 自替换，重连身份帧对账终态。</div>
-    <div class="modal-foot"><button class="btn btn-ghost" data-close>取消</button><button class="btn btn-primary" id="ru-go">提交升级申请</button></div>`, null);
-  document.getElementById('ru-go').onclick = ()=>{
-    audit('张三','runner.upgrade',t.name,'POST /targets/:id/upgrade → '+PLATFORM_RUNNER_VERSION);
-    closeModal(); toast('升级申请已提交，待平台管理员审批（示意）');
-  };
 }
 
 /* ---------- 凭据轮转（在凭据库换值，引用它的环境无需改动；明文单向 xxxSet） ---------- */
@@ -4218,16 +4099,6 @@ function pageVarsSecrets(){
     <div class="card flush">${inner}</div>`;
 }
 
-function openRunnerDetail(rid){
-  const r = RUNNERS.find(x=>x.name===rid); if(!r) return;
-  openModal(`<h3>Runner 详情 · ${esc(r.name)}</h3>
-    <div class="mb">绑定目标 <span class="chip">${esc(r.target)}</span> · 版本 <span class="mono">${esc(r.version)}</span> · 队列 ${r.queued} 待执行 / ${r.running} 执行中。</div>
-    <div class="field"><label>升级到版本</label><select id="ru-ver" class="input"><option>v0.4.3（最新）</option><option>v0.4.2</option></select></div>
-    <div class="modal-foot"><button class="btn btn-ghost" data-close>取消</button><button class="btn btn-primary" id="ru-upgrade">升级 Runner</button></div>`, null);
-  document.getElementById('ru-upgrade').onclick=()=>{
-    const v=document.getElementById('ru-ver').value; r.version=v; r.status='online'; r.hb='刚刚';
-    audit('张三','runner.upgrade', r.name, 'POST /targets/:id/upgrade → '+v); toast('已提交升级（示意）'); closeModal(); render(); };
-}
 
 /* ---- 数据：通知中心（5.2 全页） ---- */
 function pageNotifCenter(){

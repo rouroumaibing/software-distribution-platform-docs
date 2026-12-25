@@ -399,3 +399,13 @@ pnpm test（7 个 smoke 脚本）                   ✅ 全过
 4. **原型**：`CONSOLE-UI-prototype.html` 配置页同步为键表形态（CHART_DEFAULTS / overridesOf / cfgInputs / cfgRows / cfgDiff），版本抽屉支持勾选对比与「载入到编辑器」；jsdom 无头冒烟 39 checks 全部通过。
 5. **门禁**：hub gofmt / go build / vet / test 全绿（含 PG dedup 回归）；console typecheck / lint / test / build 全绿（valuesdoc 15 + valuesio 9 = 24 smoke）；三仓 CI success。
 6. **遗留**：`VarsTab.vue` / `TriggerRunDialog.vue` 仍调用已退役的 `/configs` 端点，待迁移。
+
+## 附 N-39 · 原型 agent/Runner 残留清理（2026-12-25，docs#6）
+
+> 只追加勘误：本文件「附 M / N」各轮把「Runner 安装/升级」「agent-ops 操作台账」列为接入管理能力，这些能力已随 S5（hub c1928ba）从 console 源码摘除；但原型 `CONSOLE-UI-prototype.html` 正文一直未同步，直至本轮清理。
+
+1. **残留面**：Runner 页签（`tab==='runner'` + `RUNNERS` 舰队 mock）、`pageAgentOps` 操作台账页与 `data-nav="agent-ops"` 入口、`openRunnerInst/Upgrade/Detail` 三弹窗、`PLATFORM_RUNNER_VERSION` / `protoHasNewerVersion` 版本工具、注册表单 `rt-mode` 的 agent option、`agentAccessBody` 环境接入分支与 agent 模式 mock（3 个 K8s 目标 + 2 个环境 + 新建向导默认值）、连接测试 checklist 的 agent 分支、`openTargetNote` 把 enroll-token / join-bundle / upgrade 列为「已落地」端点。
+2. **根因**：console `scripts/prototype-contract-smoke.mjs` 契约 7 只断言源码 `src.adminTargets` 无 agent 符号，不扫原型——残留无 gate 可见，原型头部第 13) 条「三方一致」声明长期失真。
+3. **处置**：全部摘除；K8s mock 目标统一 `mode:'kubeconfig'`（hub `validateAccessMode` 只接受 `kubeconfig|ssh`，agent 400）；主机页签「K8s 集群靠 Runner 心跳维护在线状态」文案改为「在线状态来自最近一次连接测试」；SSH 诊断 mock 命令 `sdp-agent` 改 `sdp-app`（搬运工模型下主机无常驻平台 agent）。
+4. **门禁**：契约 7 追加原型侧断言（14 个死符号模式 + 4 个正向锚），`pnpm test:prototype-contract` 17 项全过；node 桩 DOM 无头冒烟 29/29（接入管理 4 页签 + 4 个 mock 环境接入面板 + 注册/新建向导 + PAGES 映射）。
+5. **遗留**：hub `targets` 表的 `agent_version` / `last_heartbeat_at` 两列仍保留（`omitempty`，AutoMigrate 只加不删）；原型 mock 行的 `agent:'—'` 字段随之保留，不代表任何现行通道。
