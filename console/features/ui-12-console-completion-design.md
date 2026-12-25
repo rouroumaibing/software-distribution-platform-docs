@@ -143,10 +143,11 @@
 
 ### §6.3 平台运维视图
 
-- **入口**：平台运维组「平台管理台」（`/admin/dashboard`，全景聚合）与「平台设置」（`/admin/settings`）；接入管理页目标表。
-- **关键交互**：平台管理台展示 hub 健康（`GET /ops/health`）与配额用量（`GET /ops/quota`，按 Org 运行次数 / 存储，超配额提示）；平台设置承载变更窗口（`GET/PUT /platform/settings/change-window`）与对象存储对接（客户自备 S3 兼容存储 MinIO / OBS / OSS / COS 模板预填 + 连接校验，`GET/PUT/POST /platform/settings/object-storage[/test]`）；接入管理目标表含「OS / 架构」只读事实列（执行体上报，不可配置）。对象存储行为规格见 `shared/features/object-storage-switch.md`。
+- **入口**：平台运维组「平台设置」（`/admin/settings`）；接入管理页目标表。平台管理台（`/admin/dashboard`）仅作各管理页的导航入口，不聚合数据。
+- **关键交互**：平台设置承载变更窗口（`GET/PUT /platform/settings/change-window`）与对象存储对接（客户自备 S3 兼容存储 MinIO / OBS / OSS / COS 模板预填 + 连接校验，`GET/PUT/POST /platform/settings/object-storage[/test]`）；接入管理目标表含「OS / 架构」只读事实列（执行体上报，不可配置）。对象存储行为规格见 `shared/features/object-storage-switch.md`。
 - **权限矩阵**：查看 / 操作均平台级权限（`page:settings:view` / `org:org:manage`），非授权用户隐藏入口。
-- **五态**：引用共享规范 §2（健康 / 配额 / 设置覆盖五态）。特殊态：配额超用红条；存储连接失败错误态。
+- **五态**：引用共享规范 §2（设置覆盖五态）。特殊态：存储连接失败错误态。
+- **历史勘误（2026-12-25）**：本节原承诺「平台管理台展示 hub 健康（`GET /ops/health`）与配额用量（`GET /ops/quota`）」。经查 hub 的运行治理（`shared/features/run-governance.md` §1）是 pipeline 级并发策略，不按 target / org 限制运行次数；hub 侧 `/ops/quota` 只是对 `pipeline_runs` 的计数，没有配额上限、存储用量与超配额判定。两需求无消费场景，hub 端点已随 hub#103 删除。
 - **后端契约**：hub `internal/platform`（handler / ops / window / objectstore）+ `internal/health` / `internal/metrics`；console `AdminSettingsView.vue` / `AdminObjectStorageSettings.vue`。
 
 ### §6.4 PAT 与 API 入口
@@ -235,7 +236,7 @@
 | 5.5 | 运行详情 / 日志流式接入 | 日志 Tab「● 实时流」徽章 + SSE 实时流（断线轮询兜底） | 一致 |
 | 6.1 | 节点详情 / 编辑表单 | 服务树节点详情治理属性卡片（只读展示） | 只读先行，编辑表单待后端治理字段（ui-09 附 A） |
 | 6.2 | 服务树页第二视图 | 组件制品 Tab →「查看全局制品库 →」独立页（sha256 / 签名 / SBOM / 扫描） | 入口改经制品 Tab，独立页贴合「库」语义 |
-| 6.3 | 平台运维视图 | 平台管理台（健康 / 配额）+ 平台设置（变更窗口 / 对象存储） | 一致 |
+| 6.3 | 平台运维视图 | 平台设置（变更窗口 / 对象存储）；平台管理台仅导航 | 一致（2026-12-25 勘误：健康 / 配额已删，见 §6.3） |
 | 6.4 | 个人中心「访问令牌」 | 右上用户菜单「个人访问令牌」→ PAT 页（创建明文一次展示 / 吊销） | 一致 |
 
 ---
