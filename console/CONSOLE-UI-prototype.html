@@ -3584,7 +3584,7 @@ function pageLogs(){
       <select class="input" style="width:auto" data-sel="logLevel"><option value="all">全部级别</option><option value="info">info</option><option value="warn">warn</option><option value="error">error</option></select>
       <input id="logQ" class="input" style="width:200px" placeholder="搜索日志…" value="${esc(UI.logQ)}" />
       <button class="btn btn-ghost btn-sm" data-act="log-search">搜索</button>
-      <div class="spacer"></div><span class="badge b-succ" title="SSE / WS 实时回流（runner→hub 协议缺口：CurrentWeight / agent_version / TaskRun 产物三项尚未回传，实时流为前端轮询兜底）">● 实时流</span>${seg}<button class="btn btn-ghost btn-sm" data-act="log-refresh">刷新</button>
+      <div class="spacer"></div><span class="badge b-succ" title="SSE / WS 实时回流（hub 侧回流缺口：TaskRun 产物尚未回传，实时流为前端轮询兜底）">● 实时流</span>${seg}<button class="btn btn-ghost btn-sm" data-act="log-refresh">刷新</button>
     </div>
     <div class="card flush" style="padding:0">${panel}</div>`;
 }

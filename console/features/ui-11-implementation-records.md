@@ -408,4 +408,4 @@ pnpm test（7 个 smoke 脚本）                   ✅ 全过
 2. **根因**：console `scripts/prototype-contract-smoke.mjs` 契约 7 只断言源码 `src.adminTargets` 无 agent 符号，不扫原型——残留无 gate 可见，原型头部第 13) 条「三方一致」声明长期失真。
 3. **处置**：全部摘除；K8s mock 目标统一 `mode:'kubeconfig'`（hub `validateAccessMode` 只接受 `kubeconfig|ssh`，agent 400）；主机页签「K8s 集群靠 Runner 心跳维护在线状态」文案改为「在线状态来自最近一次连接测试」；SSH 诊断 mock 命令 `sdp-agent` 改 `sdp-app`（搬运工模型下主机无常驻平台 agent）。
 4. **门禁**：契约 7 追加原型侧断言（14 个死符号模式 + 4 个正向锚），`pnpm test:prototype-contract` 17 项全过；node 桩 DOM 无头冒烟 29/29（接入管理 4 页签 + 4 个 mock 环境接入面板 + 注册/新建向导 + PAGES 映射）。
-5. **遗留**：hub `targets` 表的 `agent_version` / `last_heartbeat_at` 两列仍保留（`omitempty`，AutoMigrate 只加不删）；原型 mock 行的 `agent:'—'` 字段随之保留，不代表任何现行通道。
+5. **遗留 → 已闭环**：hub `targets` 表的 `agent_version` / `last_heartbeat_at` 两列原本保留；2026-12-25 四仓取证确认 exec 回流链路（hub#44）无任何消费方，已随 hub#102 整体删除（列 + `GET /ops/runners` + 回调 sink，migrations/0030）。原型 mock 行的 `agent:'—'` 字段不代表任何现行通道。

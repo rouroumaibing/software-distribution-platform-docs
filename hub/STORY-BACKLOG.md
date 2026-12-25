@@ -55,7 +55,7 @@
 | C-08 | Console | DAG 自由画布编辑器：**刻意不做**——列表式编排 + `DependsOn` 需求明确后再评估 vue-flow（ui-02 §4.2） | ⬜ 刻意不做 | P2-6 |
 | C-09 | Hub/Console | 流水线版本历史 / 对比 / 回滚：hub 结构性保存自动留档（`VersionPublisher`，去重同 body）+ `GET /pipelines/:id/versions` · `/versions/:version` · `/versions/:version/diff?against=` · `POST /versions/:version/rollback`；diff 按对象名对齐；回滚 = 结构回填 + 追加新版本，绝不重写历史（`migrations/0013`）。console `PipelineVersionPanel.vue`（对比选择器 + 差异表 + 版本列表 + 结构预览 + 回滚二次确认）+ 编辑器「版本历史」入口 | ✅ | P2-7/P2-8 |
 | C-10 | Hub | 平台级 RBAC HTTP 端点：repo CRUD（`ExistsActive` / `CountBindings`）+ `PlatformRoleService` / `PlatformBindingService`（§5.3 主体校验 + `/org:` 保留前缀 + 到期校验）+ handler + `main.go` 注册；`expires_at`（`migrations/0011`），`ListMatching` 排除过期授权；种入 `/admin` 组 → `admin` 绑定 | ✅ | P1-1 / DATA-MODEL §7 |
-| C-11 | Hub | 目标接入引导（install/upgrade 一键接入）：**随 agent 模型退役作废**——目标侧不安装任何组件（hub 集群内起 exec Job），`enroll-token` / install / upgrade 台账端点已删；`agent_version` 列由 exec 回流写入。版本矩阵链路（`build/hub/versions.yaml` → CM `package-versions`）用于 exec 镜像版本对齐 | ✅ 作废 | P2-11 |
+| C-11 | Hub | 目标接入引导（install/upgrade 一键接入）：**随 agent 模型退役作废**——目标侧不安装任何组件（hub 集群内起 exec Job），`enroll-token` / install / upgrade 台账端点已删；原 `agent_version` 列已随 hub#102 删除（exec 版本经协议帧回传，hub 不落库）。版本矩阵链路（`build/hub/versions.yaml` → CM `package-versions`）用于 exec 镜像版本对齐 | ✅ 作废 | P2-11 |
 | C-12 | Console | 流水线全生命周期 UI：列表五列 + `＋ 新建流水线` + 删除强确认（输入名称）+ 渲染 `409 + {reasons}`；编辑器阶段 `◀ ▶` / 子任务 `▲▼` 重排、阶段 `executionMode` 切换、保存前 JSON/YAML 预览；子任务表单按配置派生类型。门禁 `pnpm test:pipeline` | ✅ | P0-3 |
 | C-13 | Hub | Test 类型 / 环境模型：`TaskTypeTest` + `EnvironmentType`（`internal/runner/exec/api/v1`，快照 `internal/runner/hub`）；环境档位以 hub `environments.type`（test / production）为准 | ✅ | P2-1 |
 

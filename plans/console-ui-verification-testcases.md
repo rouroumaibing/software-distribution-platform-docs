@@ -260,7 +260,7 @@
 | UI-F06 异常回归 | 令任务失败 → 重试 / 重投 / 阶段跳过 → 灰度回滚 | 异常分支符合 `ui-04` §6.2，不卡死可恢复 | `UI-F06.png/json` |
 
 - **关联**：`ui-08` §10.2 验收用例 A 六项；`ui-04` 四类流水线模式与用户旅程七步。
-- **判据补充**：runner → hub 回流缺口（canary `CurrentWeight` / `agent_version` / TaskRun 产物不回传）按现状标注，用例不依赖这些字段作断言。
+- **判据补充**：runner → hub 回流缺口（TaskRun 产物不回传）按现状标注，用例不依赖这些字段作断言。（2026-12-25 勘误：canary `CurrentWeight` 由 hub 侧 rollout 控制器直接写入 `rollout_runs`，exec 版本经协议帧回传且 hub 不落库——两者均已不是回流缺口。）
 
 ---
 

@@ -515,7 +515,6 @@ environment_groups ──1:N──▶ environments  (environments.group_id，可
 | `status` | varchar(32) not null default `offline` | console 管理的可达性标记；hub 不再按连接状态自动翻转（无常驻连接可感知） |
 | `access_mode` | varchar(16) not null | 接入通道：`kubeconfig` / `ssh`；无默认值，服务边界拒绝 `agent`（退役通道不得因缺省复活） |
 | `credential_ref` | varchar(255) | 指向 `credentials` 表中 kubeconfig / ssh 凭据的不透明引用（§9.7）；创建时要求非空 |
-| `agent_version` / `last_heartbeat_at` | 可空 | **现行语义**：该目标上一次实际运行的执行体版本及时间。exec 容器在 status 帧自报 `runnerVersion`，hub 经 `TargetRepository.RecordExecVersion` 两列 UPDATE 写入（不走整行 Save，不与 console PUT 竞争）；空 = 尚无 exec 在该目标上跑过。列名沿用 agent 时代，`agent` 不再表示常驻代理 |
 
 #### Legacy 列（agent 时代，AutoMigrate 只加不删）
 
