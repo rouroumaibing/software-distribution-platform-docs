@@ -294,7 +294,7 @@ console 编排器「保存」时生成的标准请求体，统一映射：
 ## 6. 已知缺口（backlog，非文档错误）
 
 - `DELETE /targets/:id`：被环境引用时 FK 报错 500，未改 `409 + {reasons}`（`DELETE-CONTRACT.md` §6 / `DATA-MODEL.md` §9.2）。
-- `POST /targets` / `PUT /targets/:id`：`credential_ref` 只校验非空，不校验 `credentials` 行存在。
+- `POST /targets` / `PUT /targets/:id`：`credential_ref` 只校验非空，不校验 `credentials` 行存在。console 登记目标时（console#26）：`accessMode` 随 `envType` 自动推导（`kubernetes`→`kubeconfig`，`vm`→`ssh`）；用户粘贴 kubeconfig 时，表单先 `POST /credentials`（`type=kubeconfig`）创建凭据，再以返回 `id` 作 `credentialRef` 登记；也可从已有 kubeconfig 凭据下拉复用。hub 侧「`credential_ref` 不校验 `credentials` 行存在」的缺口仍由 hub 自身负责。
 - `POST /environments/:id/test`：连通性项返回 `skip`，真实可达性只在 exec Job 执行时验证。
 - SSH 通道执行的逐条命令无独立审计表（`task_runs` 状态回流可依）。
 

@@ -3726,19 +3726,30 @@ function openRegisterTarget(kind){
   const isK8s = kind!=='host';
   openModal(`<h3>${isK8s?'注册 K8s 集群':'登记主机（SSH）'}</h3>
     <div class="mb">${isK8s
-      ? 'K8s 集群统一走 kubeconfig 直连：hub 底座 Job 出站连目标 kube-apiserver，凭据由 hub 侧 Secret 持有（目标只存引用名）。粘贴 kubeconfig 可先做结构预检。'
+      ? 'K8s 集群统一走 kubeconfig 直连：hub 底座 Job 出站连目标 kube-apiserver。登记时粘贴的 kubeconfig 自动创建为凭据（hub 侧加密保存），目标行只存 credentialRef；也可复用一个已有 kubeconfig 凭据。'
       : '主机无常驻 Agent：状态只反映「上次连接测试结果」，需主动测试刷新。凭据只存引用名，明文在 hub 侧 Secret。'}</div>
     <div class="field"><label>${isK8s?'集群名':'主机名'}</label><input id="rt-name" class="input mono" placeholder="${isK8s?'tx-staging-bj':'edge-03.internal'}" /></div>
     ${isK8s
       ? `<div class="row" style="gap:8px"><div class="field" style="flex:1"><label>厂商</label><input id="rt-vendor" class="input" placeholder="tencent / aliyun / self-hosted" /></div>
          <div class="field" style="flex:1"><label>地域</label><input id="rt-region" class="input" placeholder="gz" /></div></div>
-         <div class="field"><label>接入通道</label><input class="input" value="kubeconfig（hub 直连 · 凭据由 hub 持有）" disabled /></div>
-         <div class="field"><label>kubeconfig 内容（YAML · 仅做服务端 parse-kubeconfig 结构预检，不随目标保存）</label><textarea id="rt-kube" class="input mono" rows="4" placeholder="apiVersion: v1&#10;clusters:&#10;- cluster:&#10;    server: https://…"></textarea></div>`
+         <div class="field"><label>接入方式</label><input class="input" value="kubeconfig" disabled /></div>
+         <div class="field"><label>接入凭据</label>
+           <div class="seg" style="margin-bottom:6px"><label class="active"><input type="radio" name="rt-credmode" value="paste" checked /> 粘贴新 kubeconfig</label><label><input type="radio" name="rt-credmode" value="existing" /> 复用已有凭据</label></div>
+           <select id="rt-cred-existing" class="input" style="display:none"><option>prod-kubeconfig</option><option>staging-kubeconfig</option></select>
+           <textarea id="rt-kube" class="input mono" rows="4" placeholder="apiVersion: v1&#10;clusters:&#10;- cluster:&#10;    server: https://…"></textarea>
+           <p class="hint">登记时自动创建为 kubeconfig 类型凭据并以 credentialRef 关联；明文只进凭据库（AES-GCM），不进目标行。</p></div>`
       : `<div class="row" style="gap:8px"><div class="field" style="flex:1"><label>地址</label><input id="rt-addr" class="input mono" placeholder="10.20.3.13" /></div>
          <div class="field" style="flex:1"><label>登录用户（建议非 root + sudo）</label><input id="rt-user" class="input mono" placeholder="deploy" /></div></div>
          <div class="field"><label>凭据引用（hub 侧 Secret 名）</label><input id="rt-ref" class="input mono" placeholder="cred-ssh-edge" /></div>`}
     <div class="modal-foot"><button class="btn btn-ghost" data-close>取消</button><button class="btn btn-primary" data-ok>注册</button></div>`,
     ()=>{
+      // 凭据模式切换：paste 显示 textarea，existing 显示下拉（console#26 同步实现）。
+      setTimeout(()=>{
+        const radios=document.querySelectorAll('input[name="rt-credmode"]');
+        const sel=document.getElementById('rt-cred-existing'), ta=document.getElementById('rt-kube');
+        const syncCred=()=>{ const ex=(radios[1]||{}).checked; if(sel) sel.style.display=ex?'':'none'; if(ta) ta.style.display=ex?'none':''; };
+        radios.forEach(r=>r.addEventListener('change',syncCred)); syncCred();
+      },0);
       const name=(document.getElementById('rt-name')||{}).value||'';
       if(!name){ toast('请填写名称', true); return false; }
       const id=(isK8s?'c':'h')+(TARGETS.length+1);
