@@ -142,7 +142,7 @@ canary / stable 工作负载由用户的 release task Job 部署，hub **只观�
 | # | 不变量 | 机制 |
 | --- | --- | --- |
 | E1 | 同一 dispatch 行最多一实例拉起 Job | `MarkDispatching` CAS + RowsAffected 门控 |
-| E2 | 审批门前无 Job 在跑，审批停车后无残留 Job | `wait-approval` 不入队；reaper 杀 `dispatching` 超 `ExecTimeout` 的行；对已拉起的 `dispatched` 行按 Job 存在性探测（`RUN_SWEEP_INTERVAL`，默认 0=关闭），Job 已不在则连同 Secret 终止并转 `failed` 待重试，Job 仍在则仅刷新 `updated_at` 推迟下次探测 |
+| E2 | 审批门前无 Job 在跑，审批停车后无残留 Job | `wait-approval` 不入队；reaper 杀 `dispatching` 超 `ExecTimeout` 的行；对已拉起的 `dispatched` 行按 Job 存在性探测（随 executor ticker，`EXEC_TICK_MS` 默认 5s），Job 已不在则连同 Secret 终止并转 `failed` 待重试，Job 仍在则仅刷新 `updated_at` 推迟下次探测 |
 | E3 | 回调者即持 token 者 | 按 run 行反查校验，容器自报身份不采信 |
 | E4 | resume / retry 不重复副作用 | `ResumeFrom` 携已成功集，容器跳过 |
 | E5 | 一个 rollout 的 Advance 与 Control 不交错 | Controller 单 goroutine 串行 |
