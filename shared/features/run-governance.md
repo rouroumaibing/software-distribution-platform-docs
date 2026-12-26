@@ -21,7 +21,7 @@
 
 - **字段链**：触发体可选 `timeoutSeconds` → `TriggerRequest.TimeoutSeconds` → `PipelineRunSpec.TimeoutSeconds`（执行协议字段）→ `pipeline_runs.timeout_seconds`（迁移 0021）。`0`/缺省 = 不限。
 - **计时口径**：`COALESCE(start_time, created_at) + timeout_seconds`——run 未被派发（仍 Pending）也计时，从创建时刻起算。
-- **清扫作业**：hub `SweepRunTimeouts`（后台循环 `RunBackground`，**常开、固定 60s 周期、不可配置**——它只执行用户已表达的意图，没有可撤回的开关；此前曾按 `RUN_SWEEP_INTERVAL` 归入"会改状态的作业显式开启"一类，该归类已撤销）把超时且非终态的 run 批量置 `Failed`，`Message=PipelineRunTimeout`（无独立 reason 列，前端按 Message 展示"超时失败"），写 `CompletionTime`。`timeoutSeconds` 缺省 / 0 的 run 按 `RUN_DEFAULT_TIMEOUT`（默认 1h）计。终态写走相位 CAS（`WHERE phase IN 非终态`）：快照与写回之间已回流真实终态的 run 更新零行被跳过，失败通知只在实写时发出。
+- **清扫作业**：hub `SweepRunTimeouts`（后台循环 `RunBackground`，**常开、固定 60s 周期、不可配置**——它只执行用户已表达的意图，开关只会让已配置的超时被静默忽略）把超时且非终态的 run 批量置 `Failed`，`Message=PipelineRunTimeout`（无独立 reason 列，前端按 Message 展示"超时失败"），写 `CompletionTime`。`timeoutSeconds` 缺省 / 0 的 run 按 `RUN_DEFAULT_TIMEOUT`（默认 1h）计。终态写走相位 CAS（`WHERE phase IN 非终态`）：快照与写回之间已回流真实终态的 run 更新零行被跳过，失败通知只在实写时发出。
 - **副作用链**：与任何其他终态转换一致——finished-hook（trigger 评估）与通知订阅 sink 照常触发，panic 隔离。
 - **边界**：清扫是 hub 侧软终止——不终止 exec Job、不清理目标集群在途任务容器；执行侧任务结束后回报的状态被 ApplyStatus 的终态幂等短路丢弃（run 已 Failed 不再改写）。
 
