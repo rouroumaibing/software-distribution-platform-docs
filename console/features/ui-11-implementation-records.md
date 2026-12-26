@@ -409,3 +409,13 @@ pnpm test（7 个 smoke 脚本）                   ✅ 全过
 3. **处置**：全部摘除；K8s mock 目标统一 `mode:'kubeconfig'`（hub `validateAccessMode` 只接受 `kubeconfig|ssh`，agent 400）；主机页签「K8s 集群靠 Runner 心跳维护在线状态」文案改为「在线状态来自最近一次连接测试」；SSH 诊断 mock 命令 `sdp-agent` 改 `sdp-app`（搬运工模型下主机无常驻平台 agent）。
 4. **门禁**：契约 7 追加原型侧断言（14 个死符号模式 + 4 个正向锚），`pnpm test:prototype-contract` 17 项全过；node 桩 DOM 无头冒烟 29/29（接入管理 4 页签 + 4 个 mock 环境接入面板 + 注册/新建向导 + PAGES 映射）。
 5. **遗留 → 已闭环**：hub `targets` 表的 `agent_version` / `last_heartbeat_at` 两列原本保留；2026-12-25 四仓取证确认 exec 回流链路（hub#44）无任何消费方，已随 hub#102 整体删除（列 + `GET /ops/runners` + 回调 sink，migrations/0030）。原型 mock 行的 `agent:'—'` 字段不代表任何现行通道。
+
+## 附 N-40 · task Job 资源配额表单 + 执行容量设置（2026-12-26，hub#106）
+
+> 只追加落地记录：hub#106 把 task 级 `resources` 接线与执行容量设置落进 console 源码（`8add248` / `1da80b0`），本轮补齐原型与规格区的同轮同步。此前原型 / `CONSOLE-UI-DESIGN.md` / `ui-09` 对该两项均为零提及（`git grep` + `git log -S` 双面零命中）。
+
+1. **表单**：`src/components/TaskFormDrawer.vue` 「资源配额」四项（CPU / 内存的 request / limit），仅 kubernetes 作用域可见；`collectResources()` 只组装填了的项，四项全空不下发 `resources` 键（执行器默认值兜底）。
+2. **per-map 语义（真集群验证后修正）**：hub `job_builder.go` 对 `requests` / `limits` 两张 map **各自整体替换**——填了任一 request 则未填的另一项 request **不再补默认值**（limit 同理）。表单提示语已按此改写（`1da80b0`），`ui-09 §D.3` 同步；原型提示语逐字对齐。
+3. **执行容量**：`src/views/admin/AdminExecCapacitySettings.vue` 挂在平台设置页，`PUT /api/v1/platform/settings/exec-capacity`（1–500，落 `platform_settings`）；调小不中断在跑任务，只暂停领取。原型 `admin-settings` 占位描述补入该项（管理域原型只登记承载范围，不伪造交互）。
+4. **原型接线**：task 配置面板新增四个 `data-task-field`（`cpuReq/memReq/cpuLim/memLim`），由既有通用 `input` 处理承接；`buildPipelineRequest()` 按 hub 契约映射为 `resources.requests/limits`，只组装非空 map。Playwright 无头验证：四项渲染、输入承接、只填 request 时 `limits` 不下发、无页面错误。
+5. **权威真源**：两级 resources 来源与容量语义以 `hub/features/exec-architecture.md` 为准（`b793e05` / `5b6708e`）；本记录只登记 console 侧落点。

@@ -668,6 +668,16 @@ function buildPipelineRequest(){
         if(t.cmd)       o.command = [t.cmd];
         if(t.args)      o.args = [t.args];
         if(t.timeout)   o.timeoutSeconds = parseInt(t.timeout,10) || undefined;
+        /* 资源配额（hub#106）：四项全空不下发键（执行器默认值兜底）；只组装填了的项，
+           requests / limits 各自按 map 整体生效（填了任一 request 就不补另一项的默认值）。 */
+        const req = {}, lim = {};
+        if(t.cpuReq) req.cpu = t.cpuReq;   if(t.memReq) req.memory = t.memReq;
+        if(t.cpuLim) lim.cpu = t.cpuLim;   if(t.memLim) lim.memory = t.memLim;
+        if(Object.keys(req).length || Object.keys(lim).length){
+          o.resources = {};
+          if(Object.keys(req).length) o.resources.requests = req;
+          if(Object.keys(lim).length) o.resources.limits = lim;
+        }
         return o;
       })
     }))
@@ -1732,7 +1742,18 @@ function pageEditor(){
         <div class="field"><label>command / args</label><input class="input mono" data-task-field="cmd" data-si="${S.editorSel.si}" data-ti="${S.editorSel.ti}" value="${esc(t.cmd||'')}" /></div>
         <div class="field"><label>发布目标 (release target) · 填了即识别为「发布任务」</label><input class="input mono" data-task-field="target" data-si="${S.editorSel.si}" data-ti="${S.editorSel.ti}" value="${esc(t.target||'')}" /></div>
         <div class="field"><label>审批人 (approvers) · 填了即识别为「人工审核阶段」</label><input class="input mono" data-task-field="approvers" data-si="${S.editorSel.si}" data-ti="${S.editorSel.ti}" value="${esc(t.approvers||'')}" /></div>
-        <div class="field"><label>timeoutSeconds / retryPolicy</label><input class="input mono" data-task-field="timeout" data-si="${S.editorSel.si}" data-ti="${S.editorSel.ti}" value="${esc(t.timeout||'')}" /></div>`;
+        <div class="field"><label>timeoutSeconds / retryPolicy</label><input class="input mono" data-task-field="timeout" data-si="${S.editorSel.si}" data-ti="${S.editorSel.ti}" value="${esc(t.timeout||'')}" /></div>
+        <div class="field" style="margin-top:10px"><label>资源配额 <span class="muted" style="font-size:12px">四项全空 = 全部使用平台默认值</span></label>
+          <div class="muted" style="font-size:12px;margin-bottom:6px">仅 kubernetes 作用域。request 与 limit 各自整体生效：填了任一 request 就以你填的为准，未填的另一项 request 不再补默认值（limit 同理）；要保留某项默认值请一并填写。</div>
+          <div class="row" style="gap:8px">
+            <input class="input mono" placeholder="CPU 申请（request）如 500m" data-task-field="cpuReq" data-si="${S.editorSel.si}" data-ti="${S.editorSel.ti}" value="${esc(t.cpuReq||'')}" />
+            <input class="input mono" placeholder="内存申请（request）如 512Mi" data-task-field="memReq" data-si="${S.editorSel.si}" data-ti="${S.editorSel.ti}" value="${esc(t.memReq||'')}" />
+          </div>
+          <div class="row" style="gap:8px;margin-top:6px">
+            <input class="input mono" placeholder="CPU 上限（limit）如 2" data-task-field="cpuLim" data-si="${S.editorSel.si}" data-ti="${S.editorSel.ti}" value="${esc(t.cpuLim||'')}" />
+            <input class="input mono" placeholder="内存上限（limit）如 2Gi" data-task-field="memLim" data-si="${S.editorSel.si}" data-ti="${S.editorSel.ti}" value="${esc(t.memLim||'')}" />
+          </div>
+        </div>`;
     }
   }
   return `<div class="wrap">
@@ -1905,7 +1926,7 @@ function pageAdminAudit(){
    不造假数据，明确标注落点，避免把原型占位误读为已设计完的页面。 */
 const ADMIN_PLACEHOLDERS = {
   'admin-auth':['认证设置','协议层登录模式与身份提供商目录（realmsettings），需平台级 iam:user:manage。'],
-  'admin-settings':['平台设置','平台级变更窗口（管控新运行的允许触发时段，手动 / 定时 / Webhook / 事件统一约束；hub 在 Trigger 入口强校验）与对象存储对接（默认文件系统后端，可切换客户自备 S3 兼容存储；见 shared/features/object-storage-switch.md）。'],
+  'admin-settings':['平台设置','平台级变更窗口（管控新运行的允许触发时段，手动 / 定时 / Webhook / 事件统一约束；hub 在 Trigger 入口强校验）、执行容量（底座集群同时运行的 exec Job 上限，1–500，在线调整无需重新部署；调小不中断在跑任务，只暂停领取；落 platform_settings，`PUT /api/v1/platform/settings/exec-capacity`）与对象存储对接（默认文件系统后端，可切换客户自备 S3 兼容存储；见 shared/features/object-storage-switch.md）。'],
   'admin-credentials':['凭据管理','凭据注册与 AES-GCM 信封加密存储，明文不回流前端。'],
   'admin-clusterperm':['集群权限','kubeconfig 驱动的角色绑定：创建 / 列出 / 吊销 / 删除。'],
 };

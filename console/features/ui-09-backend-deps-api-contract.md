@@ -75,7 +75,7 @@
 
 | 类型 | 含义 | 表单字段 |
 | --- | --- | --- |
-| **Build** | 命令型：工具镜像跑命令 | `image` + `command`([]string) + `args` + 可选 `scriptPath` + `produces`/`consumes` + `timeoutSeconds` + `retryPolicy` |
+| **Build** | 命令型：工具镜像跑命令 | `image` + `command`([]string) + `args` + 可选 `scriptPath` + `produces`/`consumes` + `timeoutSeconds` + `retryPolicy` + `privileged`（G-4，dind/cind 构建镜像）+ `resources`（hub#106：`requests`/`limits` 各含可选 `cpu`/`memory`，仅 kubernetes 作用域；四项全空不下发键，由执行器默认值兜底；**requests 与 limits 各自按 map 整体生效**——填了任一 request 则另一项 request 不再补默认值，limit 同理，见 `src/components/TaskFormDrawer.vue` `collectResources()`） |
 | **Release** | 声明式施加软件单元 | `releaseConfig.chart`(repoURL/name/version；【更新】`chartUrl` 字段名已更正为 `repoURL`，对齐 runner ChartSource，见 `src/api/pipeline.ts:45` 与 附 G-12) + `releaseConfig.values` + `releaseConfig.manifest`；带 `rolloutConfig` 走金丝雀（**注意**：常被称作「发布目标」的那个目标是**运行级**参数、由触发时选定，**不是**任务级字段 —— 见 附 H.2） |
 | **Approval** | 人工卡点 | `approvalConfig.allowedApprovers`（审批人）+ `requiredApprovals`（需几人通过）+ `timeoutSeconds`；原型字段名 `approvers` |
 
@@ -90,7 +90,7 @@
 ```
 { componentId, name, kind, description,
   stages: [ { name, sequence, executionMode,
-              tasks: [ { type, name, displayOrder, image?, command?[], args?[], timeoutSeconds?, ... } ] } ] }
+              tasks: [ { type, name, displayOrder, image?, command?[], args?[], timeoutSeconds?, resources?: { requests?: { cpu?, memory? }, limits?: { cpu?, memory? } }, ... } ] } ] }
 ```
 
 - 目标端点：已在 hub 的流水线 = `PUT /api/v1/pipelines/:id`（更新）；本次新建 = `POST /api/v1/pipelines`（创建）。
