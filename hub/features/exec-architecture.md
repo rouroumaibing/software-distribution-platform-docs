@@ -31,6 +31,8 @@
 
 Executor 受协调框架门控：`SetSweepGate` 使 standby 实例整轮静默跳过，接管后续跑。
 
+**并发上限的来源**（两级）：`EXEC_CONCURRENCY`（chart `execConcurrency`）是回退值；运维在 console「平台设置 → 执行容量」写入后（`PUT /api/v1/platform/settings/exec-capacity`，落 `platform_settings` 表 key `exec_capacity`，取值 1–500），executor 每轮领取前经 `CapacitySource` 读该值覆盖回退值。未写入 / 行损坏 / 越界 → 回退；其他 DB 错误 → 跳过本轮领取（不猜值）。调小上限**不终止在飞 Job**，只让后续轮次不再领取直到在飞数低于新上限。平台设置改完下一轮领取即生效；改 chart 值需 helm upgrade。路由挂 `platformGroup`（`RequirePlatformPermission(user:manage)`），并登记在 mutation census `guardedRoutes`。
+
 ### 2.3 Job 物化
 
 Job 与其 task-scoped Secret 同名 `sdp-exec-<jobID>`，清理路径恒为一次删除对。
@@ -71,6 +73,7 @@ ConfigMap 不存在 → 用内置默认形状（与 chart 默认模板等价）�
 ### 2.4 目标侧执行
 
 - **kubernetes**：容器内以 kubeconfig 连目标集群，逐 task 建一次性 task Job（`task.Image` 为主容器，用目标资源）。目标集群不出现任何平台 CRD/CR。
+  - **task Job 的 resources 有两级来源**：任务模板声明了 `resources`（流水线任务表单「资源配额」四项：CPU / 内存的 request / limit）时优先；未声明时由 exec 容器读自身 env `SDP_TASK_CPU_REQUEST` / `SDP_TASK_MEMORY_REQUEST` / `SDP_TASK_CPU_LIMIT` / `SDP_TASK_MEMORY_LIMIT`（chart `execJob.taskResources` 渲染进 exec Job 模板）填默认值；两级都空 = task Job 不设 resources。注意与 `execJob.resources` 的区别：后者是**底座集群 exec Job 自身**的配额，前者是**目标集群 task Job** 的，两层独立。任务级只声明 requests 时 limits 仍取默认值（两张 map 各自判空），不互相覆盖。任一默认值不是合法 k8s quantity 时四项整体放弃（不部分应用）。PriorityClass 不做，一律用目标集群默认值。
 - **目标集群 RBAC**：只有一类身份——**kubeconfig 自带的 exec 身份**，平台不代为授权、也不在目标集群创建任何 Role / RoleBinding。
   - exec 以该身份建 namespace / `sdp-hub-ca` ConfigMap / task Job，并在每个 Release task Job 建成后立刻写入一个与 Job 同名的 Secret（`sdp-kubeconfig-<job>`，内容为 kubeconfig 原始字节，ownerReference 指向该 Job）。exec 删除 task Job 时**必须显式指定 `propagationPolicy=Background`**：ownerReference 只有在 owner 被删除且依赖项随之回收时才生效，不指定策略时 API server 会保留 Job 的 Pod 并把依赖项的 ownerReference 摘除，导致目标 namespace 残留孤儿 Pod 与 kubeconfig Secret。因此 kubeconfig 身份需要 job 命名空间内 `namespaces` 的 get/create、`configmaps`（`sdp-hub-ca`）的 get/create/update、`secrets` 的 create/delete、`jobs.batch` 的 create/delete；缺权限时 launch 失败并在 run message 中指明 verb / resource / namespace。
   - Release task Job 的 helm / kubectl 容器以只读卷挂载该 Secret，并通过 `KUBECONFIG` 环境变量指向它——**任务容器内的操作身份就是 kubeconfig 身份**，与 exec 容器完全一致，不做任何编码或转换。目标集群管理员通过控制 kubeconfig 的权限范围来控制平台能做什么，无需在目标集群预置任何 SA 或 Role。
