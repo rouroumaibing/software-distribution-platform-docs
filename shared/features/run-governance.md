@@ -6,20 +6,17 @@
 
 ## 1. 问题与目标
 
-运行治理三缺口：① canary 回滚到指定版本缺目标来源（制品库里的"可部署版本"没有只读端点）；② 长尾/卡死 run 无自动终止，占住 target 与配额；③ 同 pipeline 可无限并发 trigger，资源争抢与重复部署冲突无约束。
+运行治理三缺口：① 长尾/卡死 run 无自动终止，占住 target 与配额；② 同 pipeline 可无限并发 trigger，资源争抢与重复部署冲突无约束。
 
-**核心方案**：① 制品行只读端点 `GET /components/:id/versions` 供回滚选版；② 触发体可选 `timeoutSeconds` + hub 侧超时清扫 ticker（默认关闭）批量置 Failed；③ pipeline 定义层 `concurrency_policy`（allow/queue/forbid）在 `CreateRunWithQuota` 事务内判定：pipeline 行锁串行化同 pipeline 并发触发，配额计数与 run 行、seed 的 task/approval 行同事务提交（forbid 超限 409、queue 落 `PendingQueue` + held job，由统一 ticker 唤醒）；seed 失败整体回滚，不留下没有 task 行的 run。
+**核心方案**：① 触发体可选 `timeoutSeconds` + hub 侧超时清扫循环（常开）批量置 Failed；② pipeline 定义层 `concurrency_policy`（allow/queue/forbid）在 `CreateRunWithQuota` 事务内判定：pipeline 行锁串行化同 pipeline 并发触发，配额计数与 run 行、seed 的 task/approval 行同事务提交（forbid 超限 409、queue 落 `PendingQueue` + held job，由统一循环唤醒）；seed 失败整体回滚，不留下没有 task 行的 run。
 
 ## 2. 可部署版本（O-38）
 
-- `GET /components/:id/versions`：返回组件**可部署版本**列表（新→旧）。数据源 = `artifacts` 表中该组件 `cleanup_state<>'pending_deletion'` 的制品行，按版本去重、每版取最新一条；非全历史、非 pipeline 结构快照。
-- 限流参数：`?limit=` 默认 50、上限 100（超过夹取，非 400——与 pipeline versions 端点的"超限 400"语义**不同**，前者是分页窗口、本端点是展示上限）。
-- 响应项：`{ version, publishedAt, source: "artifact", artifactRef }`。
-- 消费方：console 灰度控制台「回滚到指定版本」的目标选择器（契约：`console/features/ui-09-backend-deps-api-contract.md` 附 A · N-33）。
+本节端点 `GET /components/:id/versions` 已撤销：console 从未消费它——组件版本是构建时传入的参数、随制品记录，不需要单独枚举；两个回滚面（流水线定义、环境配置）各自有版本历史端点。章节号保留，内容不再维护。
 
 ## 3. 运行级超时（O-39）
 
-- **字段链**：触发体可选 `timeoutSeconds` → `TriggerRequest.TimeoutSeconds` → `PipelineRunSpec.TimeoutSeconds`（执行协议字段）→ `pipeline_runs.timeout_seconds`（迁移 0021）。`0`/缺省 = 不限。
+- **字段链**：触发体可选 `timeoutSeconds` → `TriggerRequest.TimeoutSeconds` → `PipelineRunSpec.TimeoutSeconds`（执行协议字段）→ `pipeline_runs.timeout_seconds`（迁移 0021）。`0`/缺省 = 用 `RUN_DEFAULT_TIMEOUT`（默认 1h）。
 - **计时口径**：`COALESCE(start_time, created_at) + timeout_seconds`——run 未被派发（仍 Pending）也计时，从创建时刻起算。
 - **清扫作业**：hub `SweepRunTimeouts`（后台循环 `RunBackground`，**常开、固定 60s 周期、不可配置**——它只执行用户已表达的意图，开关只会让已配置的超时被静默忽略）把超时且非终态的 run 批量置 `Failed`，`Message=PipelineRunTimeout`（无独立 reason 列，前端按 Message 展示"超时失败"），写 `CompletionTime`。`timeoutSeconds` 缺省 / 0 的 run 按 `RUN_DEFAULT_TIMEOUT`（默认 1h）计。终态写走相位 CAS（`WHERE phase IN 非终态`）：快照与写回之间已回流真实终态的 run 更新零行被跳过，失败通知只在实写时发出。
 - **副作用链**：与任何其他终态转换一致——finished-hook（trigger 评估）与通知订阅 sink 照常触发，panic 隔离。
@@ -52,4 +49,4 @@ stateDiagram-v2
 
 - 单测（`internal/run/service`）：forbid 第二次触发 409 且不落库；queue 排队落 PendingQueue + held job、前序终态后 SweepQueued 唤醒回 Pending 并释放 job；超时清扫只打超时非终态 run（新鲜/无超时 run 不动）。
 - 全量：hub `go build`/`vet`/`test` + `gofmt -l` 全绿（31 包 ok）。
-- 静态契约：`API-REFERENCE.md` 已登记 `concurrencyPolicy` / `timeoutSeconds` / `/components/:id/versions` / PendingQueue 语义。
+- 静态契约：`API-REFERENCE.md` 已登记 `concurrencyPolicy` / `timeoutSeconds` / PendingQueue 语义。

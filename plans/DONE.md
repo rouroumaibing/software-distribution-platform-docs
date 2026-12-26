@@ -33,7 +33,7 @@
 | 通知渠道 | Webhook 适配器（O-36）：`Channel` 接口 + `WebhookChannel`（5xx 有界重试 2 次/线性退避，4xx 不重试）；订阅行 `webhook_url`（PutSubscription scheme/host 校验防 SSRF）；`Dispatch` 双渠道独立投递，邮件路径字节级不变；IM 留后续 | `shared/features/notifications.md` |
 | 数据保留 | 审计/运行日志/制品版本三档保留 GC（O-37）：`HUB_AUDIT_LOG_RETENTION_DAYS` / `HUB_RUN_LOG_RETENTION_DAYS` / `HUB_ARTIFACT_VERSION_RETENTION`（默认 0=关闭，仅删终态+超龄双保险；`internal/retention` 复用 `ArtifactGC` 骨架，`HUB_RETENTION_GC_INTERVAL/BATCH` ticker） | `shared/features/api-edge-hardening.md` |
 | 日志 | 统一 JSON 日志 schema（O-35）：hub `LOG_FORMAT=json`（klog 行包装器）；text 缺省不变；采集后端（Loki/ES）留 B1 立项 | `shared/features/api-edge-hardening.md` |
-| 组件版本 | `GET /components/:id/versions` 可部署版本端点（O-38）：数据源=released-artifact（`live` 行 + ComponentID 匹配，limit 默认 50 上限 100）；canary 回滚目标来源 | `shared/features/run-governance.md` |
+| 组件版本 | O-38 `GET /components/:id/versions` 可部署版本端点**已撤销**：console 从未消费——组件版本是构建时传入的参数、随制品记录，两个回滚面（流水线定义 / 环境配置）各自有版本历史端点 | hub `00acde1` |
 | 运行治理 | 运行级超时 + 并发策略（O-39/O-41）：`pipeline_runs.timeout_seconds`（`SweepRunTimeouts` 超时非终态置 failed，后台循环 `RunBackground` 常开、固定 60s、不可配置）；并发策略 Allow/Queue/Forbid（`pipelines.concurrency_policy` 迁移 0023 默认 Allow；Forbid→409、Queue 超 `RUN_CONCURRENCY_LIMIT`（默认 4）落 PendingQueue 由 `SweepQueued` 唤醒） | `shared/features/run-governance.md` |
 | 重跑代际 | 任务重跑代际可见性 + per-run token 换发（#30）：UID 代际门 + `task_run_attempts` 历史表 + `GET /runs/:id/tasks/:name/attempts`；rerun/redispatch mint 失败 fail-fast，空 token 不再继承旧值 | `shared/features/run-retry-generation.md`、hub `internal/run/service/run_control.go` |
 | target 接入 | `targets.access_mode`（kubeconfig/ssh，迁移 0022）+ `credential_ref`（O-40）：Create/Update 校验 access_mode 与凭据一致性（kubeconfig/ssh 必带）；连接测试逐项 checklist | `shared/features/target-access-modes.md` |

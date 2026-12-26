@@ -95,9 +95,6 @@
 - `GET /pipelines/:id/versions/:version/diff?against=<基准版号>`（以 `against` 为基准看 `:version` 改了什么；**方向性**：`:version` 更旧时 added/removed 互换。两者都必填。任务的 `type` 是用户意图、按字段原样对比：diff 里出现 `type` 变化即表示该任务的意图被改过，读作「同一位置换了另一种任务」而非「配置微调」）
 - `POST /pipelines/:id/versions/:version/rollback`（把**结构**回填到该版，并**记为新的一版**）
 
-### 组件可部署版本（指定版本回滚目标来源）
-- `GET /components/:id/versions`：组件可部署版本列表（新→旧），为 console 灰度「回滚到指定版本」提供目标来源。数据源 = 该组件下 `cleanup_state<>pending_deletion` 的制品，按版本去重、每条取该版本最新一条制品；`?limit=` 默认 50、上限 100。响应 `data` 为 `[]DeployableVersion{ version, publishedAt, source("artifact"), artifactRef(制品 ID) }`。与 `GET /pipelines/:id/versions` **同构不同体**：前者制品/部署版本，后者结构快照。契约见 [ui-09 附 A · N-33](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/features/ui-09-backend-deps-api-contract.md)
-
 **语义（与实现一致，勿按其它工具的心智模型推断）**
 - 版本在**结构性保存**时自动留档：阶段 / 子任务的增删改都会触发快照；只改元信息（name/kind/description）不产生新版本。
 - **唯一**的版本号推进点是该服务；body 与上一版**逐字相同**时**去重**（console 一次「保存」会发多条 no-op PUT，不去重会刷出一串空版本）。
