@@ -280,7 +280,7 @@ CREATE TABLE stage_runs (
   - `pipeline:approval:approve`（仅 approver 持有）
   - 预置四种角色（built-in，`org_id IS NULL`，见 `cmd/hub/conf/09_rbac_multiorg.sql`）：`component-viewer`(read 类)、`component-editor`(read+update+trigger+create/delete pipeline+config)、`component-approver`(+`pipeline:approval:approve`)、`component-admin`(+ **全部组件动作**，含 `pipeline:approval:approve` 与 `component:component:manage`；创建组件的 owner 自动绑定此角色，见 §7.4)。
 - **`component_role_bindings`**：`(id, component_id, subject_type[user|group], subject_id, component_role_id)`。同一组件可多绑定；`subject_type=group` 复用 KC 组。
-- **默认绑定（满足"默认审批人=组件 owner/admin"）**：创建组件时**自动把组件 owner（user 或 group）绑 `component-admin`**——owner 即拥有全部组件动作（含 `pipeline:approval:approve` 与 `component:component:manage`），无需再显式授予。该自动绑定非致命（失败不影响组件创建，仅记日志告警）。owner 来源见 §7.4 所有权。
+- **默认绑定（满足"默认审批人=组件 owner/admin"）**：创建组件时**自动把组件 owner（user 或 group）绑 `component-admin`**——owner 即拥有全部组件动作（含 `pipeline:approval:approve` 与 `component:component:manage`），无需再显式授予。该自动绑定非致命（失败不影响组件创建，仅记日志告警）。owner 来源见 §7.4 所有权。**group owner 的绑定行写 `subject_kc_id`（Keycloak 组 id），不写组路径**：`bindOwner` 经 `GroupIDResolver.GetGroupByName` 解析路径取 id（KC 不可达 → 502、组不存在 → 404、resolver 未注入 → 503，均 fail-closed 不落半截行），`ListMatching` 与 `DeleteBindingsByGroupKCID` 都按 id 匹配；组路径字符串在任何情况下不作匹配键。读侧 `ownerActions` 安全网（无绑定行时生效）同样先查 id-keyed 绑定行，再经 resolver 把路径解析成 id 比对，不比路径字面量。
 - **增删改查颗粒度**：逐 action 授权，支持"能看不能改""能触发不能删"等组合；前端权限页为组件详情 `PermissionsTab`（12 Tab 之一，需 `component:manage` 能力可见）与平台级 `PlatformAdminView`。
 
 ### 7.4 审批子系统（pipeline approvals）

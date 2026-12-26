@@ -38,6 +38,9 @@
 | 重跑代际 | 任务重跑代际可见性 + per-run token 换发（#30）：UID 代际门 + `task_run_attempts` 历史表 + `GET /runs/:id/tasks/:name/attempts`；rerun/redispatch mint 失败 fail-fast，空 token 不再继承旧值 | `shared/features/run-retry-generation.md`、hub `internal/run/service/run_control.go` |
 | target 接入 | `targets.access_mode`（kubeconfig/ssh，迁移 0022）+ `credential_ref`（O-40）：Create/Update 校验 access_mode 与凭据一致性（kubeconfig/ssh 必带）；连接测试逐项 checklist | `shared/features/target-access-modes.md` |
 | task Job 资源配额 + 执行容量（#106） | exec 在目标集群拉起的 **task Job** 两级 resources：任务模板声明 `resources`（`PipelineTaskSpec.Resources *corev1.ResourceRequirements`，指针类型以区分 NULL/空 struct）优先，未声明由 exec 容器读自身 env `SDP_TASK_{CPU,MEMORY}_{REQUEST,LIMIT}`（chart `execJob.taskResources`）；**requests / limits 两张 map 各自整体替换**，非法 quantity 四项全 nil 回退。`privileged` 进 `BuildSnapshot` / `Rollback`（P1 修复）。执行容量 `PUT /platform/settings/exec-capacity`（1–500，落 `platform_settings` key `exec_capacity`），executor 经 `CapacitySource` 窄接口动态读取，`EXEC_CONCURRENCY` 降为回退值。真集群端到端已验（run `80d0c33a`）；`dispatch_jobs` 卡 `dispatched` 不回收另登 hub#113 | `hub/features/exec-architecture.md` |
+| 组件 owner 自动绑定 group 语义（#111） | `bindOwner` group 分支经 `GroupIDResolver.GetGroupByName` 解析组路径为 KC 组 id 写 `subject_kc_id`（KC 不可达 502 / 组不存在 404 / resolver 未注入 503，fail-closed）；读侧 `ownerActions` 安全网（无绑定行时生效）先查 id-keyed 绑定行再经 resolver 比对 id，组路径字面量永不作匹配键 | `shared/DATA-MODEL.md` §7.3 |
+| 空 pipeline 触发错误码（#112） | 有 stage 无 task 模板触发 → `400 ERR.09400007`（`DomainErrorWithReasons`，KindRun 400 桶 seq 7；此前裸 `fmt.Errorf` 塌成 500） | `shared/features/run-governance.md` |
+| dispatched 行孤儿回收（#113） | `ReapTimedOut` 末尾 `reapOrphanedDispatched`：Job 存在只 touch `updated_at`；Job 消失 → `Terminate`（连带同名 Secret）+ `MarkFailed` 进退避重试；探测出错不动行；chart `runSweepInterval: 60` 打开探测（hub 默认 0=关闭）；配对修复 `DeleteJobAndSecret` Job NotFound 仍删 Secret | `hub/features/exec-architecture.md` E8 |
 
 ### 1.2 console（前端）
 
