@@ -62,7 +62,8 @@
 
 ### 组件 / 配置 / 环境 / 制品 / 权限绑定
 - `POST /components` · `GET /components/:id` · `PUT /components/:id` · `DELETE /components/:id`
-- `GET /services/:id/components`（按 service 列组件；**无全局 `GET /components` 列表端点**）
+- `GET /components`（全局组件列表，跨 service；行形态为 denormalized 的 `{id, key, name, serviceId, serviceName, orgId, orgName}`，可选 `?orgId=` / `?serviceId=` 过滤，与 `GET /pipelines` 的全局列表形态对位——console `useResourceMap` 用它替代「org → service-tree → service → component」逐层遍历）
+- `GET /services/:id/components`（按 service 列组件，行形态为裸 `Component`）
 - `GET /components/:id/env-configs/:envId` · `PUT /components/:id/env-configs/:envId`（环境级有效配置文档；旧 `configs/:key` + `environmentId` query 形态随迁移 0027 退役）
 - `GET /components/:id/env-configs/:envId/versions` · `GET /components/:id/env-configs/:envId/versions/:version` · `GET /components/:id/env-configs/:envId/diff?from=&to=`
 - `GET /components/:id/chart-values`（Helm values 文档）
