@@ -419,3 +419,14 @@ pnpm test（7 个 smoke 脚本）                   ✅ 全过
 3. **执行容量**：`src/views/admin/AdminExecCapacitySettings.vue` 挂在平台设置页，`PUT /api/v1/platform/settings/exec-capacity`（1–500，落 `platform_settings`）；调小不中断在跑任务，只暂停领取。原型 `admin-settings` 占位描述补入该项（管理域原型只登记承载范围，不伪造交互）。
 4. **原型接线**：task 配置面板新增四个 `data-task-field`（`cpuReq/memReq/cpuLim/memLim`），由既有通用 `input` 处理承接；`buildPipelineRequest()` 按 hub 契约映射为 `resources.requests/limits`，只组装非空 map。Playwright 无头验证：四项渲染、输入承接、只填 request 时 `limits` 不下发、无页面错误。
 5. **权威真源**：两级 resources 来源与容量语义以 `hub/features/exec-architecture.md` 为准（`b793e05` / `5b6708e`）；本记录只登记 console 侧落点。
+
+## 附 N-41 · 撤销 ⌘K 全局搜索 + 运行中心行形态改服务端 JOIN（2026-12-28，D-13）
+
+> 只追加落地记录：按 D-13 撤销 R-7。hub `GET /components`（hub#114，`1b79056`）与 console 全局资源索引（`b0c1362`）已回退；hub#114 重开并改写为「`GET /runs` 行带归属名」。
+
+1. **hub**：`GET /runs` 行形态 = `PipelineRun` + 服务端 JOIN 的 `{pipelineName, componentId, componentName, componentKey, serviceId, serviceName, orgName}`（`internal/run/repository.RunListRow`）；过滤器抽成 `applyRunFilter`，新增 `GET /runs/facets`（同一过滤器、同一 `ResolveOrgScope`，返回去重组件集，忽略 `componentId`）。归属链任一环已软删 → 名字空串 / id 零 UUID。
+2. **console 运行中心**：`RunCenterShell.vue` 删资源索引，行内直接用 `r.componentName` / `r.pipelineName`；组件下拉改 `runApi.facets()`，与列表并行拉取（同一 filter 对象）。
+3. **console 删除**：`src/components/CommandPalette.vue`、`src/composables/useGlobalSearch.ts`、`src/stores/globalSearch.ts`、`src/composables/useResourceMap.ts`；`App.vue` 删浮层挂载与快捷键监听；`MainLayout.vue` 删顶栏搜索按钮（含 `ICON.search`、`.search*` 样式）；`utils/search.ts` 删 `nav` 类型与 `isPaletteShortcut`（`SearchKind` 收窄为服务端三类型）。
+4. **保留**：`utils/search.ts` 其余纯函数、`api/search.ts`、hub `GET /search`——服务树页内搜索（`ServiceTreeView.vue`）仍在消费；`ADMIN_SECTIONS` 有三个独立消费方（侧栏 / 入口卡片 / `section.ts`），不受影响。
+5. **smoke 套件**：`theme-and-search-smoke` 删 ⌘K 五条（常量 / 类型标签 / nav 直达 / 快捷键 / 空查询），保留打分与路由用例（服务树搜索仍用）；`service-tree-smoke` 删浮层用例；`prototype-contract-smoke` 删「全局搜索派生 ADMIN_SECTIONS」断言；`utils-pure-smoke` `nav` 改为 `isSearchKind('nav') === false`；`layout-shell-smoke` `.stext` 断言改为顶栏窄屏内边距；`runcenter-url-smoke` assignee 静态断言对齐重构后写法。`pnpm test` 262 ✓ / 0 失败。
+6. **验证**：hub PG 单测（独立库 `hub_component_test`，按 seed id `Unscoped` 清理）覆盖 JOIN 名字、facets 去重、`createdAfter` 对 facets 生效、`componentId` 被忽略；CDP harness 核运行中心首屏零 `GET /components` 零 `GET /pipelines`。

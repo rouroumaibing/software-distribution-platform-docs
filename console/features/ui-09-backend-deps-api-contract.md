@@ -15,10 +15,10 @@
 | N-5 | 流水线删除语义 + 级联校验契约 | 【待确认 + 后端依赖】 | 行为契约（残留判定 + `409 + {reasons}` 规格 + 实现态）见 [`shared/DELETE-CONTRACT.md`](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/DELETE-CONTRACT.md) §2，与服务树删除同模式（附 C / N-15）；前端零判断、只渲染 verdict。原型 `delPipeline` 走后端 verdict 模式（见 §6.1 D1 / §7.4） |
 | N-6 | 流水线 `version` 递增策略 | 【待确认】 | 更新后是否 `version+1`；无历史表时仅作展示 |
 | N-7 | 编排 `kind` 限制 | **已消解【核对】** | 客户端不设「仅 `kind==='build'` 可编排」闸门（`PipelinesTab.vue:73-77` 注明：hub 的 `kind` 是自由分类、无服务端校验，与可编排范围无关，见 附 H.5-3）；release/custom 均可编排 |
-| N-8 | 全局搜索端点 | ✅ **已落地** | 建议 `GET /search?q=&type=component,pipeline,service&limit=20`，返回 `{type,name,path,id}`。**R-7 全局搜索依赖此端点**；无则退化为前端在已加载资源内搜索（不覆盖未展开的深层节点）。console 侧客户端索引：`useResourceMap.buildResourceIndex()` 一次遍历服务树摊平 Service/组件/流水线建索引，`utils/search.ts` 客户端打分排序，可跨层直达（不依赖树展开），代价是索引在**首次 ⌘K 时**全量拉取（M1 百级请求可接受，且启动 0 次树请求的 S5 不变量不受影响）。落地记录见 附 G。hub 侧 `GET /search`（`internal/search`：三类各取 `limit` 条、`ILIKE` + LIKE 元字符转义、精确命中 > 前缀 > 包含 的排序；响应 `[{type,id,name,path,keyword}]`）；console 的 ⌘K 为**服务端优先、客户端索引兜底**，降级时浮层明示（不静默）；客户端索引保留为空查询的"头部视图"来源（§5.3 要求）。见 附 I |
+| N-8 | 全局搜索端点 | ✅ **已落地（消费面已收窄）** | hub `GET /search`（`internal/search`：`type` 三类各取 `limit` 条、`ILIKE` + LIKE 元字符转义、精确命中 > 前缀 > 包含 排序；响应 `[{type,id,name,path,keyword}]`）。**D-13 后唯一消费方是服务树页内搜索**（就地定位节点，含未展开深层节点；服务端优先）。顶栏 ⌘K 全局搜索、`useResourceMap.buildResourceIndex()` 客户端索引、`useGlobalSearch.ts` 均已删除（[ui-10 D-13](ui-10-decision-records.md)），不再存在「首次 ⌘K 全量拉取」的代价。落地记录见 附 G（R-7 部分已撤销）、附 I |
 | N-9 | 树分层懒加载端点 | ✅ **已落地** | 建议的三条全部存在：`GET /orgs`（已有）、`GET /orgs/:id/services`（`internal/catalog`；一次把组织 id 解析成 1:1 服务树再列直接子层，替前端省掉一跳）、`GET /services/:id/components`（已有）。懒加载按此实现，S5 的"分层请求"成立；服务树页展开组织 = 1 次请求、展开服务 = 1 次请求，挂载 = 2 次（组织 + 首个组织的服务），不随服务数线性膨胀。见 附 I |
 | ~~N-10~~ | ~~「最近访问」持久化~~ | **已废** | 左栏无「最近访问」分组（S5 恒定不变量），无需持久化方案 |
-| N-11 | 两个搜索入口是否合并 | 【待确认】 | 服务树页内搜索（就地定位，含未展开的深层节点）与顶栏 ⌘K（跨页跳转）是否重叠。选项：① 保留分工（当前）② 页内搜索降级为"仅过滤已加载节点"，统一由 ⌘K 承担跨层搜索 ③ 去掉页内搜索 |
+| N-11 | 两个搜索入口是否合并 | **已消解（D-13）** | 顶栏 ⌘K 全局搜索整体移除，服务树页内搜索成为**唯一搜索入口**，三选项（保留分工 / 页内降级 / 去掉页内）均不再需要裁定。资源定位改走归属路径：服务树页内搜索 → 组件页 → 流水线 / 运行（跨组织先切组织，D1(a)），见 [ui-10 D-13](ui-10-decision-records.md) |
 | N-12 | 目标 KPI 与接入管理页的关系 | 【待确认】 | Dashboard「在线目标 3/4」是否直接复用 `/admin/targets` 的聚合（避免两处口径不一致） |
 | N-13 | 运行中心视图的路由形态 | **已裁决（A）** | 取 `?view=runs\|releases`（query），**不**用嵌套子路由。双向钢人论证 + 5 条硬约束见 **附 B**。**真实 console 已于 同步为两视图**（`src/constants/runCenter.ts` + `router` redirect + `pnpm test:runcenter` 断言 + §10.2 用例一次原子改，落地记录见 附 B B.10） |
 | N-14 | 全局视图的状态筛选是否需要后端参数 | **已落地** | 运行视图 `phase` 下推 `GET /runs?phase=`；发布视图 `state` 下推 `GET /releases?scope=global&state=`（服务端过滤 + 分页，`paused` 已支持）。前端聚合过渡方案已废弃 |
@@ -49,7 +49,8 @@
 | Task | `POST/GET/PUT/DELETE /stages/:stageId/tasks` `/tasks/:id` | pipeline.ts ✅ |
 | Run | `POST /pipelines/:id/runs` | run.ts ✅ |
 | Run | `GET /pipelines/:id/runs` `/runs/:id` `/runs/:id/tasks` | run.ts ✅ |
-| Run | `GET /runs`（全局列表，`page/pageSize/phase`） | **后端已有**（N-1）；运行中心运行视图的数据源 |
+| Run | `GET /runs`（全局列表，`page/pageSize/phase/createdAfter/assignee/triggeredBy/componentId`） | **后端已有**（N-1）；运行中心运行视图的数据源。**D-13 后每行由 hub JOIN 带出归属名**：`pipelineName / componentId / componentName / componentKey / serviceId / serviceName / orgName`（组件为空时 `componentId` 为全零 UUID）；行内显示不再依赖任何全局组件/流水线索引 |
+| Run | `GET /runs/facets`（`componentId` 被忽略，其余过滤器与 `GET /runs` 同） | **新增（D-13）**；运行中心组件筛选下拉数据源：`GROUP BY` 六列去重，只列当前筛选下有运行记录的组件，响应 `{items:[{componentId,componentName,serviceId,serviceName,orgId,orgName}],total}`；挂 `ResolveOrgScope`，与列表同可见域 |
 | Run | `GET /runs/:id/progress` | run.ts ✅ |
 | Run | `GET /runs/:id/stage-progress` | run.ts ✅（后端按 `StageName` 聚合下发） |
 | Run | `POST /runs/:id/redispatch`（全局路径【核对】，hub `cmd/hub/main.go` 的 `scoped.POST("/runs/:id/redispatch", pipelineRunHandler.Redispatch)`；console `src/api/run.ts:113` 同步） | run.ts ✅ |
@@ -57,7 +58,7 @@
 | Artifact | `GET /components/:componentId/artifacts` `/artifacts/:id` `/download` `/DELETE` | artifact.ts ✅ |
 | Permission | `GET /component-roles`（§7.9 角色选择器数据源）`POST/GET /components/:componentId/role-bindings` `/DELETE /role-bindings/:id` `GET /roles` | permission.ts ✅（**无 `GET /users`**【核对】：hub 不存用户表（D3），主体取「绑定表派生 + 手输 `sub`」，裁定见 `shared/ACCOUNT-PERMISSION-MODEL.md` §12 D3） |
 | Release | `GET /releases`、`POST/GET/PUT/DELETE /releases/:id` | **后端已有**（N-3，全局端点、非组件作用域）；发布视图数据源。**【核对】`?scope=global&state=` 细粒度筛选已落地**（hub `run/service/release.go:32-55`：`state` 语义键 `all/running/paused/succeeded` → RolloutPhase，非法键 400；handler 校验 `scope` 仅 `global`）。「前端聚合 + 数据截断显式提示」为筛选落地前的历史过渡态描述 |
-| Search | `GET /search?q=&type=&limit=` | **后端已有**（N-8）；result = `[{type,id,name,path,keyword}]`，`type` ∈ `service,component,pipeline`（逗号分隔、缺省三类全搜） |
+| Search | `GET /search?q=&type=&limit=` | **后端已有**（N-8）；result = `[{type,id,name,path,keyword}]`，`type` ∈ `service,component,pipeline`（逗号分隔、缺省三类全搜）。D-13 后仅服务树页内搜索消费，`nav` 类型已删 |
 | Platform | `GET/PUT /platform/settings/change-window` | platform.ts ✅（§5.1 变更窗口；PUT 窗外触发由 hub Trigger 入口 409 强校验） |
 | Platform | `GET/PUT /platform/settings/object-storage` `POST .../object-storage/test` | platform.ts ✅（对象存储对接；凭据只写不回显） |
 

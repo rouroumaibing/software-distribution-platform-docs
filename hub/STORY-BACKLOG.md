@@ -35,7 +35,7 @@
 ## 2. 汇总统计
 
 - **B-01 ~ B-21**：✅ = B-01/02/03/04/05/06/07/08/09/11/12/13/14/15/16/17/18；◐ = B-20（制品→发布完整联动留守）；⬜ = B-10（QA 流程项）、B-19（Casbin，条件触发）、B-21（专用构建环境模板）。
-- **C-01 ~ C-13**：除 C-08（DAG 画布，刻意不做）外均已完成；C-11 随 agent 模型退役作废。
+- **C-01 ~ C-13**：除 C-08（DAG 画布，刻意不做）外均已完成；C-11 随 agent 模型退役作废；**C-01 的 ⌘K 全局搜索部分已随 D-13 移除**（服务树页内搜索保留）。
 - **G-1 ~ G-14**：全部已修（§4）。
 - **未完成项的唯一状态权威 = `plans/PLANS.md`**；本表只定义编号语义。
 
@@ -45,7 +45,7 @@
 
 | # | 功能域 | 现行落点 / 待办 | 状态 | 原编号 |
 | --- | --- | --- | --- | --- |
-| C-01 | Console | ⌘K 全局搜索：`components/CommandPalette.vue`（四态 + ↑↓/Enter/Esc，上限 20）+ `utils/search.ts`（零 import 分档打分：全等 > 名称前缀 > 名称子串 > 路径 > 类型 > 别名）+ `composables/useGlobalSearch.ts`（索引 / 200ms 防抖 / 请求序号丢弃过期响应）；服务端优先、客户端索引兜底，降级时明示。门禁 `pnpm test:theme-search` | ✅ | P1-2 |
+| C-01 | Console | 搜索（**现行形态**）：服务树页内搜索（就地定位节点，服务端 `GET /search` 优先，`utils/search.ts` 零 import 分档打分：全等 > 名称前缀 > 名称子串 > 路径 > 类型 > 别名）。~~⌘K 全局搜索：`components/CommandPalette.vue` + `composables/useGlobalSearch.ts` 客户端索引兜底~~ **已移除（D-13，2026-12-27）**：全局搜索依赖跨 service 的全量组件/流水线索引，违背「资源按归属挂载、查询受归属约束」原则；资源定位改走服务树页内搜索 → 组件页 → 流水线。门禁 `pnpm test:theme-search`（⌘K 用例已删） | ✅（⌘K 部分已移除） | P1-2 |
 | C-02 | Console | 暗色主题：`styles/tokens.css` 双主题（`:root` + `:root[data-theme="dark"]`）+ `utils/theme.ts`（零 import：归一 / 优先级 / 切换 / 灰阶）+ `composables/useTheme.ts`；首屏防白闪用 `index.html` 内联脚本（键名同步由静态断言钉住） | ✅ | P1-3 |
 | C-03 | Hub | 触发时 stages/tasks 快照固化：`PipelineVersionService.Publish`（去重同 body）在结构变更时留档；`models.BuildSnapshot` / `currentSnapshot` 组装；`PipelineRun` 记 `PipelineVersion`，历史运行可回溯到不可变快照（`internal/pipeline/service/version.go`） | ✅ | P1-7 |
 | C-04 | Hub | `PipelineRunHandler.RegisterRoutes` 冗余聚合注册已删除（`cmd/hub/main.go` 逐个注册并加权限包装）；`internal/run/handler/pipeline_run.go` | ✅ | P1-8 |

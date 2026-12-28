@@ -65,12 +65,20 @@
 - **证据**：`UI-B01.json` 含逐路由 `path/status/apiCalls/jsErrors`。
 - **关联**：补齐 FLOW 5 页 → 全路由；`verify.yaml` feature_map 更新。
 
-### UI-B02 ⌘K 全局搜索直达
-- **前置**：任一页，服务树含 `gateway` 组件。
-- **步骤**：`Input.dispatchKeyEvent` 发 `Meta+K` → 断言浮层出现 → `Input.insertText` 输入 `gateway` → 读结果项 → Enter。
-- **判据**：≤2 步进入目标组件详情；结果项文本含所属路径（`org/service`）；浮层关闭。
-- **证据**：`UI-B02.png`（浮层）+ `UI-B02.json`（`resultText/url/steps`）。
-- **关联**：`ui-08` 验收 B「任意资源直达」、附 F「三步测试」。
+### UI-B02 ~~⌘K 全局搜索直达~~（已作废，D-13；编号保留）
+- **作废原因**：顶栏 ⌘K 全局搜索整体移除（[ui-10 D-13](../console/features/ui-10-decision-records.md)），`CommandPalette.vue` 已删，`Meta+K` 不再绑定任何行为。
+- **替代用例 UI-B02a 服务树页内搜索直达**：
+  - **前置**：服务树含 `gateway` 组件（在当前组织下；跨组织需先切换组织，D1(a)）。
+  - **步骤**：进 `/service-tree` → 顶栏搜索框 `Input.insertText` 输入 `gateway` → 读结果项（含未展开深层节点）→ 点首项。
+  - **判据**：≤2 步进入目标组件详情；结果项文本含所属路径（`org/service`）；无 `GET /components` / `GET /pipelines` 全局请求。
+  - **证据**：`UI-B02a.png` + `UI-B02a.json`（`resultText/url/steps/apiCalls`）。
+  - **关联**：`ui-08` 验收「高频组件 1 击」改判、`ui-03` §5.3 替代说明。
+- **新增用例 UI-B02b 运行中心行内识别 + 零全局索引**：
+  - **前置**：当前组织下 ≥2 个组件各有运行记录。
+  - **步骤**：进 `/run-center` 运行视图 → 记首屏 `/api/*` 请求清单 → 读首行文本。
+  - **判据**：首屏对 `GET /components`、`GET /pipelines` 的请求数为 **0**；`GET /runs/facets` 被调用 1 次；行内直接显示 `组件名 / 服务名 / 组织名 / 流水线名`（无 `—` 兜底、无截断 id 兜底）。
+  - **证据**：`UI-B02b.json`（`apiCalls/firstRowText`）。
+  - **关联**：`ui-09` `GET /runs/facets` 行、`runcenter-url-smoke`。
 
 ### UI-B03 服务树懒加载与虚拟滚动
 - **前置**：服务树有 ≥2 层 ≥200 节点数据。
@@ -294,7 +302,7 @@
 | 批次 | 用例 | 前置 | 验收 gate | 需拍板 |
 | --- | --- | --- | --- | --- |
 | 一：补 harness 能力 | UI-B01 / B04 / B05 | 无 | `pnpm test:e2e` 在每页能捕获 `/api/*` 请求与响应字段；`manifest.json` 含 `apiCalls[]` | 无 |
-| 二：行为与守卫 | UI-B02 / B03 / B06~B12、UI-P01~P05 | 一批 | 各用例判据全绿；`feature_map` 细化到选择器 / 快捷键级 | 无 |
+| 二：行为与守卫 | UI-B02a / B02b / B03 / B06~B12、UI-P01~P05 | 一批 | 各用例判据全绿；`feature_map` 细化到选择器 / 快捷键级 | 无 |
 | 三：五态异常 | UI-S00~S10 | 二批 | 16 组视图映射表齐全；403 三策略各取样；`known-gap` 转缺陷 | 无 |
 | 四：视觉基线 | UI-V01~V05 | 三批 | 基线首版人确认、`diff_metric` 可机判、基线入 `protected_paths` | 容差阈值（拍板项③） |
 | 五：业务链路 | UI-F01~F06 | 四批 | 六条链路纯 UI 达成 | 无 |

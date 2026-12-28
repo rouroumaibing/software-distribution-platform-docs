@@ -101,7 +101,7 @@
 | --- | --- |
 | 组件「交付→流水线」列表 vs 运行中心「运行」列表 | **作用域不同**：前者是"这个组件有哪些交付手段"，后者是"所有组件的运行态势"；列集与入口语义均不同 |
 | 运行中心 vs Dashboard 最近运行 | 保留但**分层**：Dashboard = 速览（实现为最近 5 条、无「查看全部」出口，见原则二该行差异注记）；运行中心 = 唯一完整列表 + 筛选 |
-| 服务树页内搜索 vs 顶栏 ⌘K | **分工**：页内 = 就地定位节点（含未展开的深层节点，服务端搜）；⌘K = 跨页跳转（组件/流水线/Service）。若嫌重叠，可将页内搜索降级为"仅过滤已加载节点"（待定，见附 A · N-11） |
+| 服务树页内搜索（唯一搜索入口） | 页内 = 就地定位节点（含未展开的深层节点，服务端搜）。顶栏 ⌘K 全局搜索已撤销（[ui-10 D-13](ui-10-decision-records.md)），不再存在两个搜索入口的分工问题 |
 | 「配置」页的左环境树 vs 「环境」页的分组树 | **同组件不同用途**：前者是"编辑哪个环境的 values"的选择器（只读定位），后者是"环境与分组的生命周期管理"（可增删改）。**只要两处都不重复渲染同一份"环境详情"，就不算冗余** |
 
 > **v4.4 影响**：原「全局流水线页 vs 组件内流水线列表」这一行属于"作用域不同"的刻意重复，随全局视图取消而自然消解。
@@ -111,7 +111,7 @@
 | 反例 | 问题 | 处置 |
 | --- | --- | --- |
 | 「流水线」「发布」作为顶层菜单 | 二者是**同一批交付数据的不同切面**，不是功能分区；同类项继续膨胀（将来还有"制品/环境/审批"） | 并入「运行中心」做视图；导航只留一个巡视入口 |
-| 「最近访问」作为固定分区 | 条目数随用户行为变化，**违反"左栏恒定"**；且它是"功能的功能"，不是功能本身 | 不设该分区；直达由 ⌘K 承担 |
+| 「最近访问」作为固定分区 | 条目数随用户行为变化，**违反"左栏恒定"**；且它是"功能的功能"，不是功能本身 | 不设该分区；资源定位走归属路径（服务树页内搜索 → 组件页 → 流水线/运行），见 [ui-03 §3.3](ui-03-information-architecture.md) |
 | **单条目下的分组标题**（v4.1） | 一个分组标签下面只挂 1 个条目，标签不提供任何归类信息，只是占位噪声 | 合并为一段**不挂标签**的主区；分组标签仅用于确有多个同类条目的分区（「平台管理」2 项） |
 
 > 判据：**一个导航项如果可以被表达为某个已有页面的一个筛选/视图，它就不该是导航项。** 反之，如果它是"用户来这里的理由"（总览、巡视、看资源、管平台），才配占一行。另：**分组标签是给"一组"用的**，只有一个成员时不加标签。
@@ -128,24 +128,24 @@
 - **按 task 折叠**：日志面板按 task 分组折叠（默认展开失败任务、折叠成功任务；>8000 字符默认只渲染尾部 + 展开全部）。
 - **流式指示**：轮询期间 task 行显示 `● 实时` live-dot（运行活跃时显示）；「跟随刷新」开关（关闭即冻结视图便于复制）。真实权重 / 产物由 hub 回流，前端不自行拼装流。
 
-### 8.x.2 ⌘K 非组件资源直达
+### 8.x.2 ~~⌘K 非组件资源直达~~（已撤销，D-13）
 
-`utils/search.ts` 增 `nav` 类型（id = 路由 path）；`useGlobalSearch.ts` 客户端静态池 `NAV_HITS`（总览/服务树/运行中心/平台管理四 section），不依赖资源索引与服务端 `/search`；结果追加在资源命中之后、整体截 `SEARCH_LIMIT`。无法直达详情的资源明确提示「前往 <类型> 列表」而非静默无结果。
-
+顶栏 ⌘K 全局搜索整体移除（[ui-10 D-13](ui-10-decision-records.md)）：`CommandPalette.vue` / `useGlobalSearch.ts` / `stores/globalSearch.ts` 已删，`utils/search.ts` 不再含 `nav` 类型，`/search` 路由已删。非组件资源的定位由左栏恒定导航承担。章节号保留。
 ### 8.x.3 表格窄屏适配（CSS-only）
 
 `styles/tokens.css` `@media (max-width: 768px)`——`.card { overflow-x: auto }`（容器横向滚动，不裁列）+ 单元格收紧 + toolbar 换行 + 栅格单列。首列 `position: sticky; left: 0` 冻结关键列。不引入响应式断点重构。
 
 ### 8.x.4 运行中心组件筛选 + 触发人筛选
 
-- **组件筛选**：下拉数据源 `useResourceMap`，拼进 `buildQuery()` → `componentId`（URL `?component=` 同步，延续 runCenter URL 契约）。
+- **组件筛选**：下拉数据源 `GET /runs/facets`（与列表同过滤器、同可见域，只列当前筛选下有运行记录的组件；行带 `componentName / serviceName / orgName`），选中后拼进 `buildQuery()` → `componentId`（URL `?component=` 同步，延续 runCenter URL 契约）。不再依赖任何跨 service 的全局组件索引（[ui-10 D-13](ui-10-decision-records.md)）。
 - **触发人筛选**：hub `GET /runs` 增 `triggeredBy` 参数（`FindAll` 5 参，对齐既有 `createdAfter` 模式），console 出输入框 → `?triggeredBy=`。
 
 ### 8.x.5 数据结构 / 接口（扩展点）
 
 ```ts
 // console —— 既有模块扩展，无新组件文件
-runApi.listAll: (p?: { ...; componentId?: string; triggeredBy?: string })  // 参数扩展（componentId 已存在）
+runApi.listAll: (p?: { ...; componentId?: string; triggeredBy?: string })  // 参数扩展（componentId 已存在）；返回行由 hub JOIN 带出 pipelineName / componentName / serviceName / orgName
+runApi.facets: (p?: RunListParams) => RunComponentFacet[]                   // 组件筛选下拉数据源，与列表同过滤器
 RUN_CENTER_QUERY_KEYS += 'component' | 'triggeredBy'                       // URL 契约键扩展
 RunMonitorView: logGroups = task[] → { name, phase, lines, collapsed }      // 折叠分组视图状态
 // hub —— GET /runs 增参：handler c.Query("triggeredBy") → repo filter（列已存在，无迁移）
@@ -156,8 +156,8 @@ RunMonitorView: logGroups = task[] → { name, phase, lines, collapsed }      //
 | 维度 | 结论 |
 | --- | --- |
 | 概念一致性 | 「折叠分组/跟随刷新/URL 契约键」沿既有 runCenter 契约命名 |
-| 状态完备性 | 下载失败（空日志）toast；筛选组合（phase+time+component+triggeredBy）在 buildQuery 单点组装，无旁路；⌘K 未命中类型有兜底提示 |
-| 接口完备性 | 五项均有落点（§8.x.1–§8.x.4）；hub 端 triggeredBy 与既有 createdAfter 同模式 |
+| 状态完备性 | 下载失败（空日志）toast；筛选组合（phase+time+component+triggeredBy）在 buildQuery 单点组装，无旁路；组件下拉 `GET /runs/facets` 失败时降级为空下拉，不阻断列表 |
+| 接口完备性 | 四项均有落点（§8.x.1、§8.x.3、§8.x.4；§8.x.2 已撤销）；hub 端 triggeredBy 与既有 createdAfter 同模式 |
 | 层次一致性 | 日志内容仍由 hub REST 提供，console 不自行拼装流；权限上下文不因 URL 形态裁定变化 |
 
 ---

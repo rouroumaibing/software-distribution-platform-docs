@@ -16,7 +16,7 @@
 | --- | --- | --- |
 | [ui-01-goals-users-competitors.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/features/ui-01-goals-users-competitors.md) | §1–§3 | 问题与目标、4 类标准流水线模式、用户与场景、竞品参考 |
 | [ui-02-scope.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/features/ui-02-scope.md) | §4 | 范围与功能清单（Must-have / Later / 历史模块对账） |
-| [ui-03-information-architecture.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/features/ui-03-information-architecture.md) | §5 | 信息架构：左栏恒 5 项、服务树页、⌘K 全局搜索、组件 7 主 Tab、路由 |
+| [ui-03-information-architecture.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/features/ui-03-information-architecture.md) | §5 | 信息架构：左栏恒定导航、服务树页（含页内搜索，唯一搜索入口；顶栏 ⌘K 已撤销 D-13）、组件 7 主 Tab、路由 |
 | [ui-04-task-flows.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/features/ui-04-task-flows.md) | §6 | 核心任务流程：执行模型、流水线 CRUD、异常分支、用户旅程 |
 | [ui-05-page-layouts.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/features/ui-05-page-layouts.md) | §7 | 页面布局：全局骨架、总览、组件详情、运行中心两视图、权限审批 UX（§7.9）、环境对接（§7.12） |
 | [ui-06-interactions.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/features/ui-06-interactions.md) | §8 | 交互细节：状态色 6 态、四态、反馈规则、去冗余原则 |
@@ -24,7 +24,7 @@
 | [ui-08-testing-acceptance.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/features/ui-08-testing-acceptance.md) | §10 + 附 F | 测试与迭代计划、验证门禁、用户侧验收、通用验收标准 |
 | [ui-09-backend-deps-api-contract.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/features/ui-09-backend-deps-api-contract.md) | 附 A + 附 D | 后端依赖与待确认（N 系列编号）、API 契约与三层数据模型 |
 | [ui-10-decision-records.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/features/ui-10-decision-records.md) | 附 B + 附 C | 决策记录：运行中心 URL 形态（`?view=`）、服务树节点删除前后端分工 |
-| [ui-11-implementation-records.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/features/ui-11-implementation-records.md) | 附 E + 附 G/H/I | 实现落地记录：C-01/02（搜索+主题）、C-12（流水线全生命周期）、R-8（服务树规模化）及显式差异记账 |
+| [ui-11-implementation-records.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/features/ui-11-implementation-records.md) | 附 E + 附 G/H/I | 实现落地记录：C-01/02（搜索+主题；C-01 ⌘K 部分已随 D-13 移除，页内搜索保留）、C-12（流水线全生命周期）、R-8（服务树规模化）及显式差异记账 |
 | [ui-12-console-completion-design.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/features/ui-12-console-completion-design.md) | 计划 §4.1–§4.5 | 前端设计补全计划（四期 15 工作项）逐项落实：入口/关键交互/权限矩阵（基于 hub `role.go` §7 词表）/五态引用/后端契约引用/决策挂钩；配套契约/spec 文档已并入本文（修订 R3）后删除 |
 | [CONSOLE-FRONTEND-FIVES-STATES-2026-10-11.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/features/CONSOLE-FRONTEND-FIVES-STATES-2026-10-11.md) | 计划 §1.1 / §4.1 | 共享五态规范（空/加载/错误/成功/无权限）+ 403 按钮三策略；被 ui-12 各工作项引用（自根 plans/ 迁入） |
 

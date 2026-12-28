@@ -62,8 +62,7 @@
 
 ### 组件 / 配置 / 环境 / 制品 / 权限绑定
 - `POST /components` · `GET /components/:id` · `PUT /components/:id` · `DELETE /components/:id`
-- `GET /components`（全局组件列表，跨 service；行形态为 denormalized 的 `{id, key, name, serviceId, serviceName, orgId, orgName}`，可选 `?orgId=` / `?serviceId=` 过滤，与 `GET /pipelines` 的全局列表形态对位——console `useResourceMap` 用它替代「org → service-tree → service → component」逐层遍历）
-- `GET /services/:id/components`（按 service 列组件，行形态为裸 `Component`）
+- `GET /services/:id/components`（按 service 列组件，行形态为裸 `Component`；**无跨 service 的全局组件列表端点**——运行中心的组件下拉走 `GET /runs/facets`，归属名随 `GET /runs` 行返回）
 - `GET /components/:id/env-configs/:envId` · `PUT /components/:id/env-configs/:envId`（环境级有效配置文档；旧 `configs/:key` + `environmentId` query 形态随迁移 0027 退役）
 - `GET /components/:id/env-configs/:envId/versions` · `GET /components/:id/env-configs/:envId/versions/:version` · `GET /components/:id/env-configs/:envId/diff?from=&to=`
 - `GET /components/:id/chart-values`（Helm values 文档）
@@ -180,7 +179,8 @@ console 编排器「保存」时生成的标准请求体，统一映射：
   - 并发守卫（O-41）：pipeline `concurrencyPolicy=forbid` 且存在活跃 run 时触发 `409 + {reasons}`；`queue` 超上限时触发成功但 run 落 `PendingQueue` 阶段（新增运行阶段），前序 run 终态后由清扫作业唤醒回 `Pending` 并释放 held dispatch job。`PendingQueue` 不占并发容量；排队 run 可直接 `POST /runs/:id/cancel`（hub 侧本地终态 + 退役 held job，无需 runner 在线）。
 - `GET /runs` · `GET /runs/:id` · `GET /runs/:id/tasks` · `GET /runs/:id/progress` · `GET /runs/:id/stage-progress` · `GET /runs/:id/log` · `GET /runs/:id/tasks/:name/log` · `GET /runs/:id/tasks/:name/attempts`
   - `GET /runs/:id/tasks/:name/attempts`（**任务执行历史代际**）：返回该任务重跑前被归档的旧代快照数组（`{attempts:[{id,taskRunId,uid,phase,exitCode,retryCount,startTime,completionTime,message,operator,createdAt}]}`，按 `created_at asc`）。**只含历史代**；当前代仍在 `GET /runs/:id/tasks` 的 TaskRun 行里（当前态 / 历史分离）。`uid` 是 TaskRun CR 的 Kubernetes UID，作为代际身份；编号「第 N 次」由数组顺序派生，不作为权威字段存储。老 hub 无此路由时 console 静默降级为空列表。
-  - `GET /runs` 支持过滤：`phase`（精确匹配）、`componentId`、`createdAfter`（RFC3339，**新增**，#15 运行时间窗；非法格式 → 400）。
+  - `GET /runs` 支持过滤：`phase`（精确匹配）、`componentId`、`createdAfter`（RFC3339，**新增**，#15 运行时间窗；非法格式 → 400）、`triggeredBy`、`assignee=me`（只接受 `me`，其他值 → 400）。**行形态 = `PipelineRun` + 服务端 JOIN 的归属名** `{pipelineName, componentId, componentName, componentKey, serviceId, serviceName, orgName}`——console 运行中心直接用行内字段渲染，不再另拉全局索引；归属链任一环已软删时名字为空串、id 为零 UUID，调用方渲染占位。可见域由 `ResolveOrgScope` 决定（平台管理员全量 / 普通用户按所属 org）。
+  - `GET /runs/facets`（**运行中心「组件」下拉**）：接受与 `GET /runs` 相同的过滤参数（`componentId` 被忽略），返回去重的 `{items:[{componentId, componentName, serviceId, serviceName, orgId, orgName}], total}`。与列表同一可见域、同一过滤器——下拉里只出现当前筛选条件下有运行记录的组件，不会选到空页。
 - `POST /runs/:id/redispatch` · `POST /runs/:id/tasks/:name/rollout`
 - `POST /runs/:id/cancel`（**取消运行**：Runner 把 PipelineRun 置 `Cancelled` 并清掉在途 TaskRun；仅 `Pending`/`Running`/`WaitingApproval` 可取消，终态 → `409` + `{reasons}` `ERR.09409001`）
 - `POST /runs/:id/tasks/:name/rerun`（**单任务重跑**：只重跑该任务及其下游，不重投整个 run。**会把 `Failed`/`Succeeded` 的运行拉回 `Running`** —— 否则 reconciler 对终态短路，重跑静默无效；`Cancelled` 的运行不会复活）
@@ -196,7 +196,7 @@ console 编排器「保存」时生成的标准请求体，统一映射：
 - **审批超时**：等待审批超过该任务审批配置的时限后自动判超时；作业 `APPROVAL_TIMEOUT_INTERVAL`（默认 `60s`）扫描。**hub 本地判负**：审批决定写 `Cancelled`，并由 hub 本地 `advance()` 推进（控制指令不入队）。运维主体记为 `system:approval-timeout`。
 
 ### 跨资源搜索
-- `GET /search?q=&type=&limit=`（**新增**；console 服务树页搜索与 ⌘K 浮层的导航数据源）
+- `GET /search?q=&type=&limit=`（console 服务树页内搜索的数据源；顶栏 ⌘K 浮层已随 D-13 移除）
   - `q`：关键词，**与 `name` 和 `key` 做 `ILIKE` 匹配**（大小写不敏感；`%` / `_` / `\` 会被转义，不会当成通配符）。`q` 为空返回 `[]` —— **不做全表扫描**（"打开浮层即可浏览"是客户端行为）。
   - `type`：逗号分隔，取值 `service` / `component` / `pipeline`；缺省或为空 = 三类全搜。未知取值**返回 400**（`ERR.01400002`），不静默忽略。
   - `limit`：**每类各取**条数，默认 20、上限 50（超过返回 400，`ERR.01400003`）。故响应最多 `len(type) × limit` 条。
