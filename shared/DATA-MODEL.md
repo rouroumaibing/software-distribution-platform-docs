@@ -470,6 +470,8 @@ environment_groups ──1:N──▶ environments  (environments.group_id，可
 
 ## 9. 接入目标注册表与部署拓扑（含「单机版」；裁定）
 
+> **迁移状态（2026-12-29，D-15 / hub#117）**：「接入目标」概念正在退役，本节描述的是 **PR-1 过渡态**——`targets` 表与 `environments.target_id` 仍存在，但用户已不再直接管理目标：console「接入管理」页已删，`POST /environments` 在无 `targetId` 时由 hub 派生底层锚点（名 `env-<environmentID>`）。PR-2 将物理删除 `targets` 表、`environments.target_id`、`pipeline_runs.target_id` 与 `/targets` API；届时本节改写为「环境对接」一节，§9.5 / §9.7 的凭据通道说明保留。本节其余内容在 PR-2 前仍是列级事实源。
+
 > **起因**：console §7.12 补环境对接（`kubeconfig` / `ssh`）时暴露出「集群」一词被三种语境混用。本节钉死 `targets` 的语义、它与 `environments` 的关系、以及"平台自身所在的集群"这一特殊情形。
 
 ### 9.0 三层边界与术语消歧速查（本节为唯一权威落点）

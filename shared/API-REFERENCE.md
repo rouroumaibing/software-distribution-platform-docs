@@ -175,6 +175,8 @@ console 编排器「保存」时生成的标准请求体，统一映射：
 
 ### 运行 / 审批 / 回滚
 - `POST /pipelines/:id/runs`（触发）· `GET /pipelines/:id/runs`
+  - **选环境触发（hub#117，D-15）**：触发体用 `environmentId`（单环境）或 `environmentIds`（多环境扇出，hub 每环境建一个 run）；旧 `targetId` / `targetIds` 仍接受但已 deprecated，PR-2 删除。环境路径的校验：环境不属于流水线组件 → `400`；接入方式与流水线 `envType` 不一致（`kubeconfig↔kubernetes`，`ssh↔vm`）→ `400`；环境未锚定目标 → `409`。多环境扇出先全量校验再建 run，任一失败不留下半个扇出。
+  - `POST /environments` 在 `targetId` 缺省时由 hub 派生底层目标（名 `env-<environmentID>`，用户不可见）；console 环境向导已不再让用户选目标。
   - 触发体可选 `timeoutSeconds`（O-39 运行级超时，迁移 0021 落 `pipeline_runs.timeout_seconds`）：run 开始后超过该秒数仍非终态，hub 清扫作业（常开后台循环，固定 60s 周期）将其置 `Failed`（Message=`PipelineRunTimeout`）。0/缺省 = 用 hub 内置默认（`RUN_DEFAULT_TIMEOUT`，默认 1h）。
   - 并发守卫（O-41）：pipeline `concurrencyPolicy=forbid` 且存在活跃 run 时触发 `409 + {reasons}`；`queue` 超上限时触发成功但 run 落 `PendingQueue` 阶段（新增运行阶段），前序 run 终态后由清扫作业唤醒回 `Pending` 并释放 held dispatch job。`PendingQueue` 不占并发容量；排队 run 可直接 `POST /runs/:id/cancel`（hub 侧本地终态 + 退役 held job，无需 runner 在线）。
 - `GET /runs` · `GET /runs/:id` · `GET /runs/:id/tasks` · `GET /runs/:id/progress` · `GET /runs/:id/stage-progress` · `GET /runs/:id/log` · `GET /runs/:id/tasks/:name/log` · `GET /runs/:id/tasks/:name/attempts`

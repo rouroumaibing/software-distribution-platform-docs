@@ -449,3 +449,11 @@
 - **钢人（保留左栏平铺）**：① 一击直达，管理域从 2 步降为 1 步；② 待办角标（权限审批）挂在左栏是全局可见位置，收进入口页后管理员不点进「平台管理」就看不到待办；③ N-37 刚在 12-10 做过显性化，再改回去是反复。
 - **反方（收拢）**：① 「一击直达」对低频治理页收益小——管理域是 admin 偶尔配置一次的地方，不是日常巡视对象，工作台三项才是高频；② 待办可见性可以**搬家而不是删除**——角标挂到入口页「权限审批」卡片上，仍是 30s 刷新 + 独立令牌，且入口页本身是左栏实项，离待办只多一击；③ N-37 的动机是「不要把管理域藏在 `AdminPageHeader` 的页内切换条之后」（那是**同页内**的二级入口，用户不知道存在），而入口页卡片是**显式可见**的一级页面，与藏页内 Tab 不同——两次决策不矛盾，是对「一级导航」应该在哪一层的修正。
 - **裁定（用户拍板）**：**删除左栏「权限与审计」「接入与环境」两组；「平台管理台」改名「平台管理」；左栏收敛为 2 组 5 项（工作台 3 + 平台管理 2）。** 权限审批待办角标迁到入口页卡片（行为约束不变）；8 个 `/admin/*` 路由全部保留，deep link 不受影响；契约链（`NAV_CANON` / `contract:sync` 生成块 / 原型 `NAV_GROUPS`）同轮同步。S5 铁律公式改为 `3(工作台) + 2(平台管理) = 恒 5`。
+
+**D-15 退役「接入目标」，环境成为唯一对接单元（2026-12-29）**
+
+- **背景**：`targets` 实体是 runner 时代的产物——runner 部署在目标集群里，run 必须先「选一个装了 runner 的目标」再执行。runner 通道已于 hub#38 退役，但目标登记表、「接入管理」页、触发对话框的「选目标」、环境向导的「目标」下拉都保留了下来。结果是同一份 kubeconfig 存两处（`targets.credential_ref` 与 `environments.access_config.kubeCredRef`，可以不一致），用户要为一次对接填两个对象。
+- **钢人（保留目标）**：① 一个 K8s 集群可被多个组件的环境引用，目标注册表是复用的自然位置，避免每个环境重复存一份连接信息；② `PipelineRun.TargetID` 是 dispatch / status 回调的路由键（`(cr_name, target_id)` 热点索引），动它牵涉 executor 协议；③ 「目标」是运维熟悉的概念， abruptly 删除会让既有文档与运维心智断档。
+- **反方（退役）**：① 复用只是存储优化，用户心智里「对接环境」就是一件事：选接入方式、填凭据、保存——组件 ↔ 环境一一对应，中间再插一个「目标」是 runner 时代留下的间接层；② 两份凭据可以不一致，是真实的数据完整性风险，不是假想；③ `targets` 表没有任何归属字段（无 `component_id` / `environment_id`），`name` 全局唯一索引是唯一区分手段，运维根本无法从这张表回答「这个目标属于谁」；④ 路由键可以换成 `EnvironmentID`——`PipelineRun.EnvironmentID` 已存在（ui-12），改动面可控。
+- **裁定（用户拍板）**：**目标概念不需要存在；纯组件 ↔ 环境一一对应即可。** 分两步：PR-1 run 调度改为按环境触发（`TriggerRequest.environmentId` / `environmentIds`，hub 在 `POST /environments` 无 targetId 时派生底层锚点，用户不可见）；PR-2 物理删除 `/targets` API、`internal/target` 包、`environments.target_id` 与 `PipelineRun.target_id` 列、`DispatchJob.TargetID` / `SDP_TARGET_ID`，`(cr_name, target_id)` 索引改键。console 同步删除「接入管理」页与目标选择，触发对话框改选环境（console#32）。集群权限 / 凭据管理仍是独立管理域，不受影响。
+- **影响**：console 左栏与管理域枚举 7 → 6（D-14 的「7 个管理域」随之改 6）；总览页「注册目标 / 在线目标」KPI 与「目标离线」横幅删除；原型 `admin-target` 页与注册弹窗删除；`hub/features/exec-architecture.md` 的 `TargetID` 路由说明在 PR-2 改为 `EnvironmentID`。

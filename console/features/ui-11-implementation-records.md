@@ -93,7 +93,7 @@
 
 ### H.2 与设计规格的**显式差异**（2 条，均已记账）
 
-1. **「发布目标」不是任务级字段。** §7.4 / 附 D.3 的措辞是「填了**发布目标** → `Release`」。但 hub 的 `releaseConfig`（= runner `ReleaseSpec`）**没有**任务级"发布目标"字段 —— 目标在**触发时**由 `TriggerRequest.targetId` 选定（附 D.3 自己那句"发布目标决定它落在哪个环境"说的正是**运行级**目标）。
+1. **「发布目标」不是任务级字段。** §7.4 / 附 D.3 的措辞是「填了**发布目标** → `Release`」。但 hub 的 `releaseConfig`（= runner `ReleaseSpec`）**没有**任务级"发布目标"字段 —— 目标在**触发时**由 `TriggerRequest.environmentId` / `environmentIds` 选定（D-15 前为 `targetId`，随 hub#117 改为环境路径）（附 D.3 自己那句"发布目标决定它落在哪个环境"说的正是**运行级**目标）。
    - 按既有铁律「不渲染无 handler 的装饰控件」，**不新增**一个落不了库的"发布目标"输入框。
    - 派生信号改用**真实落库**的两组配置：`releaseConfig`（chart / manifest 有值）→ 发布任务；`approvalConfig.allowedApprovers` 有值 → 人工审核阶段。
    - 优先级 Release > Approval（与原型 `deriveType` 一致）；两组都填时**显式提示**"按发布任务处理，审批人将被忽略"，不静默丢弃。
@@ -440,3 +440,13 @@ pnpm test（7 个 smoke 脚本）                   ✅ 全过
 3. **契约链**：`prototype-contract-smoke.mjs` `NAV_CANON` 改为 2 组；「ADMIN_SECTIONS 逐字一致」对账分母从 8 收为 1（左栏只剩平台设置）；「旧分组标签已清除」加入 D-14 退役的三个组名。`pnpm contract:sync` 重新生成 `contract/console-contract.json` + 原型 `NAV_GROUPS` 生成块 + `CONSOLE-UI-DESIGN.md` 表格行。`layout-shell-smoke.mjs` 轴 3 / 轴 4 改读 `AdminDashboardView.vue`（行为约束不变，位置变）。
 4. **hub 白屏修复**：`internal/run/repository/pipeline_run.go` `FindAll` / `FacetComponents` 零行时 GORM `Scan` 不分配目标 slice → `nil` → JSON `"items": null` → console `runRows.length` 抛 `TypeError` → Vue 渲染中止。修法：预分配 `[]T{}`（与 `rollout_run.go:62` 先例一致）。新增两条 PG 单测断言零行序列化为 `{"items":[]}`（独立库 `hub_run_repo_test`，seed id `Unscoped` 清理）；反向验证：回退修复两测变红。
 5. **门禁**：hub gofmt / build / vet / `internal/run/...` test 全绿；console vue-tsc / build / lint / `pnpm test` 231 ✓ 全绿（含 prototype-contract 17 项、layout-shell 10/10）；`contract:check` PASS。
+
+## 附 N-43 · 退役「接入目标」：环境向导一站式对接 + 触发改选环境（2026-12-29，D-15）
+
+> 只追加落地记录：用户拍板（D-15）退役目标概念，环境成为唯一对接单元。本条记 PR-1 与 console 配套；PR-2（物理删列 / 删包）落地后另起记录。
+
+1. **hub PR-1（#117，`2349d5f`）**：`TriggerRequest` 新增 `environmentId` / `environmentIds`，旧 `targetId` / `targetIds` 标 deprecated 保留兼容；`Trigger` 入口按环境分支：校验环境属于流水线组件（400）、接入方式与流水线作用域一致（`kubeconfig↔kubernetes`，`ssh↔vm`，400）、环境已锚定目标（409），`PipelineRun.EnvironmentID` 直接 stamp、`TargetID` 由环境回填（PR-2 前仍是 dispatch 路由键）；多环境扇出先全量校验再建 run，失败取消已建 run。
+2. **hub 环境派生（#117，`35bc9cc`）**：`POST /environments` 在 `targetId` 缺省时由 hub 派生底层目标——名 `env-<environmentID>`，`envType` / `accessMode` 随 `access`，`credentialRef` 取 `kubeCredRef` / `sshSecretRef`；环境 id 在 Go 侧生成（列默认值 `gen_random_uuid()` 只在 INSERT 时由 PG 填，不先生成会撞名）。`PUT /environments/:id` 缺省 `targetId` 沿用已锚定值，且在 `keyFieldChanged` 之前补——否则缺省被误判为 key 变更，已验证环境无故回到 `configured_unverified`。
+3. **console（#32，`a11fc4d`）**：删 `admin/targets` 路由 / `AdminTargetsView` / `ADMIN_SECTIONS.targets` / 入口卡片；`TriggerRunDialog` 改选环境（`environmentIds` 扇出，接入方式不匹配的环境置灰）；`EnvCreateWizard` / `EnvAccessPanel` 删目标下拉与 `targetId`；`DashboardView` 删「注册目标 / 在线目标」KPI 与离线横幅；删 `api/target.ts` / `utils/targetCredential.ts` / `targetMatchesPipeline`（均无消费者）。
+4. **契约链**：契约 7 改为退役守卫（路由 / `ADMIN_SECTIONS` / 入口卡片不含 targets，全仓无 `targetApi`；反向验证：塞回探针 → 红）；`e2e-states` UI-S06/S07 探针页换凭据管理（同为 admin 守卫页）；视觉基线删 `admin-targets` 场景；`target-smoke` 改名 `clipboard-smoke`。原型 `admin-target` 页 / 注册弹窗 / `TARGETS` mock / 向导目标下拉同步删除，头部加第 17) 条。
+5. **门禁**：hub gofmt / build / vet / 全量 test / wire-boundary 全绿，4 新测试反向验证通过；console vue-tsc / build / `pnpm test` 231 ✓ / `contract:check` 全绿；两仓 CI 绿。
