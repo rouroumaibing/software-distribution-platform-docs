@@ -41,12 +41,11 @@
 - `GET /orgs/:id/services`（**新增**；按**组织**列其直接子层 service，一次把组织 id 解析成 1:1 服务树再查询 —— console 服务树页懒加载只有组织 id，该端点替它省掉 `GET /orgs/:id/service-tree` 那一跳。组织不存在时错误向上抛，**不静默返回空列表**）
 - ⚠️ **无全局 `GET /services` 列表端点**（列表只走 `GET /service-trees/:id/services` 或服务树）；与 console 经树导航的使用方式一致。
 
-### 接入管理（目标注册表）
+### 环境对接（D-15：环境是唯一对接单元）
 
-- **语义见 `DATA-MODEL.md` §9**：`targets` 一行 = 一个被管目标（`env_type` = `kubernetes` / `vm`），接入通道 `access_mode` = `kubeconfig` / `ssh`，凭据经 `credential_ref` 指向 `credentials` 行（**本表不含凭据值**）。`environments.target_id` 为 **NOT NULL** 引用本表，故"注册目标"是建环境的前置步骤。目标侧无常驻组件，hub 在自身集群拉起一次性 exec Job 出站连到目标。
-- ⚠️ **删被环境引用的目标**现为 **FK 报错（500）**，非 `409`（`DELETE-CONTRACT.md` §6 已登记、未修）。
-- `access_mode`（迁移 0022；两态必填）：创建 / 更新时校验一致性，`agent` 与空值 400。`credential_ref` 必填，当前为引用字符串，`credentials` 表存在性校验未做。
-- **单机版**（平台与目标同集群）下那一行目标指向的集群**恰好也是平台自身所在集群**，仍是**一行**、不新增对象（`DATA-MODEL.md` §9.3）。
+- **语义见 `DATA-MODEL.md` §9**：`environments` 一行 = 一个对接环境，挂在一个组件下；接入通道 `access` = `kubeconfig` / `ssh`，凭据经 `access_config.kubeCredRef` / `access_config.sshSecretRef` 指向 `credentials` 行（**环境行不含凭据值**）。`targets` 表与 `/targets` API 已随 hub#117 PR-2 删除，建环境不再有前置注册步骤。环境侧无常驻组件，hub 在自身集群拉起一次性 exec Job 出站连到环境。
+- `access`（两态必填）：创建 / 更新时校验，`agent` 与空值 400。
+- **单机版**（平台与环境同集群）下环境行里的 kubeconfig 指向的集群**恰好也是平台自身所在集群**，仍是**一行**、不新增对象（`DATA-MODEL.md` §9.3）。
 
 **凭据 / 连接测试 / 版本矩阵端点**（通道归属见 `DATA-MODEL.md` §9.5）
 
@@ -55,7 +54,6 @@
 | `POST /credentials` · `GET /credentials` · `GET /credentials/:id` · `PUT /credentials/:id` · `DELETE /credentials/:id` | 凭据托管：**AES-GCM 信封加密落库**（`internal/credentials/codec`，密钥 `CREDENTIAL_ENCRYPTION_KEY`），API 只回显 `xxxSet: bool`、永不返回明文；`10_credentials.sql` 幂等种子 | `kubeconfig` / `ssh` | `internal/credentials` |
 | `POST /credentials/parse-kubeconfig` | 解析粘贴的 kubeconfig（请求体 `{"raw": "<kubeconfig 原文>"}`），回显 `server` / `caPresent` / `insecureSkipTLS` / `authMethod` / `currentContext` / `defaultNamespace` + `errors`（**拒绝 `exec:` 插件**、缺认证材料；结构化解析，hub 无 client-go） | `kubeconfig` | `internal/credentials/handler` `ParseKubeconfig` |
 | `POST /environments/:id/test` | 连接测试（逐项 checklist，见 console §7.12.5）：配置完整性项结构校验，连通性项返回 `skip`（hub 自身无出站能力，可达性由 exec Job 执行时验证），结果持久化到 env | 全部 | `EnvironmentService.Test` / `TestReport` |
-| `POST /targets` · `GET /targets` · `GET /targets/:id` · `PUT /targets/:id` · `DELETE /targets/:id` | 目标注册表 CRUD，经 `common.RegisterCRUD` 通用注册 | `kubeconfig` / `ssh` | `common.RegisterCRUD[models.Target]` |
 | `GET /package-versions` | **版本矩阵**：返回 `console` / `hub` 两个版本号（执行体版本由 hub chart `execImage` 独立指定）。读 `package-versions` ConfigMap 注入的 `PACKAGE_VERSION_{CONSOLE,HUB}` env；两值由**人工维护**在 `build/hub/versions.yaml`，遵循 SemVer 2.0.0；dev 无 CM 时回 `dev` | 全部 | `internal/packageversion` |
 
 > ⚠️ **安全提示**：`kubeconfig` / `ssh` 通道下 **hub 持有"进入目标"的凭据**（加密落 hub DB）。风险**按条线性叠加**：凭据与条目**一一对应**、无共享万能凭据，单条失守不横向扩散到其他目标；但 hub DB 整体失守时全部直连目标同时暴露（`DATA-MODEL.md` §9.5 / §9.7）。
@@ -175,8 +173,8 @@ console 编排器「保存」时生成的标准请求体，统一映射：
 
 ### 运行 / 审批 / 回滚
 - `POST /pipelines/:id/runs`（触发）· `GET /pipelines/:id/runs`
-  - **选环境触发（hub#117，D-15）**：触发体用 `environmentId`（单环境）或 `environmentIds`（多环境扇出，hub 每环境建一个 run）；旧 `targetId` / `targetIds` 仍接受但已 deprecated，PR-2 删除。环境路径的校验：环境不属于流水线组件 → `400`；接入方式与流水线 `envType` 不一致（`kubeconfig↔kubernetes`，`ssh↔vm`）→ `400`；环境未锚定目标 → `409`。多环境扇出先全量校验再建 run，任一失败不留下半个扇出。
-  - `POST /environments` 在 `targetId` 缺省时由 hub 派生底层目标（名 `env-<environmentID>`，用户不可见）；console 环境向导已不再让用户选目标。
+  - **选环境触发（hub#117，D-15）**：触发体用 `environmentId`（单环境）或 `environmentIds`（多环境扇出，hub 每环境建一个 run）；不命名环境 → `400`（`targetId` / `targetIds` 已随 PR-2 删除）。环境路径的校验：环境不存在 → `404`；环境不属于流水线组件 → `400`；接入方式与流水线 `envType` 不一致（`kubeconfig↔kubernetes`，`ssh↔vm`）→ `400`。多环境扇出先全量校验再建 run，任一失败不留下半个扇出。
+  - `POST /environments` 只提交环境字段（含 `access` / `accessConfig`），凭据经 `accessConfig.kubeCredRef` / `sshSecretRef` 引用；console 环境向导不再让用户选目标。
   - 触发体可选 `timeoutSeconds`（O-39 运行级超时，迁移 0021 落 `pipeline_runs.timeout_seconds`）：run 开始后超过该秒数仍非终态，hub 清扫作业（常开后台循环，固定 60s 周期）将其置 `Failed`（Message=`PipelineRunTimeout`）。0/缺省 = 用 hub 内置默认（`RUN_DEFAULT_TIMEOUT`，默认 1h）。
   - 并发守卫（O-41）：pipeline `concurrencyPolicy=forbid` 且存在活跃 run 时触发 `409 + {reasons}`；`queue` 超上限时触发成功但 run 落 `PendingQueue` 阶段（新增运行阶段），前序 run 终态后由清扫作业唤醒回 `Pending` 并释放 held dispatch job。`PendingQueue` 不占并发容量；排队 run 可直接 `POST /runs/:id/cancel`（hub 侧本地终态 + 退役 held job，无需 runner 在线）。
 - `GET /runs` · `GET /runs/:id` · `GET /runs/:id/tasks` · `GET /runs/:id/progress` · `GET /runs/:id/stage-progress` · `GET /runs/:id/log` · `GET /runs/:id/tasks/:name/log` · `GET /runs/:id/tasks/:name/attempts`
@@ -293,8 +291,6 @@ console 编排器「保存」时生成的标准请求体，统一映射：
 
 ## 6. 已知缺口（backlog，非文档错误）
 
-- `DELETE /targets/:id`：被环境引用时 FK 报错 500，未改 `409 + {reasons}`（`DELETE-CONTRACT.md` §6 / `DATA-MODEL.md` §9.2）。
-- `POST /targets` / `PUT /targets/:id`：`credential_ref` 只校验非空，不校验 `credentials` 行存在。console 登记目标时（console#26）：`accessMode` 随 `envType` 自动推导（`kubernetes`→`kubeconfig`，`vm`→`ssh`）；用户粘贴 kubeconfig 时，表单先 `POST /credentials`（`type=kubeconfig`）创建凭据，再以返回 `id` 作 `credentialRef` 登记；也可从已有 kubeconfig 凭据下拉复用。hub 侧「`credential_ref` 不校验 `credentials` 行存在」的缺口仍由 hub 自身负责。
 - `POST /environments/:id/test`：连通性项返回 `skip`，真实可达性只在 exec Job 执行时验证。
 - SSH 通道执行的逐条命令无独立审计表（`task_runs` 状态回流可依）。
 

@@ -37,7 +37,7 @@
 |---|---|---|---|---|---|
 | console 控制台 | overview / servicetree / settings 页面 | view（页面可见） | `console:overview:view` `console:servicetree:view` `console:settings:view` | 已接线 | console 菜单/路由守卫消费 |
 | iam 身份与权限 | user / group / role / binding / permission-request / audit(平台档) | manage | `iam:user:manage` | 已接线 | `platformGroup`（目录、角色、绑定、审批、平台设置全部路由）+ `RequireAuditAccess` 平台档 |
-| ops 平台运维 | target 接入目标（创建 / 修改 / 删除） | manage | `ops:ops:manage` | 已接线 | `cmd/hub/guard_tables.go` 接入域三条 targets 写路由（POST/PUT/DELETE `/api/v1/targets[/:id]`）；原 agent-op 自升级审批随 hub c1928ba 退役，不再有消费方 |
+| ops 平台运维 | （原 target 接入目标管理，随 D-15 退役） | manage | `ops:ops:manage` | 预留 | targets 写路由已随 hub#117 PR-2 删除，`guard_tables.go` 不再有消费方；动作名保留给 bootstrap 平台角色，待后续接入运维类操作 |
 | org 组织 | org / member | manage | `org:org:manage` | 预留 | 种子已有；org 路由当前未挂 RequirePermission（orgsvc 内部守卫承担删除保护） |
 | component 组件（平台级接入） | component | create | `component:component:create` | 预留 | 原 admin 种子的平台级"接入组件"动作，1:1 迁移 |
 | environment 环境 | environment | create | `environment:environment:create` | 预留 | 原 admin 种子 1:1 迁移 |

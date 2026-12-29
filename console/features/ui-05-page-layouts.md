@@ -249,23 +249,22 @@
 
 #### 7.12.1 接入方式：两条直连通道
 
-对账现行代码（hub `internal/environment/models/environment.go`、`internal/target/models/target.go`、`internal/runner/exec/execmode/`）：
+对账现行代码（hub `internal/environment/models/environment.go`、`internal/runner/exec/execmode/`）：
 
 | 事实 | 代码依据 | 对设计的影响 |
 | --- | --- | --- |
-| `targets.env_type` ∈ `kubernetes` \| `vm`，`targets.access_mode` ∈ `kubeconfig` \| `ssh`，凭据只落 `credential_ref` | `target.go` | 目标注册表已能表达非容器目标；**目标类型与接入通道是两个正交维度** |
-| `environments.access` ∈ `kubeconfig` \| `ssh`，**无默认值**；service 边界 `validateAccess` 拒绝其他值 | `environment.go` 常量 + `service/environment.go` | 向导的接入方式只有两项；已退役的 `agent` 不能靠"不填"被重新解释 |
-| `environments.target_id` NOT NULL；`access_config` 只存非敏感回显 + 凭据引用（`kube.credRef` / `ssh.secretRef`） | `environment.go` `EnvAccessConfig` | 两种通道都要先选目标；凭据明文永不进环境记录 |
-| `type` 只有 `test` / `production`（create/update 值域校验） | `environment.go` 常量 | 环境档位选择器只给这两项（审批策略看它，§7.9）；与目标类型无关 |
+| `environments.access` ∈ `kubeconfig` \| `ssh`，**无默认值**；service 边界 `validateAccess` 拒绝其他值 | `environment.go` 常量 + `service/environment.go` | 向导的接入方式只有两项；已退役的 `agent` 不能靠"不填"被重新解释。**接入通道即唯一维度**（D-15 后无独立目标类型） |
+| `environments.component_id` NOT NULL；`access_config` 只存非敏感回显 + 凭据引用（`kube.credRef` / `ssh.secretRef`） | `environment.go` `EnvAccessConfig` | 环境是唯一对接单元（D-15），不选目标；凭据明文永不进环境记录 |
+| `type` 只有 `test` / `production`（create/update 值域校验） | `environment.go` 常量 | 环境档位选择器只给这两项（审批策略看它，§7.9）；与接入通道无关 |
 | 既有凭据惯例是**存引用不落明文**：`components.repo_secret_ref` · `component_configs.secret_ref` | `component.go` / `config.go` | 直连通道沿用同一惯例 |
-| 执行后端按 `env_type` 分流：`kubernetes` 走目标集群里的 K8s Job（`sh` / `helm` / `kubectl`），`vm` 走 `ssh` 到主机临时目录 | `internal/runner/exec/execmode/{kube,vm}.go` | 面板按通道渲染不同的连接测试 checklist（§7.12.5） |
+| 执行后端按 `access` 分流：`kubeconfig` 走环境集群里的 K8s Job（`sh` / `helm` / `kubectl`），`ssh` 走主机临时目录 | `internal/runner/exec/execmode/{kube,vm}.go` | 面板按通道渲染不同的连接测试 checklist（§7.12.5） |
 
-**结论**：接入方式 = 目标类型 × 通道的合法组合，只有两种：
+**结论**：接入方式 = 环境的 `access` 通道，只有两种：
 
-| 目标类型 `targets.env_type` | 唯一可用通道 `environments.access` | 需要填什么 | 谁持有凭据 |
+| 通道 `environments.access` | 流水线 `env_type` | 需要填什么 | 谁持有凭据 |
 | --- | --- | --- | --- |
-| `kubernetes` | `kubeconfig` | 目标（下拉 `GET /targets`）+ 凭据来源三选一 + `namespace` | **hub 侧**（环境只存 `kube.credRef`） |
-| `vm` | `ssh` | 目标（下拉，`env_type=vm` 行）+ 主机列表 + 凭据引用 | **hub 侧**（环境只存 `ssh.secretRef`） |
+| `kubeconfig` | `kubernetes` | 凭据来源三选一 + `namespace` | **hub 侧**（环境只存 `kube.credRef`） |
+| `ssh` | `vm` | 主机列表 + 凭据引用 | **hub 侧**（环境只存 `ssh.secretRef`） |
 
 - 一个环境只有一种接入方式；若某次发布同时要动集群与主机，拆成两个环境。
 - **非容器目标（`ssh`）的能力范围**：连接 / 测试 / **发布（制品分发到主机 + 启停服务）** / **执行命令**；与容器目标的差异在 **无 Job、无命名空间、无 RBAC 隔离**（SSH 用户身份即边界）、**工作区是目标主机上的临时目录**。
@@ -364,15 +363,14 @@
 | **验证通过** | 连接测试 N/N 通过 | 绿 `succeeded` |
 | **验证失败** | 存在未通过项 | 黄 `paused` |
 
-改动任一关键字段（`targetId` / `ns` / `kube.credRef` / `kube.server` / `ssh.secretRef` / `ssh.targets`）→ **状态回落**为"已配置 · 未验证"并清空上次测试结果。
+改动任一关键字段（`ns` / `access` / `kube.credRef` / `kube.server` / `ssh.secretRef` / `ssh.targets`）→ **状态回落**为"已配置 · 未验证"并清空上次测试结果。
 
 #### 7.12.7 端点与后端依赖
 
 | 用途 | 端点 | 状态 |
 | --- | --- | --- |
-| 目标下拉 | `GET /api/v1/targets` | ✅ 已有（`RegisterCRUD`） |
 | 环境 CRUD | `POST/GET/PUT/DELETE /api/v1/environments`、`GET /components/:id/environments` | ✅ 已有 |
-| 环境创建 | `POST /api/v1/environments` | ✅ 请求体：`componentId` / `key` / `name` / `targetId` / `type`（`test`/`production`）/ `namespace` / `access`（`kubeconfig`/`ssh`，必填无默认）/ `accessConfig`（非敏感配置 + 凭据引用，如 `kube.credRef` / `ssh.secretRef`）/ `groupId`（hub `internal/environment/models/environment.go`，CRUD 泛型绑定模型体；非法 `access` 由 service 边界拒绝） |
+| 环境创建 | `POST /api/v1/environments` | ✅ 请求体：`componentId` / `key` / `name` / `type`（`test`/`production`）/ `namespace` / `access`（`kubeconfig`/`ssh`，必填无默认）/ `accessConfig`（非敏感配置 + 凭据引用，如 `kubeCredRef` / `sshSecretRef`）/ `groupId`（hub `internal/environment/models/environment.go`，CRUD 泛型绑定模型体；非法 `access` 由 service 边界拒绝）。D-15 后不再传 `targetId` |
 | 环境分组 | `environment_groups` + `environments.group_id` | ✅ **已落库（核对）** —— hub `internal/environmentgroup` 全套（handler / repository / service / models）+ `cmd/hub/main.go` 注册（:48-50 import、:471 `RegisterRoutes`），表经 GORM `AutoMigrate` 建于 `internal/db/db.go`；见 [hub 数据模型 §8](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/DATA-MODEL.md) |
 | 连接测试 | `POST /api/v1/environments/:id/test` → 逐项 checklist | ✅ **已落地** —— `EnvironmentService.Test` / `TestReport`（配置完整性结构校验 + 按 `access` 的连通性探测；探测不可用时该项如实返回 `skip`），结果持久化到 env |
 | 凭据库 | `GET/POST/PUT/DELETE /api/v1/credentials`（只回 `valueSet`，不返明文） | ✅ **已落地** —— `internal/credentials`（AES-GCM 信封加密落库，列前缀 `enc:v1:`；API 仅回 `valueSet`）+ console `CredentialsView.vue`（平台管理第 3 个 Tab） |
@@ -380,7 +378,7 @@
 
 > **连接测试的边界**：`POST /environments/:id/test` 做配置完整性结构校验；连通性项由 hub 按 `access` 发起对应探测，hub 未配置出站能力时该项如实返回 `skip`。列定义与请求/响应形状分别落 `shared/DATA-MODEL.md` 与 `shared/API-REFERENCE.md`，本节只给 console 侧的消费形状。**凭据由 hub 侧持有**（§7.12.4）。
 
-> `ssh.targets[]` 是**环境内**的主机清单，跨环境复用凭据靠 `ssh.secretRef` 指向同一条凭据记录；目标注册表 `targets` 本身已通过 `env_type` / `access_mode` / `credential_ref` 表达集群与主机两类目标。
+> `ssh.targets[]` 是**环境内**的主机清单，跨环境复用凭据靠 `ssh.secretRef` 指向同一条凭据记录；集群与主机两类对接都由环境的 `access` 通道表达（`kubeconfig` / `ssh`），不再有独立的目标注册表。
 
 #### 7.12.8 「执行命令」的两条路径（**别混用**）
 

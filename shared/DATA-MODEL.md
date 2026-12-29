@@ -46,7 +46,7 @@ Org  ──1:1──▶  ServiceTree        (service_trees.org_id, unique)
 ## 2. 运行链（执行态，快照）
 
 ```
-Pipeline  ──1:N──▶  PipelineRun    (pipeline_runs.pipeline_id + target_id + CRName + CRNamespace + pipeline_version)
+Pipeline  ──1:N──▶  PipelineRun    (pipeline_runs.pipeline_id + environment_id + CRName + CRNamespace + pipeline_version)
                        │               PipelineRun 是运行态唯一状态源（hub 表；目标侧无常驻对象）
                        │
                        └──1:N──▶  TaskRun   (task_runs.pipeline_run_id)
@@ -92,11 +92,11 @@ Pipeline  ──1:N──▶  PipelineRun    (pipeline_runs.pipeline_id + target
 | `pipelines` | `component_id` | `components` | 1:N（不变式：单组件） |
 | `pipeline_stages` | `pipeline_id` | `pipelines` | 1:N，按 `sequence` 顺序 |
 | `pipeline_task_templates` | `stage_id` | `pipeline_stages` | 1:N（子任务↔阶段权威关联） |
-| `pipeline_runs` | `pipeline_id` | `pipelines` | 1:N，加 `target_id` + `version` 快照 |
+| `pipeline_runs` | `pipeline_id` | `pipelines` | 1:N，加 `environment_id` + `version` 快照 |
 | `task_runs` | `pipeline_run_id` | `pipeline_runs` | 1:N |
 | `task_runs` | `task_template_id` | `pipeline_task_templates` | 可空，反查权威 `stage_id`（**不是** stage FK） |
 | `environments` | `component_id` | `components` | 1:N（`ON DELETE CASCADE`，但组件是**软删** → cascade 不触发，见 §8.4） |
-| `environments` | `target_id` | `targets` | **NOT NULL**；**裸 FK 无 cascade** → 删被引用的目标会 **FK 报错（500）**（见 §9.2） |
+| `environments` | `component_id` | `components` | **NOT NULL**；环境是唯一对接单元（D-15），接入通道与凭据引用都在本行（§9.1） |
 | `environments` | `group_id` | `environment_groups` | 可空（§8；见 §8.9） |
 | `pipeline_versions` | `pipeline_id` | `pipelines` | 1:N，`(pipeline_id, version)` 唯一（§10.1） |
 | `task_run_logs` | `pipeline_run_id` | `pipeline_runs` | 1:N，日志分片（§10.2） |
@@ -120,7 +120,7 @@ Pipeline  ──1:N──▶  PipelineRun    (pipeline_runs.pipeline_id + target
 ### 6.1 任务落地与下发机制（exec 模型）
 
 触发 `POST /pipelines/:id/runs` → `PipelineRunService.Trigger`：
-0. **envType 一致性前置校验**：`pipelines.env_type`（`kubernetes` / `vm`，创建时必填、不可改）必须与每个所选 `targets.env_type` 一致，否则 `400 seq 1`；扇出路径（`triggerFanout`）同一条校验。该列同时决定子任务模板允许的字段：`vm` 流水线下 `image` / `privileged` / `releaseConfig` / `rolloutConfig` 无语义，模板 Create / Update 携带即 `400 seq 10`（console 侧由 `utils/task-fields.ts` 的单一字段清单在表单层屏蔽）；
+0. **envType 一致性前置校验**：`pipelines.env_type`（`kubernetes` / `vm`，创建时必填、不可改）必须与每个所选环境的接入通道（`environments.access`：`kubeconfig` ↔ `kubernetes`，`ssh` ↔ `vm`）一致，否则 `400 seq 1`；扇出路径（`triggerFanout`）同一条校验。该列同时决定子任务模板允许的字段：`vm` 流水线下 `image` / `privileged` / `releaseConfig` / `rolloutConfig` 无语义，模板 Create / Update 携带即 `400 seq 10`（console 侧由 `utils/task-fields.ts` 的单一字段清单在表单层屏蔽）；
 1. 落 `pipeline_runs` 一行（Pending）+ 按 spec 种子 `task_runs`（每 DAG 节点一行，Pending）—— **"任务先落实到数据库"在 hub 侧成立**；
 2. `Decide` 纯函数按 spec 声明序算出可运行任务集（`ResumeFrom` = 已成功集），入队 `dispatch_jobs`（Pending，`exec_kind` 非空）；
 3. Executor 领取 dispatch 行（`MarkDispatching` CAS，多副本唯一赢家）→ 在 hub 集群拉起一次性 Job（`sdp-exec-<jobID>`，镜像 = `EXEC_IMAGE`）；
@@ -132,7 +132,7 @@ Pipeline  ──1:N──▶  PipelineRun    (pipeline_runs.pipeline_id + target
 ### 6.2 双向钢人论证①：执行侧直连 hub DB vs 由 hub 下发 spec
 
 **正方（执行体直接读 hub DB 拉任务）**
-- 极简心智：执行体是无状态 worker，定时 `SELECT * FROM task_runs WHERE target_id=? AND phase=Pending`，天然幂等，断线重连零成本；
+- 极简心智：执行体是无状态 worker，定时 `SELECT * FROM task_runs WHERE environment_id=? AND phase=Pending`，天然幂等，断线重连零成本；
 - 单一真相源在 Postgres，排查只查一处；无需回调通道；
 - "任务先落 DB、按 DB 执行"一步到位。
 
@@ -429,7 +429,7 @@ environment_groups ──1:N──▶ environments  (environments.group_id，可
 | 谁定义 | 平台 | 用户 |
 | 影响执行行为 | 是（如生产环境强审批） | 否（纯组织语义） |
 
-两者**正交**。原型里的"类生产 / 生产"是**分组**，不要与 `type` 合并；UI 文案应避免同名造成误读。环境的目标类型判别在 `targets.env_type`（`kubernetes` / `vm`），与环境的 `type` 档位正交，console 文案须区分"目标类型"与"环境档位"。
+两者**正交**。原型里的"类生产 / 生产"是**分组**，不要与 `type` 合并；UI 文案应避免同名造成误读。环境的接入通道判别在 `environments.access`（`kubeconfig` / `ssh`），与环境的 `type` 档位正交，console 文案须区分"接入通道"与"环境档位"。
 
 ### 8.6 折叠状态不落库
 分组的折叠/展开（原型 `S.collapsedGroups`）是**用户级 UI 偏好**，非组件级数据 → 不进入 `environment_groups`。落点：前端 localStorage（或未来的 per-user preference 表），避免组件数据被个人偏好污染。
@@ -468,28 +468,28 @@ environment_groups ──1:N──▶ environments  (environments.group_id，可
 
 ---
 
-## 9. 接入目标注册表与部署拓扑（含「单机版」；裁定）
+## 9. 环境对接与部署拓扑（含「单机版」；裁定）
 
-> **迁移状态（2026-12-29，D-15 / hub#117）**：「接入目标」概念正在退役，本节描述的是 **PR-1 过渡态**——`targets` 表与 `environments.target_id` 仍存在，但用户已不再直接管理目标：console「接入管理」页已删，`POST /environments` 在无 `targetId` 时由 hub 派生底层锚点（名 `env-<environmentID>`）。PR-2 将物理删除 `targets` 表、`environments.target_id`、`pipeline_runs.target_id` 与 `/targets` API；届时本节改写为「环境对接」一节，§9.5 / §9.7 的凭据通道说明保留。本节其余内容在 PR-2 前仍是列级事实源。
+> **变更（2026-12-29，D-15 / hub#117 PR-2）**：「接入目标」（`targets`）已退役，**环境是唯一的对接单元**。`targets` 表、`environments.target_id` / `pipeline_runs.target_id` / `dispatch_jobs.target_id` 列与 `/targets` API 已物理删除；一次对接 = 一个环境行（`environments`），接入通道与凭据引用都在该行上。历史论证见 [console ui-10 决策记录 D-15](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/features/ui-10-decision-records.md)。
 
-> **起因**：console §7.12 补环境对接（`kubeconfig` / `ssh`）时暴露出「集群」一词被三种语境混用。本节钉死 `targets` 的语义、它与 `environments` 的关系、以及"平台自身所在的集群"这一特殊情形。
+> **起因**：console §7.12 补环境对接（`kubeconfig` / `ssh`）时暴露出「集群」一词被三种语境混用。本节钉死环境的语义、它与接入通道的关系、以及"平台自身所在的集群"这一特殊情形。
 
 ### 9.0 三层边界与术语消歧速查（本节为唯一权威落点）
 
-**三层边界**：「集群 / 目标 / 环境 / 组件」在多种语境下被混用——先钉死三层的边界与归属：
+**三层边界**：「集群 / 环境 / 组件」在多种语境下被混用——先钉死三层的边界与归属：
 
 | 层 | 内容 | 归属 | 权威落点 |
 | --- | --- | --- | --- |
-| ① 能力 | 平台对目标做：构建 / 测试 / 发布 | 产品语义 | console §7 · hub API-REFERENCE · [exec-architecture](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/features/exec-architecture.md) |
-| ② 接入 | 平台怎么够到目标：`kubeconfig` / `ssh`（hub 出站） | 产品语义 | 本节 §9.5 / §9.7 · console §7.12 |
+| ① 能力 | 平台对环境做：构建 / 测试 / 发布 | 产品语义 | console §7 · hub API-REFERENCE · [exec-architecture](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/features/exec-architecture.md) |
+| ② 接入 | 平台怎么够到环境：`kubeconfig` / `ssh`（hub 出站） | 产品语义 | 本节 §9.5 / §9.7 · console §7.12 |
 | ③ 自身 | 平台自己（**hub / console + 数据库 + 内置执行体**）装在哪、谁装、怎么升级 | **运维实践，不进产品模型** | 本文件 §9.11 |
 
 **现行事实**（一行结论；完整论证见 §9.1–§9.11）：
 
 - **③ 的起点是手工 helm**，Gen0 基线**长期保留** → [plans/PLANS.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/PLANS.md)。
-- **执行体属「平台自身」**：由 hub 在自身集群拉起一次性 Job，随 hub chart 部署（`EXEC_IMAGE`），目标侧无任何常驻组件 → §9.3 / §9.4。
-- **② 通道 = `kubeconfig` / `ssh`，hub 出站**：连接材料经 `credentials` 表（AES-GCM 信封加密）落 hub DB，`targets` 只持 `credential_ref` → §9.1 / §9.7。
-- **单机版 = 目标恰好是平台自身所在集群**（部署位置巧合；勿为平台自身另建目标行 / 组件 / 环境）→ §9.3。
+- **执行体属「平台自身」**：由 hub 在自身集群拉起一次性 Job，随 hub chart 部署（`EXEC_IMAGE`），环境侧无任何常驻组件 → §9.3 / §9.4。
+- **② 通道 = `environments.access`（`kubeconfig` / `ssh`），hub 出站**：连接材料经 `credentials` 表（AES-GCM 信封加密）落 hub DB，环境行只持引用（`access_config.kubeCredRef` / `access_config.sshSecretRef`）→ §9.5 / §9.7。
+- **单机版 = 环境恰好是平台自身所在集群**（部署位置巧合；勿为平台自身另建组件 / 环境）→ §9.3。
 - **平台自身不进服务树 / 组件 / 环境模型**（避免自指契约漏洞）→ §9.4。
 - **平台自身的部署与升级留在平台之外**（构建可吃狗粮；`Release` 不发布平台自身；六条理由见 §9.11）。
 - **发布动作 = 推两组件镜像 + 版本矩阵 CM**（`console` / `hub` 两键，人工维护）→ §9.10。
@@ -499,55 +499,49 @@ environment_groups ──1:N──▶ environments  (environments.group_id，可
 | 词 | 含义 A | 含义 B | 消歧做法 |
 | --- | --- | --- | --- |
 | **自举** | ⛔ **已停用**：曾指"平台发布平台自己"（随方案一并撤销） | ✅ **读时播种默认数据**（seed-on-read） | 含义 A 一律写「平台发布平台自己（已撤销）」；含义 B 写「seed-on-read」。**不再单用「自举」二字** |
-| **集群** | ⛔ 被纳管对象一律写「目标（Target）」，**不写**「集群」 | ③ **平台底座所在**的 K8s 集群；K8s 技术词（`ClusterRole` / `ClusterIP` 等）仍用「集群」 | 指"被纳管的对象"一律写「**目标（Target）**」 |
-| **环境** | ✅ 领域对象：`environments`（挂组件下，绑 `target_id` + `namespace`） | ⛔ 平台的运行环境（dev / staging / prod）——**不是领域对象** | 后者一律写「平台的运行环境（运维概念）」 |
+| **集群** | ⛔ 被纳管对象一律写「**环境（Environment）**」，**不写**「集群」 | ③ **平台底座所在**的 K8s 集群；K8s 技术词（`ClusterRole` / `ClusterIP` 等）仍用「集群」 | 指"被纳管的对象"一律写「**环境（Environment）**」 |
+| **环境** | ✅ 领域对象：`environments`（挂组件下，绑 `namespace` + `access` + `access_config`），**唯一的对接单元** | ⛔ 平台的运行环境（dev / staging / prod）——**不是领域对象** | 后者一律写「平台的运行环境（运维概念）」 |
 | **组件** | ✅ 领域对象：`components`（叶子 = 服务组件，绑一个 git 仓库） | 平台自身的组件（**hub / console**，不进服务模型） | 后者一律写「**平台组件（hub / console）**」；执行体镜像随 hub 部署，同属平台自身 |
-| **目标** | ✅ 被纳管对象 / `targets` 一行：`env_type` = `kubernetes` **或** `vm`，`access_mode` = `kubeconfig` **或** `ssh`；console 菜单名 =「**接入管理**」 | ⛔ 平台的运行环境 | 必带 `env_type`；非 K8s 目标一律写「**非容器目标（`vm`）**」 |
-| **通道（接入方式）** | ✅ `access_mode`：平台**怎么够到**目标 —— `kubeconfig` / `ssh`，均 hub 出站 | ⛔「网络通道」等泛称 | 一律写 `access_mode=<值>`，凭据归属恒为 hub 侧（`credentials` 表） |
+| **目标（Target）** | ⛔ **已退役**（D-15）：原 `targets` 表一行，现已删除；文档 / 代码 / UI 一律不再使用 | ⛔ 平台的运行环境 | 需要指代对接对象时一律写「**环境**」；历史论证见 D-15 |
+| **通道（接入方式）** | ✅ `environments.access`：平台**怎么够到**环境 —— `kubeconfig` / `ssh`，均 hub 出站 | ⛔「网络通道」等泛称 | 一律写 `access=<值>`，凭据归属恒为 hub 侧（`credentials` 表） |
 
-### 9.1 `targets` 是「目标侧」注册表，不是「平台自身」注册表
+### 9.1 环境是对接单元
 
-`targets` 一行 = **一个被管目标**。`env_type` 判别目标类别（`kubernetes` / `vm`），`access_mode` 判别接入通道（`kubeconfig` / `ssh`），连接材料落 `credentials` 表、经 `credential_ref` 引用，**本表不含任何连接凭据列**。hub 以这些材料在自身集群拉起一次性 exec Job 执行任务；目标侧没有常驻进程，平台也没有入站暴露面（`internal/target/models/target.go`、DDL 见 `migrations/0001_init_schema.sql` §5）。
+`environments` 一行 = **一个对接环境**，挂在一个组件下（`component_id`），承载三类信息：
 
 | 列 | 类型 | 说明 |
 | --- | --- | --- |
-| `name` | varchar(128) unique | 目标名。console 创建，全局唯一；流水线触发与目标选择均以此展示 |
-| `vendor` / `region` | varchar | `aliyun` / `tencent` / `aws` / `self-hosted` …；**多厂商、多 region 是设计前提** |
-| `env_type` | varchar(16) not null default `kubernetes` | 目标类别：`kubernetes`（kubeconfig 建任务 Job）/ `vm`（ssh 跑脚本）。流水线按同名列作用域化：`env_type` 不一致的目标在 Trigger 入口被 400 拒绝（§6.1 第 0 步） |
-| `status` | varchar(32) not null default `offline` | console 管理的可达性标记；hub 不再按连接状态自动翻转（无常驻连接可感知） |
-| `access_mode` | varchar(16) not null | 接入通道：`kubeconfig` / `ssh`；无默认值，服务边界拒绝 `agent`（退役通道不得因缺省复活） |
-| `credential_ref` | varchar(255) | 指向 `credentials` 表中 kubeconfig / ssh 凭据的不透明引用（§9.7）；创建时要求非空 |
+| `component_id` / `key` / `name` | uuid / varchar | 归属组件 + 组件内唯一 key + 展示名 |
+| `type` | varchar | 环境档位：`test` / `production`（与接入通道正交，见 §8.5） |
+| `namespace` | varchar | 任务 Job / 发布在目标集群内的落脚 namespace |
+| `access` | varchar(16) not null | 接入通道：`kubeconfig` / `ssh`；无默认值，服务边界 `validateAccess` 拒绝 `agent`（退役通道不得因缺省复活） |
+| `access_config` | json | 非密配置 + 凭据引用（§9.7）：`kubeCredRef` / `sshSecretRef` / `kubeServer` / `sshTargets` 等；**本列不含凭据明文** |
+| `status` | varchar | 可达性状态机：`unconfigured` → `configured_unverified` → `verified` / `failed`（console「运行连接测试」驱动） |
 
-#### Legacy 列（agent 时代，AutoMigrate 只加不删）
+hub 以 `access_config` 引用的连接材料在自身集群拉起一次性 exec Job 执行任务；环境侧没有常驻进程，平台也没有入站暴露面（`internal/environment/models/environment.go`）。
 
-下列列由已退役的 runner 长连接模型遗留，**无写入者、禁止新增读者**；保留仅为 schema 稳定与旧行展示：
-
-| 列 | 说明 |
-| --- | --- |
-| `agent_os` / `agent_arch` / `agent_go_version` | 原 runner agent 自报的运行时身份。exec Job 不携带 OS / Arch 身份帧，无写入者；仍序列化供 console 展示退役前的行 |
-| `enroll_token` / `enroll_token_expire_at` | 原一次性引导令牌（`POST /targets/:id/enroll-token` 已随 agent 通道删除）。无写入者，json 恒 `-`，永不回显 |
-
-> 原文中的 `target_kind`（`k8s` / `host`）与 `runner_credential` / `credential_prev` 列已不在模型中：前者被 `env_type` 取代，后者随网关凭据轮换通道整体删除。历史定义见 `shared/features/target-access-modes.md` 变更历史。
+> 流水线按 `env_type` 作用域化：`pipelines.env_type` 与环境的 `access` 通道须匹配，不一致的环境在 Trigger 入口被拒绝（§6.1 第 0 步）。
 
 ### 9.2 关系与不变式
 
 ```
-targets ──1:N──▶ environments   (environments.target_id，NOT NULL)
+components ──1:N──▶ environments   (environments.component_id，NOT NULL)
+pipelines  ──1:N──▶ pipeline_runs  (pipeline_runs.environment_id，NOT NULL)
 ```
 
-- `environments.target_id` 是 **NOT NULL FK**（0001 §6）→ **没有目标行就建不了环境**；"注册目标"是纳管目标的前置步骤，不是可选装饰。
-- **目标删除**：本表 `BaseNoSoftDelete`（硬删）+ `references targets(id)` **无 `ON DELETE`** → 删被环境引用的目标会 **FK 报错（500）**，而不是优雅 `409`。这是 [DELETE-CONTRACT.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/DELETE-CONTRACT.md) §6 已登记的缺口（"硬删撞 NO CASCADE 外键 → 500"），**未修**。
-- `targets` 与 `environments` **同属硬删表**（均无 `deleted_at`）→ 级联须服务层显式处理，不能指望 DB。
+- `pipeline_runs.environment_id` 是 **NOT NULL FK** → **触发必须命名环境**（`TriggerRequest.environmentId` / `environmentIds`），不命名返回 400；环境必须属于流水线所属组件，否则 400。
+- `dispatch_jobs.environment_id` 同为 NOT NULL，是 executor 领取与回调的路由键（原 `(cr_name, target_id)` 索引已改键为 `environment_id`）。
+- 环境删除仍受 `DELETE-CONTRACT.md` §6 约束（被运行记录引用时的行为不变）。
 
-### 9.3 「单机版」：目标恰好是平台自身所在集群
+### 9.3 「单机版」：环境恰好是平台自身所在集群
 
 平台**允许与环境部署在同一个集群**——hub / console 装进同一 K8s 集群（如 [plans/PLANS.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/plans/PLANS.md) 所记拓扑：kind `sdp-dev` + ns `sdp-workflow`），此时：
 
-- 执行体 Job 在 hub 所在集群拉起，连到的目标**恰好也是本地集群**，流水线任务在本地集群内执行生效；
-- `targets` 里那一行目标指向的集群**恰好也是平台自身所在集群**——这只是**部署位置**上的巧合，不改变任何组件身份。
+- 执行体 Job 在 hub 所在集群拉起，连到的环境**恰好也是本地集群**，流水线任务在本地集群内执行生效；
+- 环境行里的 kubeconfig 指向的集群**恰好也是平台自身所在集群**——这只是**部署位置**上的巧合，不改变任何组件身份。
 
-> **不变式**：不要为"平台自身"另建目标行 / 另建组件 / 另建环境——那会造出两个指向同一集群的行。
-> 凡文档 / 代码 / UI 出现「目标」或「集群」，须能回答：**这里说的是哪个角色（被发布目标 / 平台底座）？**
+> **不变式**：不要为"平台自身"另建组件 / 另建环境——那会造出两个指向同一集群的行。
+> 凡文档 / 代码 / UI 出现「环境」或「集群」，须能回答：**这里说的是哪个角色（被发布环境 / 平台底座）？**
 
 ### 9.4 平台自身不进产品模型（范围 = hub / console + 数据库 + 内置执行体）
 
@@ -559,53 +553,49 @@ targets ──1:N──▶ environments   (environments.target_id，NOT NULL)
 
 ### 9.5 接入通道：`kubeconfig` / `ssh`（均 hub 出站）
 
-② 接入层有两条通道，按目标类别（`env_type`）选择，连接材料一律归 hub 侧（`credentials` 表，§9.7）：
+② 接入层有两条通道，由环境的 `access` 选择，连接材料一律归 hub 侧（`credentials` 表，§9.7）：
 
-| 通道 `access_mode` | 目标类别 `env_type` | 发起方 | 凭据归属 | 执行形态 |
-| --- | --- | --- | --- | --- |
-| `kubeconfig` | `kubernetes` | exec Job → 目标 apiserver | hub 侧（`credentials`，AES-GCM） | 目标 namespace 内建任务 Job（`internal/runner/exec/jobbuild`） |
-| `ssh` | `vm` | exec Job → 目标 sshd | hub 侧（`credentials`，AES-GCM） | 远程命令 / 脚本（`internal/runner/exec/execmode/vm.go`） |
+| 通道 `access` | 发起方 | 凭据归属 | 执行形态 |
+| --- | --- | --- | --- |
+| `kubeconfig` | exec Job → 环境 apiserver | hub 侧（`credentials`，AES-GCM） | 环境 namespace 内建任务 Job（`internal/runner/exec/jobbuild`） |
+| `ssh` | exec Job → 环境 sshd | hub 侧（`credentials`，AES-GCM） | 远程命令 / 脚本（`internal/runner/exec/execmode/vm.go`） |
 
 **能力矩阵：谁执行由通道决定**
 
 | 用户能力 | `kubeconfig` | `ssh` |
 | --- | --- | --- |
-| 连接 | exec Job → 目标 apiserver | exec Job → 目标 sshd |
+| 连接 | exec Job → 环境 apiserver | exec Job → 环境 sshd |
 | 测试 | 建 Job 跑 test 脚本 | 远程跑 test 脚本 |
 | 发布 | Job：`helm` / `kubectl` | **制品分发到主机 + 启停服务**（脚本） |
 | 执行命令 | 任务 Job 容器内 | **远程命令 / 脚本** |
-| 工作区 | EmptyDir 卷 | **目标主机上的临时目录** |
+| 工作区 | EmptyDir 卷 | **环境主机上的临时目录** |
 | 隔离边界 | ns + SA + RoleBinding | **无**（SSH 用户身份即边界） |
-| 凭据方向 | **平台 → 目标** | **平台 → 目标** |
+| 凭据方向 | **平台 → 环境** | **平台 → 环境** |
 
-**凭据风险**：hub 须主动网络可达目标；凭据与条目**一一对应**（不存在共享的万能凭据），单条失守影响面限于该条目标、不横向扩散；暴露量随直连条目数**线性叠加**。凭据物理存放：**AES-GCM 信封加密落 hub DB**（§9.7），明文不进 DB、API 只回显 `xxxSet: bool`。
+**凭据风险**：hub 须主动网络可达环境；凭据与条目**一一对应**（不存在共享的万能凭据），单条失守影响面限于该条环境、不横向扩散；暴露量随直连条目数**线性叠加**。凭据物理存放：**AES-GCM 信封加密落 hub DB**（§9.7），明文不进 DB、API 只回显 `xxxSet: bool`。
 
 **边界**：直连通道**进流水线执行路径**（发布 / 执行命令），不是仅手动诊断。
 
-### 9.6 落地 gate（若后续为 §9 加代码）
+### 9.6 落地 gate
 
-- `GET /targets` 须能表达"单机版下一行目标同时是平台底座"（角色字段或前端按集群比对标注）。
-- 删目标前置校验：存在引用它的 `environments` → `409 + {reasons}`（现状 500，属 §9.2 已登记缺口）。
-- 单测：单机版拓扑下建环境（`target_id` 指向自身所在集群）可正常创建与触发运行。
+- 触发不命名环境 → 400；环境不属于流水线所属组件 → 400（hub `resolveEnvironmentBinding`）。
+- `dispatch_jobs.exec_kind` 由环境的 `access` 盖章（`kubernetes` / `vm`），入队前拒绝其他通道。
 
-### 9.7 目标接入模型与凭据承载
+### 9.7 环境接入模型与凭据承载
 
 **模型**（SSOT = AutoMigrate）：
 
 | 表 / 列 | 内容 |
 | --- | --- |
-| `targets.env_type` | `kubernetes` / `vm`（default `kubernetes`），判别目标类别 |
-| `targets.access_mode` | `kubeconfig` / `ssh`，无默认值；服务边界 `validateAccess` 拒绝 `agent`（退役通道不得因缺省复活） |
-| `targets.credential_ref` | 指向 `credentials` 行的不透明引用；创建时要求非空 |
-| `environments.access` | `kubeconfig` / `ssh`（与目标 `access_mode` 一致） |
-| `environments.access_config` | 非密配置（JSON 列）：`KubeCredRef` / `SSHSecretRef` 指向 `credentials` 行 |
+| `environments.access` | `kubeconfig` / `ssh`，无默认值；服务边界 `validateAccess` 拒绝 `agent`（退役通道不得因缺省复活） |
+| `environments.access_config` | 非密配置（JSON 列）：`kubeCredRef` / `sshSecretRef` 指向 `credentials` 行；`kubeServer` / `kubeInsecureSkipTLS` / `sshTargets` 等非敏感项 |
 | `credentials` | 凭据值，**AES-GCM 信封加密**（`internal/credentials/codec`，密钥 `CREDENTIAL_ENCRYPTION_KEY`；未设时 dev 明文兼容并告警）。**明文不进 DB、API 只回显 `xxxSet: bool`** |
 
 **三条形状约定**：
 
-1. `targets` 同表承载两类目标（`env_type` 判别），凭据不以列挂 `targets`，统一落 `credentials`。
+1. 同一张 `environments` 表承载两类通道（`access` 判别），凭据不以列挂环境，统一落 `credentials`。
 2. 凭据直接存值但加密落库；不走「只存 ref、指向 hub K8s Secret / 外部 Vault」的引用名方案——本库拓扑无独立 secret manager。
-3. `environments.target_id` 仍是 NOT NULL FK 指向 `targets` 单行（§9.2 不变），`vm` 目标在 `targets` 表内有行；不做多态引用。
+3. 环境与组件一一归属（`component_id` NOT NULL），不做跨组件共享环境；多组件对接同一集群时各自建环境行、各自引用凭据。
 
 **未定**：
 
@@ -614,11 +604,12 @@ targets ──1:N──▶ environments   (environments.target_id，NOT NULL)
 
 ### 9.8 归档目标也可能是非容器机器
 
-制品归档的落点（对象存储桶 / NFS 机 / 文件服务器）同样可能不是 K8s 资源。它与"发布目标"共享同一套 `env_type` / `access_mode` 语义，但**生命周期不同**——归档是长期存储 + 保留策略，不是发布槽位（保留策略见 console §7.10）。console §7.10 归档说明条（MinIO + NFS 镜像）描述的是**参考形态**。
+制品归档的落点（对象存储桶 / NFS 机 / 文件服务器）同样可能不是 K8s 资源。它与发布环境共享同一套 `access` 通道语义，但**生命周期不同**——归档是长期存储 + 保留策略，不是发布槽位（保留策略见 console §7.10）。console §7.10 归档说明条（MinIO + NFS 镜像）描述的是**参考形态**。
 
 ### 9.9 接入编排（已退役）
 
-目标侧不再安装常驻代理：执行体由 hub 在自身集群按任务拉起一次性 Job（§6.1），用 task-scoped Secret 里的目标连接材料出站连到目标。原「runner 安装 / 升级编排」（join-bundle、enroll-token、agent_ops install/upgrade、版本比对）随 agent 接入模型整体删除；`targets.enroll_token*` 列为 Legacy 列（§9.1）。
+环境侧不再安装常驻代理：执行体由 hub 在自身集群按任务拉起一次性 Job（§6.1），用 task-scoped Secret 里的环境连接材料出站连到环境。原「runner 安装 / 升级编排」（join-bundle、enroll-token、agent_ops install/upgrade、版本比对）随 agent 接入模型整体删除。
+
 
 ### 9.10 版本矩阵（`package-versions` ConfigMap）
 

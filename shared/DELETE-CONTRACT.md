@@ -142,7 +142,7 @@
 | --- | --- | --- | --- |
 | ① | **软删不触发 `ON DELETE CASCADE`** | `common/base.go:13-18` `Base`（含 `gorm.DeletedAt`）被 orgs / services / components / **pipelines** / users 嵌入；`common/repository.go:51` 的 `Delete` 走 GORM `Delete` → 软删是 `UPDATE deleted_at` | 删 org/service/component/pipeline 时 DB 级联**永不执行**，下级**物理全部留下** |
 | ② | **子表软硬删混用 → 硬删表无法表达"父已删"** | `BaseNoSoftDelete` 用于 targets / **environments** / service_trees / **pipeline_stages** / **pipeline_task_templates** / 全部 run 历史；`component_configs` / `artifacts` / bindings 亦**无 `deleted_at`** | 父删除后这些行**没有任何自我标记**，只能靠 join 父表 `deleted_at is null` 过滤 → **漏一处过滤即"孤儿可见"** |
-| ③ | **硬删撞 NO CASCADE 外键 → 500** | `pipeline_runs.pipeline_id`(NOT NULL, 无 cascade)、`environments.target_id`、`pipeline_runs.target_id`、`component_config_history.environment_id`、`artifacts.pipeline_run_id/task_run_id`、`task_runs.task_template_id`、`pipeline_task_templates.environment_id` | 硬删这些父行会 **FK 报错**（不是优雅 409） |
+| ③ | **硬删撞 NO CASCADE 外键 → 500** | `pipeline_runs.pipeline_id`(NOT NULL, 无 cascade)、`component_config_history.environment_id`、`artifacts.pipeline_run_id/task_run_id`、`task_runs.task_template_id`、`pipeline_task_templates.environment_id` | 硬删这些父行会 **FK 报错**（不是优雅 409） |
 | ④ | **cascade 静默删（无提示、无审计）** | `component_configs.environment_id ... on delete cascade`（`0002_component_management.sql:68`） | 删环境**静默带走**该环境全部配置覆盖行 |
 
 **逐实体残留 / 丢失判定：**

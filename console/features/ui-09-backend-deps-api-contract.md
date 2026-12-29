@@ -19,7 +19,7 @@
 | N-9 | 树分层懒加载端点 | ✅ **已落地** | 建议的三条全部存在：`GET /orgs`（已有）、`GET /orgs/:id/services`（`internal/catalog`；一次把组织 id 解析成 1:1 服务树再列直接子层，替前端省掉一跳）、`GET /services/:id/components`（已有）。懒加载按此实现，S5 的"分层请求"成立；服务树页展开组织 = 1 次请求、展开服务 = 1 次请求，挂载 = 2 次（组织 + 首个组织的服务），不随服务数线性膨胀。见 附 I |
 | ~~N-10~~ | ~~「最近访问」持久化~~ | **已废** | 左栏无「最近访问」分组（S5 恒定不变量），无需持久化方案 |
 | N-11 | 两个搜索入口是否合并 | **已消解（D-13）** | 顶栏 ⌘K 全局搜索整体移除，服务树页内搜索成为**唯一搜索入口**，三选项（保留分工 / 页内降级 / 去掉页内）均不再需要裁定。资源定位改走归属路径：服务树页内搜索 → 组件页 → 流水线 / 运行（跨组织先切组织，D1(a)），见 [ui-10 D-13](ui-10-decision-records.md) |
-| N-12 | 目标 KPI 与接入管理页的关系 | 【待确认】 | Dashboard「在线目标 3/4」是否直接复用 `/admin/targets` 的聚合（避免两处口径不一致） |
+| N-12 | 目标 KPI 与接入管理页的关系 | 【已随 D-15 失效】 | 「接入管理」页与「在线目标」KPI 均已删除（hub#117 / console#32），环境是唯一对接单元，不再有目标口径 |
 | N-13 | 运行中心视图的路由形态 | **已裁决（A）** | 取 `?view=runs\|releases`（query），**不**用嵌套子路由。双向钢人论证 + 5 条硬约束见 **附 B**。**真实 console 已于 同步为两视图**（`src/constants/runCenter.ts` + `router` redirect + `pnpm test:runcenter` 断言 + §10.2 用例一次原子改，落地记录见 附 B B.10） |
 | N-14 | 全局视图的状态筛选是否需要后端参数 | **已落地** | 运行视图 `phase` 下推 `GET /runs?phase=`；发布视图 `state` 下推 `GET /releases?scope=global&state=`（服务端过滤 + 分页，`paused` 已支持）。前端聚合过渡方案已废弃 |
 | N-15 | 服务树节点删除的级联校验端点 | **已落地** | hub 端点已实现：**活跃 run → `409 + {reasons}`，其余一律级联软删**（hub `catalog/service/service.go:145-168`：fast-path 即时 409 + 级联事务内 guard 复检、同一事务；`common/errors.go:153-158` 提供 `409 + {reasons}` 结构）。console 侧 `ServiceTreeView.vue:565-640` 真调用 `DELETE` 并渲染 409 reasons（非 mock）。行为契约详见 [`shared/DELETE-CONTRACT.md`](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/DELETE-CONTRACT.md) §1，论证与前端分工见 **附 C**。清理顺序提示：组件 → 流水线/环境 → 服务 → 组件 … → Org |
@@ -41,7 +41,6 @@
 | Config | `GET /components/:componentId/env-configs/:envId` | envconfig.ts ✅ |
 | Config | `PUT /components/:componentId/env-configs/:envId` | envconfig.ts ✅ |
 | Config | `GET /components/:componentId/env-configs/:envId/versions` · `…/diff` | envconfig.ts ✅（旧 `configs/:key` 形态随迁移 0027 退役） |
-| Target | `GET /targets` | target.ts ✅ |
 | Environment | `GET /components/:componentId/environments` | environment.ts ✅ |
 | Pipeline | `GET /components/:componentId/pipelines` | pipeline.ts ✅ |
 | Pipeline | `POST /pipelines`、`GET/PUT/DELETE /pipelines/:id` | **后端已有**（N-4 已核对）；console 的新建/更新/删除入口见 §6.1 |

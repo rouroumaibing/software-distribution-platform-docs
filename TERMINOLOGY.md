@@ -9,7 +9,7 @@
 
 | 规范用词 | 现状定义 | 权威落点 |
 | --- | --- | --- |
-| **pipeline environment**（流水线环境） | 领域对象 `environments`：挂在组件下的一行，绑定 `target_id` + `namespace`，是流水线运行级参数 `targetEnvironment` 的指向对象。dev / test / prod 在这里是用途区分，不是平台运行环境。 | `shared/DATA-MODEL.md` §9.0 术语消歧表「环境」含义 A、§9.2（`environments.target_id` NOT NULL） |
+| **pipeline environment**（流水线环境） | 领域对象 `environments`：挂在组件下的一行，绑定 `namespace` + `access`（`kubeconfig` / `ssh`）+ `access_config`（凭据引用），是流水线运行级参数 `environmentId` 的指向对象，也是**唯一的对接单元**（D-15）。dev / test / prod 在这里是用途区分，不是平台运行环境。 | `shared/DATA-MODEL.md` §9.0 术语消歧表「环境」含义 A、§9.2（`pipeline_runs.environment_id` NOT NULL） |
 | **production target flag**（生产目标标记） | 平台级策略标记：按「目标是否关联了 production 类型环境」判定，命中则生产强审批 fail-closed，返回 `409 + reasons`（`ERR.08409005`）。不是一条环境记录，也不是部署目标本身。 | hub `run/service/production_guard.go`、`environment/repository.ProductionTargets`；编号 B-11 见 `hub/STORY-BACKLOG.md` §1；E2E 反向用例见 `shared/E2E-THREE-PIPELINES-2026-09-26.md` §3.5-4 |
 | **EnvironmentType**（环境类型枚举） | 协议枚举 `EnvironmentType`（`dev/test/staging/prod/canary/bluegreen`）与 `IsValidEnvironment`，用于 spec 层标注任务运行环境；与 `environments` 表行不是同一层概念。 | hub `internal/runner/exec/api/v1/pipelinerun_types.go`；编号 C-13 见 `hub/STORY-BACKLOG.md` §3 |
 | **deployment env**（部署环境） | 运维概念：本机 Docker Desktop K8s 与云上托管 K8s 两套部署拓扑，含各自的镜像仓库、网关、DNS、证书链路。不是领域对象。 | 部署入口与配置真源：pytest 仓 `config.yaml` + `node_pool.yaml`；证书链路见 `shared/CERTIFICATES.md` |
@@ -23,7 +23,7 @@
 | **target（目标）** | `targets` 表的一行注册记录，即一个被管对象；`targetKind` = `k8s` 或 `host`，console 菜单名为「接入管理」。指被纳管对象时一律写「目标（Target）」，不写「集群」；K8s 技术词（`ClusterRole` / `ClusterIP` 等）保留「集群」。 | `shared/DATA-MODEL.md` §9.0 术语消歧表「目标」「集群」、§9.1 |
 | **agent（代理进程）** | **已退役**：原指 runner 出站回连 hub 的常驻进程（`agent_version` / 心跳 / enroll）。agent 接入模型随 runner 仓 Archive 整体删除，现行无常驻代理进程；`access_mode=agent` 与 `environments.access=agent` 在 service 边界被拒（400），常量已删；`targets` 的 `agent_version` / `last_heartbeat_at` 两列已随 hub#102 物理删除（migrations/0030）。 | `shared/DATA-MODEL.md` §9.9（接入编排退役）；`shared/features/target-access-modes.md` §2 |
 | **runner（执行器）** | 执行体二进制 / 镜像名（`software-distribution-platform-runner`，制品名长期不变）。源码在 hub `internal/runner/exec/`，由 hub 拉起为一次性 Job 容器执行 DAG 后退出，不再独立部署。文档统一用 `runner` / `exec` 指代执行体与执行通道。 | `hub/features/exec-architecture.md` |
-| **access（接入通道）** | 平台怎么够到目标：现行两态 `env_type=` `kubernetes`（kubeconfig）/ `vm`（ssh），凭据归 hub 侧（task-scoped Secret 挂进 Job）。`environments.access` / `targets.access_mode` 两态必填（kubeconfig | ssh），无默认值，`agent` 400。 | `shared/features/target-access-modes.md`；`hub/features/exec-architecture.md` §2.3 |
+| **access（接入通道）** | 平台怎么够到环境：现行两态 `kubeconfig` / `ssh`，凭据归 hub 侧（`credentials` 表，task-scoped Secret 挂进 Job）。`environments.access` 两态必填（kubeconfig \| ssh），无默认值，`agent` 400。 | `shared/features/target-access-modes.md`；`hub/features/exec-architecture.md` §2.3 |
 
 硬映射一句话：**target = 注册行 / runner = 一次性执行体 / access = 通道**。`agent` 一词仅存于历史记录与存量列名。
 

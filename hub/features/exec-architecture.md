@@ -68,7 +68,7 @@ ConfigMap 不存在 → 用内置默认形状（与 chart 默认模板等价）�
 
 **hub 集群 RBAC**（chart `execRbac`，默认启用）：hub Deployment 挂 ServiceAccount `hub`，Role `hub-exec` 授予本命名空间内 `batch/jobs` 的 create/delete/get/list/watch、`secrets` 的 create/delete/get/list、ConfigMap `sdp-exec-job-template` 的 get。exec Job pod 自身身份由模板 `serviceAccountName` 决定（chart 默认留空 = 命名空间 default SA；exec 容器不访问本集群 API，无需额外权限；若填写则该 SA 须预先存在，chart 不创建）。
 
-**注入 env**：`SDP_CALLBACK_BASE` / `SDP_RUN_TOKEN` / `SDP_RUN_ID` / `SDP_DISPATCH_JOB_ID` / `SDP_TARGET_ID` / `SDP_ENV_TYPE` / `SDP_EXEC_IMAGE`。`SDP_EXEC_IMAGE` 的值是 exec Job 自身的镜像；Release task Job 的 helm / kubectl 容器默认复用该镜像（exec 镜像内置这两个工具），无需在镜像仓库中单独准备 helm / kubectl 镜像。
+**注入 env**：`SDP_CALLBACK_BASE` / `SDP_RUN_TOKEN` / `SDP_RUN_ID` / `SDP_DISPATCH_JOB_ID` / `SDP_ENV_TYPE` / `SDP_EXEC_CONN_DIR` / `SDP_EXEC_IMAGE`。`SDP_EXEC_IMAGE` 的值是 exec Job 自身的镜像；Release task Job 的 helm / kubectl 容器默认复用该镜像（exec 镜像内置这两个工具），无需在镜像仓库中单独准备 helm / kubectl 镜像。
 
 ### 2.4 目标侧执行
 
@@ -82,7 +82,7 @@ ConfigMap 不存在 → 用内置默认形状（与 chart 默认模板等价）�
 
 ### 2.5 回调
 
-容器以 `SDP_RUN_TOKEN`（`sdp_run_` 前缀 per-run token，兼作制品上传身份）为 Bearer，经 https POST 帧。hub **不信任容器自报身份**：中间件校验 token 作用域，且 token 自带的 RunID 必须等于路径 `:id`；status 帧的 `TargetID` / `PipelineRunName` / `PipelineRunNamespace` 由 hub 按 run 行覆写，容器声明一律丢弃。status 帧的 `runnerVersion` 是**唯一按容器自报采信**的字段：它是执行体二进制的构建标识（ldflags 注入，SemVer.stamp），hub 配置的是镜像 tag、无法得知实际运行的二进制，故以容器自报为准；该值只在协议帧内承载，hub 不落库（原 `targets` 两列回流链路因无消费方已随 hub#102 删除）。帧类型：`status_update` / `log_chunk` / `segment_done`。`segment_done` 触发段终结标记（dispatch 行清理）并推进状态机；run 终态时 `onTerminal` 钩子接管后续清理。
+容器以 `SDP_RUN_TOKEN`（`sdp_run_` 前缀 per-run token，兼作制品上传身份）为 Bearer，经 https POST 帧。hub **不信任容器自报身份**：中间件校验 token 作用域，且 token 自带的 RunID 必须等于路径 `:id`；status 帧的 `EnvironmentID` / `PipelineRunName` / `PipelineRunNamespace` 由 hub 按 run 行覆写，容器声明一律丢弃。status 帧的 `runnerVersion` 是**唯一按容器自报采信**的字段：它是执行体二进制的构建标识（ldflags 注入，SemVer.stamp），hub 配置的是镜像 tag、无法得知实际运行的二进制，故以容器自报为准；该值只在协议帧内承载，hub 不落库（原 `targets` 两列回流链路因无消费方已随 hub#102 删除）。帧类型：`status_update` / `log_chunk` / `segment_done`。`segment_done` 触发段终结标记（dispatch 行清理）并推进状态机；run 终态时 `onTerminal` 钩子接管后续清理。
 
 ### 2.6 退役通道（不再存在）
 
