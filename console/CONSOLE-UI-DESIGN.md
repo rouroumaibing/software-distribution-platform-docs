@@ -14,7 +14,7 @@
 | --- | --- | --- |
 | 运行中心视图 key | `src/constants/runCenter.ts:RUN_VIEWS` | `runs` / `releases` / `approvals` |
 | 组件详情 Tab key | `src/views/ComponentDetailView.vue:allTabs` | `overview` / `config` / `pipelines` / `runs` / `releases` / `artifacts` / `environments` / `approval-policies` / `permissions` / `audit` / `logs` / `vars` |
-| 左栏导航分组 | `src/layout/MainLayout.vue:visibleGroups` | 工作台（`dashboard` / `service-tree` / `runs`） · 权限与审计（`admin/permissions` / `admin/permission-approvals` / `admin/auth` / `admin/audit`） · 接入与环境（`admin/targets` / `admin/cluster-permissions` / `admin/credentials`） · 平台运维（`admin/dashboard` / `admin/settings`） |
+| 左栏导航分组 | `src/layout/MainLayout.vue:visibleGroups` | 工作台（`dashboard` / `service-tree` / `runs`） · 平台管理（`admin/dashboard` / `admin/settings`） |
 <!-- @sdp-contract END:contract_table -->
 
 ---
@@ -63,7 +63,7 @@
 
 ## 当前基线摘要
 
-> **左栏导航基线**：左栏固定为 **4 组 12 项** —— 工作台（总览 · 服务树 · 运行中心）· 权限与审计（用户与权限 · 权限审批 · 认证设置 · 审计日志）· 接入与环境（接入管理 · 集群权限 · 凭据管理）· 平台运维（平台管理台 · 平台设置）。S5 不变量的核心是「条目数与资源规模解耦」，此处的 12 是固定功能入口数，不是随资源增长的上限。平台管理台入口页保留为全景聚合，各域同时是左栏实项。事实源 = `src/layout/MainLayout.vue:visibleGroups`；原型 `NAV_GROUPS` 与 `scripts/prototype-contract-smoke.mjs` 已逐字对齐。条目表见 [ui-03 §5.1](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/features/ui-03-information-architecture.md)，本条只做摘要。
+> **左栏导航基线**：左栏固定为 **2 组 5 项** —— 工作台（总览 · 服务树 · 运行中心）· 平台管理（平台管理 · 平台设置）。S5 不变量的核心是「条目数与资源规模解耦」，此处的 5 是固定功能入口数，不是随资源增长的上限。其余管理域（用户与权限 / 权限审批 / 认证设置 / 审计日志 / 接入管理 / 集群权限 / 凭据管理）从「平台管理」入口页卡片进入，不占左栏（D-14）。事实源 = `src/layout/MainLayout.vue:visibleGroups`；原型 `NAV_GROUPS` 与 `scripts/prototype-contract-smoke.mjs` 已逐字对齐。条目表见 [ui-03 §5.1](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/features/ui-03-information-architecture.md)，本条只做摘要。
 
 > **服务树页形态基线**：服务树页（`/service-tree`）固定为 **一棵树 + 页内搜索框**——不设「树 / 制品库」视图切换、不设组织下拉（按树过滤）。树本身列出全部组织，点选组织节点即切换「当前组织」；搜索框走服务端搜索，输入即查且不需要展开树。制品检索不占服务树页第二视图：组件级制品在组件详情「制品」Tab，跨组件检索以组件制品 Tab 的「查看全局制品库 →」独立页为入口（真实代码独立页未落地，属既有缺口；见 ui-12 附 A N-29）。事实源 = `src/views/ServiceTreeView.vue`；`scripts/service-tree-smoke.mjs` 有防回归断言。
 

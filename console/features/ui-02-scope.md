@@ -10,7 +10,7 @@
 
 | ID | 项 | 对应页面 |
 | --- | --- | --- |
-| R-1 | **极简左栏导航（固定 4 组 12 项）**：`总览 · 服务树 · 运行中心` + `用户与权限 · 权限审批 · 认证设置 · 审计日志` + `接入管理 · 集群权限 · 凭据管理` + `平台管理台 · 平台设置`（+ 主题切换）——**不含资源树，也不含"最近访问"**；主区不挂分组标签 | 全局骨架 |
+| R-1 | **极简左栏导航（固定 2 组 5 项）**：`总览 · 服务树 · 运行中心` + `平台管理 · 平台设置`（+ 主题切换）；其余 7 个管理域从「平台管理」入口页卡片进入（D-14）——**不含资源树，也不含"最近访问"**；主区不挂分组标签 | 全局骨架 |
 | R-2 | 跨组件巡视（运行 / 发布 / 审批 **三视图**） | 左栏「运行中心」（`/runs?view=runs\|releases\|approvals`） |
 | R-3 | 总览指挥中心（待办 + KPI + 最近运行 + 异常） | `/dashboard` 重做 |
 | R-4 | 组件详情 Tab（**12 个扁平 Tab**，无子 Tab） | `/components/:id` |
@@ -50,4 +50,4 @@
 
 ## 导航不变量
 
-R-1 的核心约束：左栏条目数固定（4 组 12 项）且与资源数量、用户行为无关——不含资源树、不含「最近访问」、主区不挂分组标签。条目表与判据见 [ui-03 §5.1](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/features/ui-03-information-architecture.md)。
+R-1 的核心约束：左栏条目数固定（2 组 5 项）且与资源数量、用户行为无关——不含资源树、不含「最近访问」、主区不挂分组标签。条目表与判据见 [ui-03 §5.1](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/features/ui-03-information-architecture.md)。

@@ -8,7 +8,7 @@
 
 ## 0. 总览与 IA 约束
 
-目标：在不改动现有信息架构（左栏 4 组 12 项、服务树独立页、运行中心三视图、组件详情 12 个扁平 Tab）前提下，分四期把 Console 从「主链路可用」推进到「可放心用于生产发布」。
+目标：在不改动现有信息架构（左栏 2 组 5 项、服务树独立页、运行中心三视图、组件详情 12 个扁平 Tab）前提下，分四期把 Console 从「主链路可用」推进到「可放心用于生产发布」。
 
 | 期 | 主题 | 优先级 | 工作项 |
 |---|---|---|---|
@@ -17,7 +17,7 @@
 | 第三期 | 治理与规模 | P2 | 6.1 服务树治理；6.2 全局制品库；6.3 平台运维视图；6.4 PAT 与 API 入口；6.5 外部客户分发（决策 #1：单独立项，本期不实现） |
 | 第四期 | 通用体验层 | P1–P2 | §4.1 无权限态与按钮规则（即 `CONSOLE-FRONTEND-FIVES-STATES-2026-10-11.md`）；§4.2 分页检索全覆盖；§4.3 总览趋势与下钻；§4.4 未保存守卫；§4.5 i18n 与响应式 |
 
-**IA 落点纪律**：所有新增入口严格落在现有页面 Tab / 子视图 / 弹窗，**不新增左栏项**（左栏 4 组 12 项，条目表见 [ui-03 §5.1](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/features/ui-03-information-architecture.md)；事实源 `src/layout/MainLayout.vue:visibleGroups`）。新增能力若需新页面，必须过评审（沿用 §11 风险应对）。
+**IA 落点纪律**：所有新增入口严格落在现有页面 Tab / 子视图 / 弹窗，**不新增左栏项**（左栏 2 组 5 项，条目表见 [ui-03 §5.1](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/features/ui-03-information-architecture.md)；事实源 `src/layout/MainLayout.vue:visibleGroups`）。新增能力若需新页面，必须过评审（沿用 §11 风险应对）。
 
 **四件套**：每个工作项设计评审提交「交互稿 + 五态 + 权限矩阵 + 后端契约」，缺一不过审（计划 §12）。后端契约见 [ui-09 附 A](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/features/ui-09-backend-deps-api-contract.md)；五态规范见 `CONSOLE-FRONTEND-FIVES-STATES-2026-10-11.md`。
 
@@ -143,7 +143,7 @@
 
 ### §6.3 平台运维视图
 
-- **入口**：平台运维组「平台设置」（`/admin/settings`）；接入管理页目标表。平台管理台（`/admin/dashboard`）仅作各管理页的导航入口，不聚合数据。
+- **入口**：左栏「平台管理」组「平台设置」（`/admin/settings`）；接入管理页目标表。平台管理入口页（`/admin/dashboard`）仅作各管理页的导航入口，不聚合数据。
 - **关键交互**：平台设置承载变更窗口（`GET/PUT /platform/settings/change-window`）与对象存储对接（客户自备 S3 兼容存储 MinIO / OBS / OSS / COS 模板预填 + 连接校验，`GET/PUT/POST /platform/settings/object-storage[/test]`）；接入管理目标表含「OS / 架构」只读事实列（执行体上报，不可配置）。对象存储行为规格见 `shared/features/object-storage-switch.md`。
 - **权限矩阵**：查看 / 操作均平台级权限（`page:settings:view` / `org:org:manage`），非授权用户隐藏入口。
 - **五态**：引用共享规范 §2（设置覆盖五态）。特殊态：存储连接失败错误态。
@@ -236,7 +236,7 @@
 | 5.5 | 运行详情 / 日志流式接入 | 日志 Tab「● 实时流」徽章 + SSE 实时流（断线轮询兜底） | 一致 |
 | 6.1 | 节点详情 / 编辑表单 | 服务树节点详情治理属性卡片（只读展示） | 只读先行，编辑表单待后端治理字段（ui-09 附 A） |
 | 6.2 | 服务树页第二视图 | 组件制品 Tab →「查看全局制品库 →」独立页（sha256 / 签名 / SBOM / 扫描） | 入口改经制品 Tab，独立页贴合「库」语义 |
-| 6.3 | 平台运维视图 | 平台设置（变更窗口 / 对象存储）；平台管理台仅导航 | 一致（2026-12-25 勘误：健康 / 配额已删，见 §6.3） |
+| 6.3 | 平台运维视图 | 平台设置（变更窗口 / 对象存储）；平台管理入口页仅导航 | 一致（2026-12-25 勘误：健康 / 配额已删，见 §6.3） |
 | 6.4 | 个人中心「访问令牌」 | 右上用户菜单「个人访问令牌」→ PAT 页（创建明文一次展示 / 吊销） | 一致 |
 
 ---

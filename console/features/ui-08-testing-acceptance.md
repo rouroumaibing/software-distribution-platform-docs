@@ -44,7 +44,7 @@
 | 指挥中心 | 打开总览 → 点"待我审批" | 直达运行中心 + 待我审批筛选**已生效**（不是仅跳页） |
 | 双主题 | 切换明/暗 → 再开灰阶 | 层级与状态在三种模式下均可辨 |
 | **规模不变量** | 网络面板观察启动 → 进服务树 → 展开层级 | ① 启动 **0 条**树请求；② 左栏 DOM 条目数 **恒 12**；③ 首屏只 1 层请求，展开才发下一层 |
-| **导航恒定** | 进组件 → 打开编辑器 → 用服务树页内搜索跳几次 → 回左栏 | 左栏条目数**始终 12**、无新增项、无"最近"类列表；**分组与顺序恒为** `工作台（总览 → 服务树 → 运行中心）→ 权限与审计（用户与权限 → 权限审批 → 认证设置 → 审计日志）→ 接入与环境（接入管理 → 集群权限 → 凭据管理）→ 平台运维（平台管理台 → 平台设置）`；菜单点击 = 回默认视图 |
+| **导航恒定** | 进组件 → 打开编辑器 → 用服务树页内搜索跳几次 → 回左栏 | 左栏条目数**始终 5**、无新增项、无"最近"类列表；**分组与顺序恒为** `工作台（总览 → 服务树 → 运行中心）→ 平台管理（平台管理 → 平台设置）`；菜单点击 = 回默认视图 |
 | **无冗余** | 关闭「设计备注」后逐页浏览 | ① 界面无"端点/后端/待确认/示意"等评审字样；② 面包屑全局仅 1 条且中间层可点；③ 任一信息（近期运行/目标状态/流水线列表）在同页只出现 1 次 |
 | **组件详情 Tab** | 打开任一组件详情 | **12 个扁平 Tab**，顺序为 `概览/配置/流水线/运行/发布/制品/环境/审批策略/权限/审计/日志/变量与密钥`（`ComponentDetailView.vue:allTabs` + `router/index.ts` 12 条 `component-*` 子路由）；无子 Tab pill；「审批策略」「权限」仅持有 `component:component:manage` 动作的用户可见 |
 
@@ -122,4 +122,4 @@
 
 ### 导航契约由机器 gate 校验
 
-左栏导航基线：**4 组 12 项**（工作台 3 · 权限与审计 4 · 接入与环境 3 · 平台运维 2），顺序与分组见 [ui-03 §5.1](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/features/ui-03-information-architecture.md)。`scripts/prototype-contract-smoke.mjs` 以源码 `visibleGroups` 为事实源机械校验分组名、有序路径与原型 `NAV_GROUPS` 一致，漂移即 FAIL；人工第 7 条保留为视觉层核对。
+左栏导航基线：**2 组 5 项**（工作台 3 · 平台管理 2；其余管理域从入口页卡片进入，D-14），顺序与分组见 [ui-03 §5.1](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/console/features/ui-03-information-architecture.md)。`scripts/prototype-contract-smoke.mjs` 以源码 `visibleGroups` 为事实源机械校验分组名、有序路径与原型 `NAV_GROUPS` 一致，漂移即 FAIL；`scripts/layout-shell-smoke.mjs` 守护入口页「权限审批」卡片的待办角标 30s 刷新与 `--todo-badge-bg` 令牌。人工第 7 条保留为视觉层核对。

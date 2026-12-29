@@ -47,6 +47,10 @@
       根因：console 契约脚本契约 7 只扫源码不扫原型，残留无 gate 可见。本轮全部摘除并把 K8s mock 统一为 kubeconfig 通道
       （hub validateAccessMode 只接受 kubeconfig|ssh），契约 7 补原型侧断言（14 个死符号 + 4 个正向锚）防回流。
       无头冒烟（node 桩 DOM）：接入管理 4 页签 + 4 个 mock 环境接入面板渲染 29/29 通过。
+  16) 2026-12-29 左栏管理域收拢进「平台管理」入口页（D-14）：撤销 2026-12-10 的左栏平铺（第 10) 条之后的状态），
+      删除「权限与审计」「接入与环境」两组，「平台管理台」改名「平台管理」；左栏 4 组 12 项 → 2 组 5 项
+      （工作台 3 + 平台管理 2）。7 个管理域统一从 /admin/dashboard 卡片进入；权限审批待办角标迁到入口页卡片
+      （30s 刷新 + --todo-badge-bg 不变）。NAV_GROUPS 生成块由 console `pnpm contract:sync` 写入，本条只记决策与手写段同步。
 -->
 <style>
 :root{
@@ -149,6 +153,8 @@ a{color:var(--accent);text-decoration:none;cursor:pointer}
 .nav-item .ni svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .nav-badge{margin-left:auto;min-width:16px;height:16px;padding:0 var(--sp-1);border-radius:8px;background:var(--todo-badge-bg);color:#fff;font-size:10px;font-weight:700;line-height:16px;display:grid;place-items:center}
 .rail.collapsed .nav-badge{position:absolute;top:2px;right:2px;margin:0;min-width:14px;height:14px;padding:0 3px;line-height:14px}
+/* 入口页「权限审批」卡片上的待办角标（D-14：左栏收拢后待办的唯一可见位置） */
+.badge-todo{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;margin-left:6px;border-radius:9px;background:var(--todo-badge-bg);color:#fff;font-size:11px;font-weight:600;line-height:1;vertical-align:middle}
 .rail.collapsed .nlabel,.rail.collapsed .rgroup{display:none}
 .rail.collapsed .nav-item{justify-content:center;padding:var(--sp-2) 0}
 
@@ -479,7 +485,7 @@ textarea.input{min-height:92px;resize:vertical;font-family:"SF Mono",ui-monospac
             <div class="um-item" data-user-act="profile">个人中心</div>
             <div class="um-item" data-user-act="pat">个人访问令牌</div>
             <div class="um-sep"></div>
-            <div class="um-item" data-user-act="admin-dashboard">平台管理台</div>
+            <div class="um-item" data-user-act="admin-dashboard">平台管理</div>
             <div class="um-item" data-user-act="toggle-caps">原型演示：${S.caps===null?'降级 Tab（无 component:component:manage）':'恢复全量 Tab'}</div>
             <div class="um-sep"></div>
             <button class="um-switch" data-user-act="toggle-glass" role="switch" aria-checked="true" id="glassSwitch">
@@ -758,9 +764,9 @@ function openRequestModal(){
   });
 }
 
-/* ============ rail（精简且有界：4 组 12 项，与资源数量无关） ============ */
-/* 2026-12-10 显性化：全部管理域提升为左栏实项（取代方案 A 的 3 组 7 项收拢）；
-   分组 = 工作台 / 权限与审计 / 接入与环境 / 平台运维。 */
+/* ============ rail（精简且有界：2 组 5 项，与资源数量无关） ============ */
+/* D-14（2026-12-29）：管理域从左栏收拢进「平台管理」入口页，由入口卡片进入；
+   左栏分组 = 工作台 / 平台管理。（2026-12-10 曾把全部管理域提升为左栏实项，D-14 撤回该平铺。） */
 // @sdp-contract BEGIN:nav_groups（源码生成，勿手改；领先实现的探索项放块外并标 PLANNED）
 const NAV_GROUPS = [
   {label:'工作台', items:[
@@ -768,19 +774,8 @@ const NAV_GROUPS = [
     ['catalog','服务树','layers'],
     ['runs','运行中心','play'],
   ]},
-  {label:'权限与审计', items:[
-    ['admin-perm','用户与权限','shield'],
-    ['admin-approval','权限审批','check'],
-    ['admin-auth','认证设置','key'],
-    ['admin-audit','审计日志','list'],
-  ]},
-  {label:'接入与环境', items:[
-    ['admin-target','接入管理','cloud'],
-    ['admin-clusterperm','集群权限','server'],
-    ['admin-credentials','凭据管理','lock'],
-  ]},
-  {label:'平台运维', items:[
-    ['admin-dashboard','平台管理台','grid'],
+  {label:'平台管理', items:[
+    ['admin-dashboard','平台管理','grid'],
     ['admin-settings','平台设置','gear'],
   ]},
 ];
@@ -801,8 +796,8 @@ function renderRail(){
       }).join('')}`).join('')}
     </div>`;
 }
-/* 左栏规模不变量：条目数 = 3(工作台) + 4(权限与审计) + 3(接入与环境) + 2(平台运维) = 恒 12 + 组织(按 org_admin 身份条件)，
-   与组件 / 组织资源数量无关；2026-12-17 摘除 runner 升级审批后由 13 降为 12 项。 */
+/* 左栏规模不变量：条目数 = 3(工作台) + 2(平台管理) = 恒 5 + 组织(按 org_admin 身份条件)，
+   与组件 / 组织资源数量无关；D-14（2026-12-29）把 7 个管理域收进入口页后由 12 降为 5 项。 */
 
 
 /* ============ 设计备注（评审用；与文档附 A 同源，默认不显示） ============ */
@@ -815,7 +810,7 @@ const NOTE = {
              '「已暂停」是发布视图的一等筛选（<span class="mono">state=paused</span> → <span class="mono">RolloutPhase=Paused</span>，hub 已支持）；运行视图的「待我审批」已按 <span class="mono">assignee=me</span> 身份过滤（N-2 落地）。<span class="mono">/releases</span> 不支持 createdAfter / componentId / triggeredBy，这三个筛选只在运行视图渲染。'],
   'runs-approvals':['审批中心第三视图（ui-12 §5.1，key = approvals）：真实实现数据源 <span class="mono">GET /approvals?view=</span>（待我审批 / 我发起 / 已处理），原型以 RUNS 的 waiting 状态模拟。',
         '<b>与权限审批严格分区</b>：本视图处理运行卡点 <span class="mono">pipeline_approvals</span>；<span class="mono">permission_requests</span> 在左栏「权限审批」页。「我发起的」按身份快照 <span class="mono">requested_by_sub</span> 过滤（#38）；自审按用户裁定豁免（平台管理员 / 组件管理员 / 组件审批人），审计经 <span class="mono">requested_by_sub == approver</span> 比对留痕。'],
-  catalog:['<b>本页不常驻左栏的理由</b>：组件数会持续增长，树放左栏会导致条目无界增长 + 首屏变慢。左栏条目数恒为 12（工作台 3 + 权限与审计 4 + 接入与环境 3 + 平台运维 2），与资源数无关。',
+  catalog:['<b>本页不常驻左栏的理由</b>：组件数会持续增长，树放左栏会导致条目无界增长 + 首屏变慢。左栏条目数恒为 5（工作台 3 + 平台管理 2；其余管理域从「平台管理」入口页卡片进入，D-14），与资源数无关。',
            '懒加载依赖 <span class="mono">GET /orgs</span> → <span class="mono">/orgs/:id/services</span> → <span class="mono">/services/:id/components</span>（附 A · N-9）；若后端只有"整树"单端点，降级为<b>一次拉取 + 前端虚拟滚动</b>。',
            '搜索依赖 <span class="mono">GET /search?q=</span>（附 A · N-8）。',
            '节点数 ≥200 启用虚拟滚动窗口。'],
@@ -839,7 +834,7 @@ const NOTE = {
   'admin-perm':['§7.16：用户 / 用户组 / 组织管理 / 角色绑定 / 角色管理 5 Tab；认证设置、权限审批、审计日志均为左栏独立一级页。用户/组目录经 hub 代理 Keycloak Admin（N-34，前端不持 Admin 凭据）；主体 = token sub；组织归属关系（org_members）创建用户/组即携带（默认 default）、「组织」弹窗可调整；bootstrap /admin 组持 all-org 作用域行（All 级别，org_id NULL，授权期展开为全部组织，不可解绑，ORG-ALL-SCOPE §2/§3）；存量 /org: 组只读且不作 RBAC 主体；绑定有效期不允许默认永久挂账。仅平台管理员可见（iam:user:manage）。'],
   'admin-approval':['权限申请 <span class="mono">permission_requests</span> 的审批收件箱；批准后 hub 自动写绑定并带有效期。与运行审批 <span class="mono">pipeline_approvals</span> 严格分区（后者在运行详情页）。<b>提升为一级导航的理由</b>：待办类工作必须有独立可见入口 + 角标，藏在 Tab 后管理员看不到。'],
   'admin-audit':['平台级审计全局视图；审计覆盖运行 / 凭据 / 目标 / 权限多域，<b>不属于「用户与权限」的子分区</b>（原 Tab 归位）。全部操作由 hub 统一中间件落 <span class="mono">audit_log</span>，前端零手写。'],
-  'admin-dashboard':['平台管理台（/admin/dashboard，L1 admin）：入口聚合页，链接到全部治理子页（各域同时也是左栏实项），不重复其交互。'],
+  'admin-dashboard':['平台管理（/admin/dashboard，L1 admin）：全部管理域的左栏唯一入口（D-14），以卡片链接到 7 个治理子页；「权限审批」卡片带待办角标。本页不重复子页交互。'],
 };
 /* 运行中心承载三个视图（运行/发布/审批），备注按当前视图出（评审信息与附 A 同源，一处不落） */
 function noteKey(){
@@ -1939,19 +1934,21 @@ function pageAdminPlaceholder(key){
       <div class="infobar-b">本页承载于左栏导航结构验证；完整交互与真实端点见 console 源码对应视图。原型不伪造该域的列表与数据。</div></div>
   </div>`;
 }
-/* 平台管理台（/admin/dashboard）：L1 入口聚合。各管理域同时是左栏实项（2026-12-10
-   显性化），本页保留为全景入口，不重复子页交互。 */
+/* 平台管理（/admin/dashboard）：L1 入口聚合，全部管理域的左栏唯一入口（D-14）。
+   不重复子页交互；卡片集合对齐 console AdminDashboardView.vue（7 张，「平台设置」在左栏有实项不重复出）。 */
 function pageAdminDashboard(){
   const items = [
-    ['admin-perm','用户与平台权限','用户 / 用户组 / 组织与平台角色绑定'],
-    ['admin-target','接入管理','目标集群接入与凭据'],
+    ['admin-perm','用户与权限','用户 / 用户组 / 组织与平台角色绑定'],
+    ['admin-auth','认证设置','登录模式与身份提供商'],
+    ['admin-approval','权限审批','权限申请待审与历史 <span class="badge-todo">3</span>'],
+    ['admin-target','接入管理','目标集群 / 主机 / 凭据 / 集群权限'],
     ['admin-credentials','凭据管理','平台级凭据存储'],
-    ['admin-audit','平台审计日志','平台操作审计'],
-    ['admin-settings','平台设置','平台全局配置'],
+    ['admin-clusterperm','集群权限','集群角色绑定与 kubeconfig 管理'],
+    ['admin-audit','审计日志','平台操作审计'],
   ];
   return `<div class="wrap">
-    <div class="title">平台管理台</div>
-    <div class="sub">平台级入口聚合（L1 admin，ACCESS-CONTROL §6）；各子页的完整交互见对应管理页。</div>
+    <div class="title">平台管理</div>
+    <div class="sub">平台级入口聚合（L1 admin，ACCESS-CONTROL §6）——全部管理域从这里进入（D-14）；各子页的完整交互见对应管理页。</div>
     <div class="row" style="gap:12px;flex-wrap:wrap;margin-top:16px">
       ${items.map(([k,l,d])=>`<div class="card" data-nav="${k}" style="width:250px;cursor:pointer"><div class="title" style="font-size:14px">${l}</div><div class="hint" style="margin-top:6px">${d}</div></div>`).join('')}
     </div>
@@ -2076,15 +2073,15 @@ function renderCrumb(){
   else if(S.page==='rundetail') segs = [['运行中心','runs'],[`运行详情 · <span class="mono">${S.runDetail||''}</span>`]];
   else if(S.page==='runs')      segs = S.runTab==='runs' ? [['运行中心']]
                                       : [['运行中心','runs'],[(RUN_VIEWS.find(v=>v[0]===S.runTab)||[])[1]||'']];
-  else if(S.page==='admin-perm')    segs = [['权限与审计'],['用户与权限']];
-  else if(S.page==='admin-approval') segs = [['权限与审计'],['权限审批']];
-  else if(S.page==='admin-audit')    segs = [['权限与审计'],['审计日志']];
-  else if(S.page==='admin-auth')     segs = [['权限与审计'],['认证设置']];
-  else if(S.page==='admin-settings') segs = [['平台运维'],['平台设置']];
-  else if(S.page==='admin-dashboard')    segs = [['平台运维'],['平台管理台']];
-  else if(S.page==='admin-target')       segs = [['接入与环境'],['接入管理']];
-  else if(S.page==='admin-credentials')  segs = [['接入与环境'],['凭据管理']];
-  else if(S.page==='admin-clusterperm')  segs = [['接入与环境'],['集群权限']];
+  else if(S.page==='admin-perm')    segs = [['平台管理'],['用户与权限']];
+  else if(S.page==='admin-approval') segs = [['平台管理'],['权限审批']];
+  else if(S.page==='admin-audit')    segs = [['平台管理'],['审计日志']];
+  else if(S.page==='admin-auth')     segs = [['平台管理'],['认证设置']];
+  else if(S.page==='admin-settings') segs = [['平台管理'],['平台设置']];
+  else if(S.page==='admin-dashboard')    segs = [['平台管理'],['平台管理']];
+  else if(S.page==='admin-target')       segs = [['平台管理'],['接入管理']];
+  else if(S.page==='admin-credentials')  segs = [['平台管理'],['凭据管理']];
+  else if(S.page==='admin-clusterperm')  segs = [['平台管理'],['集群权限']];
   else if(S.page==='notif')         segs = [['通知中心']];
   else if(S.page==='pat')           segs = [['个人中心'],['个人访问令牌']];
   else if(S.page==='artifacts-global') segs = [['平台管理'],['全局制品库']];

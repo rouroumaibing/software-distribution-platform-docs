@@ -430,3 +430,13 @@ pnpm test（7 个 smoke 脚本）                   ✅ 全过
 4. **保留**：`utils/search.ts` 其余纯函数、`api/search.ts`、hub `GET /search`——服务树页内搜索（`ServiceTreeView.vue`）仍在消费；`ADMIN_SECTIONS` 有三个独立消费方（侧栏 / 入口卡片 / `section.ts`），不受影响。
 5. **smoke 套件**：`theme-and-search-smoke` 删 ⌘K 五条（常量 / 类型标签 / nav 直达 / 快捷键 / 空查询），保留打分与路由用例（服务树搜索仍用）；`service-tree-smoke` 删浮层用例；`prototype-contract-smoke` 删「全局搜索派生 ADMIN_SECTIONS」断言；`utils-pure-smoke` `nav` 改为 `isSearchKind('nav') === false`；`layout-shell-smoke` `.stext` 断言改为顶栏窄屏内边距；`runcenter-url-smoke` assignee 静态断言对齐重构后写法。`pnpm test` 262 ✓ / 0 失败。
 6. **验证**：hub PG 单测（独立库 `hub_component_test`，按 seed id `Unscoped` 清理）覆盖 JOIN 名字、facets 去重、`createdAfter` 对 facets 生效、`componentId` 被忽略；CDP harness 核运行中心首屏零 `GET /components` 零 `GET /pipelines`。
+
+## 附 N-42 · 左栏管理域收拢进「平台管理」入口页 + 运行中心零行白屏修复（2026-12-29，D-14）
+
+> 只追加落地记录：用户拍板（D-14）删除左栏「权限与审计」「接入与环境」两组，「平台管理台」改名「平台管理」；同轮修复运行中心在零运行记录环境下整页白屏。
+
+1. **console 左栏**：`MainLayout.vue:visibleGroups` admin 面 3 组 9 项 → 1 组「平台管理」2 项（`/admin/dashboard` 入口页 + `/admin/settings`），左栏总计 2 组 5 项。8 个 `/admin/*` 路由全部保留（入口卡片 + deep link），只删左栏分组；`activePath` 前缀命中逻辑不变。
+2. **待办角标迁移**：权限审批待办角标从左栏「权限审批」项搬到 `AdminDashboardView.vue` 入口页「权限审批」卡片（`--todo-badge-bg` 令牌不变，30s 周期刷新 + 卸载清理）；`MainLayout.vue` 删 `permApprovalPending` / `loadPermApprovalCount` / `permissionApi` import。「平台设置」卡片不再重复出（左栏有实项）。
+3. **契约链**：`prototype-contract-smoke.mjs` `NAV_CANON` 改为 2 组；「ADMIN_SECTIONS 逐字一致」对账分母从 8 收为 1（左栏只剩平台设置）；「旧分组标签已清除」加入 D-14 退役的三个组名。`pnpm contract:sync` 重新生成 `contract/console-contract.json` + 原型 `NAV_GROUPS` 生成块 + `CONSOLE-UI-DESIGN.md` 表格行。`layout-shell-smoke.mjs` 轴 3 / 轴 4 改读 `AdminDashboardView.vue`（行为约束不变，位置变）。
+4. **hub 白屏修复**：`internal/run/repository/pipeline_run.go` `FindAll` / `FacetComponents` 零行时 GORM `Scan` 不分配目标 slice → `nil` → JSON `"items": null` → console `runRows.length` 抛 `TypeError` → Vue 渲染中止。修法：预分配 `[]T{}`（与 `rollout_run.go:62` 先例一致）。新增两条 PG 单测断言零行序列化为 `{"items":[]}`（独立库 `hub_run_repo_test`，seed id `Unscoped` 清理）；反向验证：回退修复两测变红。
+5. **门禁**：hub gofmt / build / vet / `internal/run/...` test 全绿；console vue-tsc / build / lint / `pnpm test` 231 ✓ 全绿（含 prototype-contract 17 项、layout-shell 10/10）；`contract:check` PASS。
