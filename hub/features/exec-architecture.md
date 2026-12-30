@@ -1,6 +1,6 @@
 # hub 内置执行架构（exec architecture）设计文档
 
-> 模块：hub `internal/executor`（执行协调）+ `internal/runner/exec`（执行体）+ `internal/run/service`（运行态状态机）+ `internal/rollout` / `internal/canary`（灰度）；代码基线：hub `main` @ `f3dc16b`。
+> 模块：hub `internal/executor`（执行协调）+ `internal/runner/exec`（执行体）+ `internal/run/service`（运行态状态机）+ `internal/rollout` / `internal/canary`（灰度）；代码基线：hub `main` @ `ff12b8b`。
 > 相关文档：[coordination-design.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/features/coordination-design.md)（多副本门控与选主）、[run-retry-generation.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/run-retry-generation.md)（重跑代际与 per-run token）、[target-access-modes.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/target-access-modes.md)（目标连接材料）。
 > 执行体源码真源：hub `internal/runner/exec/api/v1`（协议类型）；hub 与 exec 直接 import 同一包，无快照，依赖方向由 `./hack/wire-boundary.sh` 守卫。
 
@@ -141,13 +141,21 @@ canary / stable 工作负载由用户的 release task Job 部署，hub **只观�
 
 **rollout 的启动权属于 master 扫描，不属于回调（hub#119）**。架构原则有两条：任务容器执行完任务只更新数据库里任务的对应字段，不与 hub 交互；hub master 定期扫描数据库进展、处理事务，与 runner 完全分离。据此 `exec-callback → ApplyStatus` 只写 `task_runs` 字段，**不再拉起 poller**；master 副本的 `Poller.tick`（已经 `coordGate` 门控）每轮扫描「Release 类型 + Succeeded + 带 `RolloutSpec` + 本地无 entry」的任务，从 `dispatch_jobs.payload` 反序列化灰度计划（`latestApply`）后注册 Controller。互斥由「master 唯一 + 本地 `entries` 即集群真相」给出，不需要跨副本锁，也不改 schema。候选集还要剔除 `rollout_runs` 里已终态的任务（hub#122）：Controller 到终态即被回收，否则下一 tick 会把仍然 Succeeded 的任务当成新候选、把已完成的灰度从 step 0 无限重启；非终态快照（Paused / Progressing）保留，master 切换后的 in-flight 接管不受影响。
 
-这样同时消除了三个旧限制：多副本双开（两个副本各起一个 Controller 竞写 `rollout_runs`）、hub 重启丢 in-flight rollout（新 master 下一个 tick 自动接管）、`pause` 只命中持有 Controller 的副本（控制命令打到非 master 时经 coordination 的 master hint 转发）。代价是启动延迟最多一个 tick（5s）。已知残余：lease TTL 10s 的脑裂窗口内仍可能短暂双开，彻底归零需 Controller 注册时在 `rollout_runs` 上 CAS 标记 owner，另开 issue 跟踪。
+这样同时消除了三个旧限制：多副本双开（两个副本各起一个 Controller 竞写 `rollout_runs`）、hub 重启丢 in-flight rollout（新 master 下一个 tick 自动接管）、`pause` 只命中持有 Controller 的副本（控制命令打到非 master 时由该副本经 pod 网络转发到 master，见下）。代价是启动延迟最多一个 tick（5s）。
+
+**跨副本的三个保证（hub#120）**。「master 唯一」靠 lease，lease 有 10s TTL、2s 续约；旧 master 若暂停超过 TTL 后恢复，它的内存角色在下一个 coordination tick 之前仍是 master，`coordGate` 会放行一次 `discover`——此时新 master 已当选，两者都可能为同一任务注册 Controller。三项措施把这个窗口和它暴露的其他缺口一起收口：
+
+- **注册前 CAS 认领（owner）**。`rollout_runs.owner_pod_ip` 记录当前持有 Controller 的副本。`Poller.Start` 先 `UPDATE … WHERE task_run_id=? AND (owner='' OR owner=?)`，影响行数为 0 即认领失败、不注册；每 tick 复核本地 entry 的 owner，行已被别的副本接管则主动 retire。lease 窗口内的双开由「先到先得 + 后到放弃」兜底，不再依赖时序。
+- **决策状态落库并在接管时恢复**。`canary.Status` 有 7 个决策字段，此前只有 phase / step / weight 到达 `rollout_runs`；新 master 重建 Controller 时从零状态起步，**操作员暂停会在首 tick 被静默释放**，失败计数归零，暂停计时时钟丢失。现在 `operator_paused / pause_start_time / pause_step_index / consecutive_failures` 四列随每次快照写入；discovery 对非终态快照构造 `Restore` 交给 `NewController`。**Phase 不恢复**——`Evaluate` 首 tick 按实时副本数重算，恢复 `RollingBack` 这类瞬态反而会把 Controller 钉死。恢复的 Controller 用默认副本预算（2）而不是在 stable 上重新锁定，因为 stable 的 `spec.replicas` 可能已被上一任的 `ApplyWeight` 缩小（否则复现 hub#121）。
+- **控制命令经 hub 转发，不靠客户端跟随 hint**。浏览器只能到达 Envoy HTTPRoute → Service `hub:8080`（副本间负载均衡），master 的 Pod IP 从集群外不可路由；旧方案「standby 返回 409 + `master=<ip>` 让 console 重试」在浏览器端物理上不可行。现在 standby 收到 `POST /runs/:id/tasks/:name/rollout` 后，经 pod 网络转发到 `POST /internal/rollout/control`（与 coordination report 端点同一边界：外部网关不路由 `/internal`）。TLS 以 `hub.sdp-workflow.svc` 为 ServerName 验 hub 自身 CA——服务证书没有 Pod IP SAN，所以必须覆盖 ServerName，不用 `InsecureSkipVerify`。409 + hint 降级为 forwarder 无法构建或 master 未知时的兜底。
+
+**定时暂停（`Pause.Duration`）当前不工作**：`PauseStartTime` 在进入 pause step 时从未被赋值（全库唯一写入点是 promote 时置 nil），`Evaluate` 的计时分支永远走不到。hub#123 跟踪。
 
 **灰度读端点必须带 org 可见域中间件**：`GET /releases` 与 `GET /releases/snapshot/stream` 都从 ctx 读 `OrgScopeIDs`，读不到就 fail-closed 成空集。两者经 `ReleaseHandler.RegisterListRoute` 挂在 `scoped` 组、前置 `ResolveOrgScope`（hub `5fbf64f`），与 `/runs`、`/runs/facets` 同一装配方式；不要再把它们放回 `RegisterRoutes` 的裸挂载——那样 admin 也看不到任何灰度行，发布页的「暂停」会一直禁用。`release_routes_test.go` 锁住该装配。
 
 ### 4.3 操作指令
 
-`Control(taskRunID, action)`：`pause` / `promote` / `rollback`，映射 `ControlAction` 1:1，在 Controller goroutine 内串行执行，不与 Advance 竞争。定时暂停经 `PauseStartAnnotation` 记进入时刻，到时且健康才推进。
+`Control(taskRunID, action)`：`pause` / `promote` / `rollback`，映射 `ControlAction` 1:1，在 Controller goroutine 内串行执行，不与 Advance 竞争。定时暂停的意图是经 `PauseStartTime` 记进入时刻、到时且健康才推进，但该字段当前从未被赋值（hub#123），定时暂停实际只能靠 promote 手动放行。
 
 ## 5. 不变量
 
