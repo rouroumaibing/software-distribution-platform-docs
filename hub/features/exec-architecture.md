@@ -1,6 +1,6 @@
 # hub 内置执行架构（exec architecture）设计文档
 
-> 模块：hub `internal/executor`（执行协调）+ `internal/runner/exec`（执行体）+ `internal/run/service`（运行态状态机）+ `internal/rollout` / `internal/canary`（灰度）；代码基线：hub `main` @ `8868346`。
+> 模块：hub `internal/executor`（执行协调）+ `internal/runner/exec`（执行体）+ `internal/run/service`（运行态状态机）+ `internal/rollout` / `internal/canary`（灰度）；代码基线：hub `main` @ `f3dc16b`。
 > 相关文档：[coordination-design.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/features/coordination-design.md)（多副本门控与选主）、[run-retry-generation.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/run-retry-generation.md)（重跑代际与 per-run token）、[target-access-modes.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/target-access-modes.md)（目标连接材料）。
 > 执行体源码真源：hub `internal/runner/exec/api/v1`（协议类型）；hub 与 exec 直接 import 同一包，无快照，依赖方向由 `./hack/wire-boundary.sh` 守卫。
 
@@ -139,7 +139,7 @@ canary / stable 工作负载由用户的 release task Job 部署，hub **只观�
 
 **灰度计划的唯一载体是任务的顶层 `PipelineTaskSpec.RolloutSpec`**（`json: rolloutSpec`），由 hub `buildSpec` 从任务模板的 `rolloutConfig` 填入；`jobbuild` 以它是否为空判定 Release 任务走哪条主容器路径。协议里曾另有一个 `ReleaseSpec.Canary` 字段，全仓无写入方，hub `d29dd62` 已删除；不要再往 `releaseConfig` 下挂 `canary`，配置只认 `rolloutConfig`。
 
-**rollout 的启动权属于 master 扫描，不属于回调（hub#119）**。架构原则有两条：任务容器执行完任务只更新数据库里任务的对应字段，不与 hub 交互；hub master 定期扫描数据库进展、处理事务，与 runner 完全分离。据此 `exec-callback → ApplyStatus` 只写 `task_runs` 字段，**不再拉起 poller**；master 副本的 `Poller.tick`（已经 `coordGate` 门控）每轮扫描「Release 类型 + Succeeded + 带 `RolloutSpec` + 本地无 entry」的任务，从 `dispatch_jobs.payload` 反序列化灰度计划（`latestApply`）后注册 Controller。互斥由「master 唯一 + 本地 `entries` 即集群真相」给出，不需要跨副本锁，也不改 schema。
+**rollout 的启动权属于 master 扫描，不属于回调（hub#119）**。架构原则有两条：任务容器执行完任务只更新数据库里任务的对应字段，不与 hub 交互；hub master 定期扫描数据库进展、处理事务，与 runner 完全分离。据此 `exec-callback → ApplyStatus` 只写 `task_runs` 字段，**不再拉起 poller**；master 副本的 `Poller.tick`（已经 `coordGate` 门控）每轮扫描「Release 类型 + Succeeded + 带 `RolloutSpec` + 本地无 entry」的任务，从 `dispatch_jobs.payload` 反序列化灰度计划（`latestApply`）后注册 Controller。互斥由「master 唯一 + 本地 `entries` 即集群真相」给出，不需要跨副本锁，也不改 schema。候选集还要剔除 `rollout_runs` 里已终态的任务（hub#122）：Controller 到终态即被回收，否则下一 tick 会把仍然 Succeeded 的任务当成新候选、把已完成的灰度从 step 0 无限重启；非终态快照（Paused / Progressing）保留，master 切换后的 in-flight 接管不受影响。
 
 这样同时消除了三个旧限制：多副本双开（两个副本各起一个 Controller 竞写 `rollout_runs`）、hub 重启丢 in-flight rollout（新 master 下一个 tick 自动接管）、`pause` 只命中持有 Controller 的副本（控制命令打到非 master 时经 coordination 的 master hint 转发）。代价是启动延迟最多一个 tick（5s）。已知残余：lease TTL 10s 的脑裂窗口内仍可能短暂双开，彻底归零需 Controller 注册时在 `rollout_runs` 上 CAS 标记 owner，另开 issue 跟踪。
 
