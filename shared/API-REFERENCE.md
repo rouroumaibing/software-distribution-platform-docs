@@ -208,7 +208,7 @@ console 编排器「保存」时生成的标准请求体，统一映射：
 
 ### 发布
 - `POST /releases` · `GET /releases`（列表）· `GET /releases/:id` · `PUT /releases/:id` · `DELETE /releases/:id`
-- `GET /releases` 过滤（**新增**，#14）：`pipelineRunId`（原有）+ `scope=global`（仅取值，其他 → 400）+ `state`（发布视图语义键：`running`→Progressing / `paused`→Paused / `succeeded`→Healthy；非法键 → 400）。`state` 与 Rollout 任务级 Phase 的映射收敛在 `internal/run/service/release.go` 的 `mapReleaseState`。列表按组织可见域过滤（经 task_runs → pipeline_runs.org_id 关联；OrgScopeAll 不过滤，普通用户仅见可见 org，SSE 快照流同口径）。
+- `GET /releases` 过滤（**新增**，#14）：`pipelineRunId`（原有）+ `scope=global`（仅取值，其他 → 400）+ `state`（发布视图语义键：`running`→Progressing / `paused`→Paused / `succeeded`→Healthy；非法键 → 400）。`state` 与 Rollout 任务级 Phase 的映射收敛在 `internal/run/service/release.go` 的 `mapReleaseState`。列表按组织可见域过滤（经 task_runs → pipeline_runs.org_id 关联；OrgScopeAll 不过滤，普通用户仅见可见 org，SSE 快照流同口径）。可见域由 `ResolveOrgScope` 中间件注入 ctx——`GET /releases` 与 `GET /releases/snapshot/stream` 都经 `ReleaseHandler.RegisterListRoute` 挂在 `scoped` 组、前置该中间件（hub `5fbf64f`）；handler 读不到 scope 会 fail-closed 返回空集，不得改回裸挂载。
 
 ### 制品
 - `GET /components/:id/artifacts` · `GET /artifacts/:id` · `GET /artifacts/:id/download` · `POST /artifacts/upload-url` · `POST /artifacts/storage-url` · `DELETE /artifacts/:id`
