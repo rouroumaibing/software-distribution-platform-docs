@@ -1,6 +1,6 @@
 # hub 内置执行架构（exec architecture）设计文档
 
-> 模块：hub `internal/executor`（执行协调）+ `internal/runner/exec`（执行体）+ `internal/run/service`（运行态状态机）+ `internal/rollout` / `internal/canary`（灰度）；代码基线：hub `main` @ `a153946`。
+> 模块：hub `internal/executor`（执行协调）+ `internal/runner/exec`（执行体）+ `internal/run/service`（运行态状态机）+ `internal/rollout` / `internal/canary`（灰度）；代码基线：hub `main` @ `25e5019`。
 > 相关文档：[coordination-design.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/features/coordination-design.md)（多副本门控与选主）、[run-retry-generation.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/run-retry-generation.md)（重跑代际与 per-run token）、[target-access-modes.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/target-access-modes.md)（目标连接材料）。
 > 执行体源码真源：hub `internal/runner/exec/api/v1`（协议类型）；hub 与 exec 直接 import 同一包，无快照，依赖方向由 `./hack/wire-boundary.sh` 守卫。
 
@@ -150,13 +150,13 @@ canary / stable 工作负载由用户的 release task Job 部署，hub **只观�
 - **决策状态落库并在接管时恢复**。`canary.Status` 有 7 个决策字段，此前只有 phase / step / weight 到达 `rollout_runs`；新 master 重建 Controller 时从零状态起步，**操作员暂停会在首 tick 被静默释放**，失败计数归零，暂停计时时钟丢失。现在 `operator_paused / pause_start_time / pause_step_index / consecutive_failures` 四列随每次快照写入；discovery 对非终态快照构造 `Restore` 交给 `NewController`。**Phase 不恢复**——`Evaluate` 首 tick 按实时副本数重算，恢复 `RollingBack` 这类瞬态反而会把 Controller 钉死。恢复的 Controller 用默认副本预算（2）而不是在 stable 上重新锁定，因为 stable 的 `spec.replicas` 可能已被上一任的 `ApplyWeight` 缩小（否则复现 hub#121）。
 - **控制命令经 hub 转发，不靠客户端跟随 hint**。浏览器只能到达 Envoy HTTPRoute → Service `hub:8080`（副本间负载均衡），master 的 Pod IP 从集群外不可路由；旧方案「standby 返回 409 + `master=<ip>` 让 console 重试」在浏览器端物理上不可行。现在 standby 收到 `POST /runs/:id/tasks/:name/rollout` 后，经 pod 网络转发到 `POST /internal/rollout/control`（与 coordination report 端点同一边界：外部网关不路由 `/internal`）。TLS 以 `hub.sdp-workflow.svc` 为 ServerName 验 hub 自身 CA——服务证书没有 Pod IP SAN，所以必须覆盖 ServerName，不用 `InsecureSkipVerify`。409 + hint 降级为 forwarder 无法构建或 master 未知时的兜底。
 
-**定时暂停（`Pause.Duration`）当前不工作**：`PauseStartTime` 在进入 pause step 时从未被赋值（全库唯一写入点是 promote 时置 nil），`Evaluate` 的计时分支永远走不到。hub#123 跟踪。
+**定时暂停的时钟由 Controller 持有，引擎保持纯函数**。`Evaluate` 不读系统时钟：它接收 `now` 参数，并在首次落到带 `Duration` 的 pause step 时返回 `Decision.PauseStarted=true`；Controller 收到信号后写入 `PauseStartTime=now, PauseStepIndex=step`。**step index 一变就清空时钟**——无论是因为定时到期推进、操作员 promote 还是跳过畸形 step——否则上一个 pause step 的时间戳会泄漏进紧邻的下一个 pause step。此前 `PauseStartTime` 全库只有一个写入点且是置 nil，引擎的到期分支永远走不到，定时暂停只能靠 promote 放行（hub `135afd1`）。
 
 **灰度读端点必须带 org 可见域中间件**：`GET /releases` 与 `GET /releases/snapshot/stream` 都从 ctx 读 `OrgScopeIDs`，读不到就 fail-closed 成空集。两者经 `ReleaseHandler.RegisterListRoute` 挂在 `scoped` 组、前置 `ResolveOrgScope`（hub `5fbf64f`），与 `/runs`、`/runs/facets` 同一装配方式；不要再把它们放回 `RegisterRoutes` 的裸挂载——那样 admin 也看不到任何灰度行，发布页的「暂停」会一直禁用。`release_routes_test.go` 锁住该装配。
 
 ### 4.3 操作指令
 
-`Control(taskRunID, action)`：`pause` / `promote` / `rollback`，映射 `ControlAction` 1:1，在 Controller goroutine 内串行执行，不与 Advance 竞争。定时暂停的意图是经 `PauseStartTime` 记进入时刻、到时且健康才推进，但该字段当前从未被赋值（hub#123），定时暂停实际只能靠 promote 手动放行。
+`Control(taskRunID, action)`：`pause` / `promote` / `rollback`，映射 `ControlAction` 1:1，在 Controller goroutine 内串行执行，不与 Advance 竞争。定时暂停经 `PauseStartTime` 记进入时刻、到时且健康才推进；时钟的上膛与清空都在 `applyDecisionState`（见上），promote 只是清空的路径之一。
 
 ## 5. 不变量
 
