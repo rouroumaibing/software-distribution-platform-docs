@@ -1,6 +1,6 @@
 # hub 内置执行架构（exec architecture）设计文档
 
-> 模块：hub `internal/executor`（执行协调）+ `internal/runner/exec`（执行体）+ `internal/run/service`（运行态状态机）+ `internal/rollout` / `internal/canary`（灰度）；代码基线：hub `main` @ `5fbf64f`。
+> 模块：hub `internal/executor`（执行协调）+ `internal/runner/exec`（执行体）+ `internal/run/service`（运行态状态机）+ `internal/rollout` / `internal/canary`（灰度）；代码基线：hub `main` @ `abf64a7`。
 > 相关文档：[coordination-design.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/features/coordination-design.md)（多副本门控与选主）、[run-retry-generation.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/run-retry-generation.md)（重跑代际与 per-run token）、[target-access-modes.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/target-access-modes.md)（目标连接材料）。
 > 执行体源码真源：hub `internal/runner/exec/api/v1`（协议类型）；hub 与 exec 直接 import 同一包，无快照，依赖方向由 `./hack/wire-boundary.sh` 守卫。
 
@@ -135,9 +135,11 @@ gateway WS 长连、claim 轮询路由、`notify_jobs` 推送、`agent_op` 通�
 
 canary / stable 工作负载由用户的 release task Job 部署，hub **只观测 + 决策 + patch 权重**（`DeploymentWeight`），不创建工作负载。每 tick 快照写 `rollout_runs`（`SnapshotSink`），终态经 `ResultSink` 映射回 `task_run` 并触发 Advance。
 
-**灰度计划的唯一载体是任务的顶层 `PipelineTaskSpec.RolloutSpec`**（`json: rolloutSpec`），由 hub `buildSpec` 从任务模板的 `rolloutConfig` 填入；`jobbuild` 以它是否为空判定 Release 任务走哪条主容器路径，hub 的 `maybeStartRollout` 也从它读取灰度计划、在 Release 任务首次上报 Succeeded 时拉起 poller。poller 是 hub 进程内状态，**hub 重启后不会恢复**——正在进行的灰度在重启后失去 hub 侧推进与控制（`pause` / `promote` 返回 `no active rollout`），直到任务再次进入可启动状态。协议里曾另有一个 `ReleaseSpec.Canary` 字段，全仓无写入方，hub `d29dd62` 已删除；不要再往 `releaseConfig` 下挂 `canary`，配置只认 `rolloutConfig`。
+**灰度计划的唯一载体是任务的顶层 `PipelineTaskSpec.RolloutSpec`**（`json: rolloutSpec`），由 hub `buildSpec` 从任务模板的 `rolloutConfig` 填入；`jobbuild` 以它是否为空判定 Release 任务走哪条主容器路径。协议里曾另有一个 `ReleaseSpec.Canary` 字段，全仓无写入方，hub `d29dd62` 已删除；不要再往 `releaseConfig` 下挂 `canary`，配置只认 `rolloutConfig`。
 
-**多副本下 poller 也会双开（已知限制，hub `5fbf64f` 端到端暴露）**：`maybeStartRollout` 由 `exec-callback` 的 `ApplyStatus` 触发，回调可打到任一副本，而 `rolloutStarted` 是进程内 map、`StartRollout` 不走 `coordGate`——两个副本会各自为同一任务起一个 Controller 并竞写 `rollout_runs`，`pause` 只命中持有 Controller 的那个副本。验证灰度链路时先把 hub 缩到单副本（`--set basic.replicaCount=1`）；根治需要把 poller 启动收敛到 master 或给 `StartRollout` 加跨副本互斥，尚未做。
+**rollout 的启动权属于 master 扫描，不属于回调（hub#119）**。架构原则有两条：任务容器执行完任务只更新数据库里任务的对应字段，不与 hub 交互；hub master 定期扫描数据库进展、处理事务，与 runner 完全分离。据此 `exec-callback → ApplyStatus` 只写 `task_runs` 字段，**不再拉起 poller**；master 副本的 `Poller.tick`（已经 `coordGate` 门控）每轮扫描「Release 类型 + Succeeded + 带 `RolloutSpec` + 本地无 entry」的任务，从 `dispatch_jobs.payload` 反序列化灰度计划（`latestApply`）后注册 Controller。互斥由「master 唯一 + 本地 `entries` 即集群真相」给出，不需要跨副本锁，也不改 schema。
+
+这样同时消除了三个旧限制：多副本双开（两个副本各起一个 Controller 竞写 `rollout_runs`）、hub 重启丢 in-flight rollout（新 master 下一个 tick 自动接管）、`pause` 只命中持有 Controller 的副本（控制命令打到非 master 时经 coordination 的 master hint 转发）。代价是启动延迟最多一个 tick（5s）。已知残余：lease TTL 10s 的脑裂窗口内仍可能短暂双开，彻底归零需 Controller 注册时在 `rollout_runs` 上 CAS 标记 owner，另开 issue 跟踪。
 
 **灰度读端点必须带 org 可见域中间件**：`GET /releases` 与 `GET /releases/snapshot/stream` 都从 ctx 读 `OrgScopeIDs`，读不到就 fail-closed 成空集。两者经 `ReleaseHandler.RegisterListRoute` 挂在 `scoped` 组、前置 `ResolveOrgScope`（hub `5fbf64f`），与 `/runs`、`/runs/facets` 同一装配方式；不要再把它们放回 `RegisterRoutes` 的裸挂载——那样 admin 也看不到任何灰度行，发布页的「暂停」会一直禁用。`release_routes_test.go` 锁住该装配。
 

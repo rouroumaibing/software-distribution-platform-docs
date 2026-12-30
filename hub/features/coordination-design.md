@@ -203,7 +203,7 @@ flowchart LR
 |---|---|
 | run service sweep | run 超时、queued promotion（`RunBackground`）、审批超时（`RunApprovalTimeouts`） |
 | executor | 执行领取循环、崩溃回收（`ReapTimedOut`） |
-| rollout 轮询 | 金丝雀权重观测与推进 |
+| rollout 轮询 | 金丝雀 Controller 的**注册**与权重观测推进。两者都在 master 的 `Poller.tick` 内：回调路径只写 `task_runs` 字段、不拉起 poller（hub#119），所以 standby 副本永远不会持有 Controller，也不会出现两个副本各起一个 Controller 竞写 `rollout_runs` |
 | artifact 后台 | 制品后台任务 |
 
 standby 静默跳过、接管后自动恢复；report-only 对账与幂等 GC 不门控（重复执行无害）；cron 触发器已在行级用 `FOR UPDATE SKIP LOCKED` 原子领取，天然多实例安全。
