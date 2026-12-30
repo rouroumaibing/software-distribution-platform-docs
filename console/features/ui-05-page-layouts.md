@@ -124,7 +124,7 @@
   | 发布 | 全部 / 进行中 `running` / **已暂停** `paused` / 成功 `succeeded` | 下推 `GET /releases?scope=global&state=`，**服务端过滤 + 分页** |
   | 审批 | 待我审批 / 我发起的 / 已处理 | `GET /approvals` 三视图，主体 = 登录态由后端解析（ui-12 §5.1） |
 
-  > **发布视图数据源**：`GET /releases?scope=global&state=` 返回 `RolloutRun` 灰度实体（`workloadRef` / `RolloutPhase` / `currentWeight` / `currentStepIndex`），hub `mapReleaseState` 把 `all/running/paused/succeeded` 映射为 RolloutPhase（附 A N-3）。
+  > **发布视图数据源**：`GET /releases?scope=global&state=` 返回 `RolloutRun` 灰度实体（`RolloutPhase` / `currentWeight` / `currentStepIndex`），hub `mapReleaseState` 把 `all/running/paused/succeeded` 映射为 RolloutPhase（附 A N-3）。
   > 📐 **两套枚举不可混**：运行视图筛选用 `PipelineRunPhase` 真实枚举值（`Running` / `Failed` / `WaitingApproval`），发布视图用 release state 语义键（`running` / `paused` / `succeeded`）。两套枚举共用 URL 的 `phase` 槽、靠 `view` 区分，切视图时重置；`isValidRunFilter` 按 view 校验。
   > ⚠️ **发布视图不渲染 createdAfter / componentId / triggeredBy**：`/releases` 端点不支持这三个参数，深链携带时在 `canonicalRunQuery` 里丢弃，避免"点了没反应"的死控件。
   > ⚠️ **两处不对称**：运行视图无「成功」、发布视图无「失败」/「待审批」，系现行形态（`全部` 已覆盖）。若要放开成状态全集，改 `RUN_VIEWS` 一处即可（纯前端、可逆）；非法值由 `pnpm test:runcenter`「筛选值只落在各视图真实枚举内」断言兜住。

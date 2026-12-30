@@ -709,7 +709,6 @@ Deploy 型 TaskRun 的**渐进发布历史**，供 console 展示金丝雀权重
 | 列 | 类型 | 说明 |
 | --- | --- | --- |
 | `task_run_id` | uuid not null, index | 所属 TaskRun（§4） |
-| `workload_ref` | varchar(256) not null | 工作负载引用 |
 | `phase` | varchar(32) not null default `Progressing` | Rollout 相位 |
 | `current_step_index` / `current_weight` | int not null default 0 | 当前步进 / 权重 |
 | `start_time` / `completion_time` | timestamptz 可空 | 起止时间 |
