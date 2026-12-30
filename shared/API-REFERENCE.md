@@ -85,7 +85,7 @@
 - `POST /pipelines/:id/stages` · `GET /pipelines/:id/stages`
 - `PUT /stages/:id` · `DELETE /stages/:id`
 - `POST /stages/:stageId/tasks` · `GET /stages/:stageId/tasks`
-- `PUT /tasks/:id` · `DELETE /tasks/:id`
+- `PUT /tasks/:id`（**partial PUT 语义**：只覆盖 body 中**实际出现**的顶层键，未出现的键沿用库中现值——console 拖拽排序只发 `{displayOrder}`；`stageId` / `createdAt` 永不接受 body。hub `20f45dc`） · `DELETE /tasks/:id`
 
 ### 流水线定义版本（历史 / 对比 / 回滚，C-09）
 - `GET /pipelines/:id/versions`（列表，新→旧；`?limit=` 默认 50、上限 200，**超限返回 400 而不是静默夹取**；列表**不含快照体**）

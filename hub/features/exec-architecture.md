@@ -1,6 +1,6 @@
 # hub 内置执行架构（exec architecture）设计文档
 
-> 模块：hub `internal/executor`（执行协调）+ `internal/runner/exec`（执行体）+ `internal/run/service`（运行态状态机）+ `internal/rollout` / `internal/canary`（灰度）；代码基线：hub `main` @ `25e5019`。
+> 模块：hub `internal/executor`（执行协调）+ `internal/runner/exec`（执行体）+ `internal/run/service`（运行态状态机）+ `internal/rollout` / `internal/canary`（灰度）；代码基线：hub `main` @ `20f45dc`。
 > 相关文档：[coordination-design.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/features/coordination-design.md)（多副本门控与选主）、[run-retry-generation.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/run-retry-generation.md)（重跑代际与 per-run token）、[target-access-modes.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/target-access-modes.md)（目标连接材料）。
 > 执行体源码真源：hub `internal/runner/exec/api/v1`（协议类型）；hub 与 exec 直接 import 同一包，无快照，依赖方向由 `./hack/wire-boundary.sh` 守卫。
 
