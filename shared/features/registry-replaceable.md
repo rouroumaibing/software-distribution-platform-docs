@@ -26,7 +26,7 @@
 | 维度 | 变量 / 字段 | 默认 | 说明 |
 |------|------------|------|------|
 | registry 地址 | `HARBOR_REGISTRY` / `HARBOR_PROJECT` | `harbor.sdpworkflow.com` / `sdp` | 仓库域名与项目名 |
-| 任务镜像（4 件） | `SDP_JOB_IMAGE_GIT` / `_ARTIFACT` / `_HELM` / `_KUBECTL` | `alpine/git` 等 | 受限 registry 换成私有 mirror；由 exec 执行体在构造 task Job 时读取 |
+| 任务镜像（4 件） | `SDP_JOB_IMAGE_GIT` / `_ARTIFACT` / `_HELM` / `_KUBECTL` | 先回退 `SDP_EXEC_IMAGE`，再回退编译期常量 | 四件解析链一致（`SDP_JOB_IMAGE_<TOOL>` → `SDP_EXEC_IMAGE` → 常量）；exec 镜像自带 git / curl / sh / helm / kubectl，部署态默认全部复用 exec 镜像，registry 无需另有工具镜像。hub `0c76663` 之前 git / curl 跳过 `SDP_EXEC_IMAGE` 直接落 harbor 常量，无 harbor 的部署里 checkout / consume init 容器会 ImagePullBackOff |
 | exec 镜像 | hub chart `execImage`（required，`--set execImage=...`） | **无（必填）** | hub 拉起的 exec Job 所用镜像（执行体入口 `cmd/runner`）；裸 chart 渲染不传即 `helm template` 报错 |
 | 组件镜像 | chart `image.imageAddr`（required，`--set image.imageAddr=...`） | **无（必填）** | hub / console 部署镜像；仓库地址属部署环境而非 chart 属性，不再内置 harbor 默认 |
 | 拉取凭据 | chart `image.imagePullSecrets` | `default-secret` | 无鉴权场景留空不渲染 |

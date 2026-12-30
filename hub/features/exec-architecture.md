@@ -1,6 +1,6 @@
 # hub 内置执行架构（exec architecture）设计文档
 
-> 模块：hub `internal/executor`（执行协调）+ `internal/runner/exec`（执行体）+ `internal/run/service`（运行态状态机）+ `internal/rollout` / `internal/canary`（灰度）；代码基线：hub `main` @ `9625a3f`。
+> 模块：hub `internal/executor`（执行协调）+ `internal/runner/exec`（执行体）+ `internal/run/service`（运行态状态机）+ `internal/rollout` / `internal/canary`（灰度）；代码基线：hub `main` @ `0c76663`。
 > 相关文档：[coordination-design.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/features/coordination-design.md)（多副本门控与选主）、[run-retry-generation.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/run-retry-generation.md)（重跑代际与 per-run token）、[target-access-modes.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/target-access-modes.md)（目标连接材料）。
 > 执行体源码真源：hub `internal/runner/exec/api/v1`（协议类型）；hub 与 exec 直接 import 同一包，无快照，依赖方向由 `./hack/wire-boundary.sh` 守卫。
 
@@ -72,11 +72,13 @@ ConfigMap 不存在 → 用内置默认形状（与 chart 默认模板等价）�
 
 ### 2.4 目标侧执行
 
-- **kubernetes**：容器内以 kubeconfig 连目标集群，逐 task 建一次性 task Job（`task.Image` 为主容器，用目标资源）。目标集群不出现任何平台 CRD/CR。
+- **kubernetes**：容器内以 kubeconfig 连目标集群，逐 task 建一次性 task Job（每个 TaskRun 恰好 1 个 Job / 1 个 Pod：0~2 个 init 容器 + 恰好 1 个主容器，用目标资源）。目标集群不出现任何平台 CRD/CR。
+  - **init 容器按物料条件出现，与任务类型无关**：任务声明 `repo` 时加 `checkout`（git clone），声明 `consumes` 时加 `consume`（curl 下载制品）；两者共享 workspace EmptyDir。四个工具镜像（git / curl / helm / kubectl）的解析链一致：`SDP_JOB_IMAGE_<TOOL>` → `SDP_EXEC_IMAGE` → 编译期常量。exec 镜像自带 git 2.34 / curl 7.81 / sh / helm 3.14 / kubectl 1.30，所以部署态不需要 registry 里另有工具镜像；常量只在 `SDP_EXEC_IMAGE` 缺席（单测、裸本地运行）时到达。
+  - **主容器按「hub 代写命令 / 用户自写命令」二选一**：Release 且无 Canary → `releaseContainer`（hub 生成 `kubectl apply` 或 `helm upgrade`，镜像取任务 `image`，缺省回退 helm / kubectl 工具镜像）；其余（Build / Test / Release+Canary）→ `mainContainer`（原样执行任务 `image` + `command`/`args`；Build 额外包一层制品契约 postflight）。Build / Test / Release+Canary 在容器层完全同构，差异只在命令内容与挂载。
   - **task Job 的 resources 有两级来源**：任务模板声明了 `resources`（流水线任务表单「资源配额」四项：CPU / 内存的 request / limit）时优先；未声明时由 exec 容器读自身 env `SDP_TASK_CPU_REQUEST` / `SDP_TASK_MEMORY_REQUEST` / `SDP_TASK_CPU_LIMIT` / `SDP_TASK_MEMORY_LIMIT`（chart `execJob.taskResources` 渲染进 exec Job 模板）填默认值；两级都空 = task Job 不设 resources。注意与 `execJob.resources` 的区别：后者是**底座集群 exec Job 自身**的配额，前者是**目标集群 task Job** 的，两层独立。任务级只声明 requests 时 limits 仍取默认值（两张 map 各自判空），不互相覆盖；但**同一张 map 内不做 key 级合并**——`requests` 一旦声明就整张采用任务级的，未写的 key（如只写 `cpu` 时的 `memory`）不会从默认值补齐，想保留默认 memory 就必须一并写出。任一默认值不是合法 k8s quantity 时四项整体放弃（不部分应用）。PriorityClass 不做，一律用目标集群默认值。
 - **目标集群 RBAC**：只有一类身份——**kubeconfig 自带的 exec 身份**，平台不代为授权、也不在目标集群创建任何 Role / RoleBinding。
   - exec 以该身份建 namespace / `sdp-hub-ca` ConfigMap / task Job，并在每个 Release task Job 建成后立刻写入一个与 Job 同名的 Secret（`sdp-kubeconfig-<job>`，内容为 kubeconfig 原始字节，ownerReference 指向该 Job）。exec 删除 task Job 时**必须显式指定 `propagationPolicy=Background`**：ownerReference 只有在 owner 被删除且依赖项随之回收时才生效，不指定策略时 API server 会保留 Job 的 Pod 并把依赖项的 ownerReference 摘除，导致目标 namespace 残留孤儿 Pod 与 kubeconfig Secret。因此 kubeconfig 身份需要 job 命名空间内 `namespaces` 的 get/create、`configmaps`（`sdp-hub-ca`）的 get/create/update、`secrets` 的 create/delete、`jobs.batch` 的 create/delete；缺权限时 launch 失败并在 run message 中指明 verb / resource / namespace。
-  - Release task Job 的 helm / kubectl 容器以只读卷挂载该 Secret，并通过 `KUBECONFIG` 环境变量指向它——**任务容器内的操作身份就是 kubeconfig 身份**，与 exec 容器完全一致，不做任何编码或转换。目标集群管理员通过控制 kubeconfig 的权限范围来控制平台能做什么，无需在目标集群预置任何 SA 或 Role。
+  - **所有 Release task Job 的主容器**（无论无 Canary 的 `release` 容器，还是 Release+Canary 走 `mainContainer` 的用户部署命令）都以只读卷挂载该 Secret，并通过 `KUBECONFIG` 环境变量指向它——**任务容器内的操作身份就是 kubeconfig 身份**，与 exec 容器完全一致，不做任何编码或转换。Release+Canary 任务的部署命令（`kubectl apply` 出 stable / canary 工作负载）同样要访问目标 API，容器级挂载与 Job 级卷声明必须对齐（hub `88d8c90` 补上了此前缺失的容器级挂载）。目标集群管理员通过控制 kubeconfig 的权限范围来控制平台能做什么，无需在目标集群预置任何 SA 或 Role。
   - task Job 不设置 `serviceAccountName`。只有 Release 任务会写入并挂载 kubeconfig Secret；Build / Test 任务既不挂载，也不会把 kubeconfig 落到目标命名空间。
 - **vm**：容器内 ssh 到目标机执行 shell 脚本，退出码 0 = 成功、非 0 = 失败。目标机缺工具即失败，平台不补全。
 
@@ -132,6 +134,8 @@ gateway WS 长连、claim 轮询路由、`notify_jobs` 推送、`agent_op` 通�
 ### 4.2 观测与写入边界
 
 canary / stable 工作负载由用户的 release task Job 部署，hub **只观测 + 决策 + patch 权重**（`DeploymentWeight`），不创建工作负载。每 tick 快照写 `rollout_runs`（`SnapshotSink`），终态经 `ResultSink` 映射回 `task_run` 并触发 Advance。
+
+**灰度计划的唯一载体是任务的顶层 `PipelineTaskSpec.RolloutSpec`**（`json: rolloutSpec`），由 hub `buildSpec` 从任务模板的 `rolloutConfig` 填入；`jobbuild` 以它是否为空判定 Release 任务走哪条主容器路径，hub 的 `maybeStartRollout` 也从它读取灰度计划、在 Release 任务首次上报 Succeeded 时拉起 poller。poller 是 hub 进程内状态，**hub 重启后不会恢复**——正在进行的灰度在重启后失去 hub 侧推进与控制（`pause` / `promote` 返回 `no active rollout`），直到任务再次进入可启动状态。协议里曾另有一个 `ReleaseSpec.Canary` 字段，全仓无写入方，hub `d29dd62` 已删除；不要再往 `releaseConfig` 下挂 `canary`，配置只认 `rolloutConfig`。
 
 ### 4.3 操作指令
 

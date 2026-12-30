@@ -42,6 +42,7 @@
 | 空 pipeline 触发错误码（#112） | 有 stage 无 task 模板触发 → `400 ERR.09400007`（`DomainErrorWithReasons`，KindRun 400 桶 seq 7；此前裸 `fmt.Errorf` 塌成 500） | `shared/features/run-governance.md` |
 | dispatched 行孤儿回收（#113） | `ReapTimedOut` 末尾 `reapOrphanedDispatched`：Job 存在只 touch `updated_at`；Job 消失 → `Terminate`（连带同名 Secret）+ `MarkFailed` 进退避重试；探测出错不动行；配对修复 `DeleteJobAndSecret` Job NotFound 仍删 Secret | `hub/features/exec-architecture.md` E8 |
 | chart 开关对账 | hub 主 Deployment 无 extraEnv 透传，五个 hub 侧开关在 chart 部署下不可达：补 `artifactGCInterval` / `artifactReconcileInterval` / `retentionGCInterval`（秒，0=关，负值 chart 拒绝）与 `pprof.enabled` / `swagger.enabled`（默认 false）；run 清扫循环常开，无开关。`helm template` 三用例验证（默认 / 全开 / 负值） | hub chart `values.yaml`「后台作业周期」段 |
+| canary Release 任务物料层三缺口（hub#118） | ① `mainContainer` 在 `Type==Release` 时追加 kubeconfig 挂载 + `KUBECONFIG`（Release+Canary 走 mainContainer，此前只挂 workspace，用户 `kubectl apply` 无凭据；`88d8c90`）；② `maybeStartRollout` 改读任务顶层 `RolloutSpec`，删协议死字段 `ReleaseSpec.Canary`（全仓 0 写入方，poller 从未起过；`d29dd62`）；③ git / curl init 镜像与 helm / kubectl 统一解析链 `SDP_JOB_IMAGE_<TOOL>` → `SDP_EXEC_IMAGE` → 常量（无 harbor 部署里 checkout / consume 不再 ImagePullBackOff；`0c76663`）。三处新测试均反向验证 | hub `jobbuild/kubeconfig_test.go`、`run/service/rollout_runtime_test.go`、`execmode/tool_images_test.go`；`hub/features/exec-architecture.md` §2.4 / §4.2 |
 
 ### 1.2 console（前端）
 
