@@ -1,6 +1,6 @@
 # hub 内置执行架构（exec architecture）设计文档
 
-> 模块：hub `internal/executor`（执行协调）+ `internal/runner/exec`（执行体）+ `internal/run/service`（运行态状态机）+ `internal/rollout` / `internal/canary`（灰度）；代码基线：hub `main` @ `abf64a7`。
+> 模块：hub `internal/executor`（执行协调）+ `internal/runner/exec`（执行体）+ `internal/run/service`（运行态状态机）+ `internal/rollout` / `internal/canary`（灰度）；代码基线：hub `main` @ `8868346`。
 > 相关文档：[coordination-design.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/hub/features/coordination-design.md)（多副本门控与选主）、[run-retry-generation.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/run-retry-generation.md)（重跑代际与 per-run token）、[target-access-modes.md](https://github.com/rouroumaibing/software-distribution-platform-docs/blob/main/shared/features/target-access-modes.md)（目标连接材料）。
 > 执行体源码真源：hub `internal/runner/exec/api/v1`（协议类型）；hub 与 exec 直接 import 同一包，无快照，依赖方向由 `./hack/wire-boundary.sh` 守卫。
 
@@ -134,6 +134,8 @@ gateway WS 长连、claim 轮询路由、`notify_jobs` 推送、`agent_op` 通�
 ### 4.2 观测与写入边界
 
 canary / stable 工作负载由用户的 release task Job 部署，hub **只观测 + 决策 + patch 权重**（`DeploymentWeight`），不创建工作负载。每 tick 快照写 `rollout_runs`（`SnapshotSink`），终态经 `ResultSink` 映射回 `task_run` 并触发 Advance。
+
+**副本预算在 rollout 生命周期内锁定（hub#121）**。权重拆分 `canary = ceil(weight × total / 100)`、`stable = total − canary` 里的 `total` 不能每 tick 从 live stable Deployment 的 `spec.replicas` 重读——`ApplyWeight` 恰好每轮都在改写这个字段，重读等于把自己上一轮的输出当分母，`replicas > 1` 的工作负载会在 2–3 个 tick 内被缩到全零。`Controller` 的取值顺序：`RolloutSpec.Replicas`（设置即覆盖，此前该字段实际是死字段）→ 首轮观测到的 live stable `spec.replicas`（读一次后锁定）→ `defaultTotalReplicas = 2`（首轮 stable 尚未建出的兜底）。`controller_test.go` 的 `reflectTotal` 让 fake 像真集群一样把上一轮写入的 stable 数量回报为 `TotalReplicas`，锁住这个不变量。
 
 **灰度计划的唯一载体是任务的顶层 `PipelineTaskSpec.RolloutSpec`**（`json: rolloutSpec`），由 hub `buildSpec` 从任务模板的 `rolloutConfig` 填入；`jobbuild` 以它是否为空判定 Release 任务走哪条主容器路径。协议里曾另有一个 `ReleaseSpec.Canary` 字段，全仓无写入方，hub `d29dd62` 已删除；不要再往 `releaseConfig` 下挂 `canary`，配置只认 `rolloutConfig`。
 
