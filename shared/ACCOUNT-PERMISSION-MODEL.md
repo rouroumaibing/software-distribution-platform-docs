@@ -192,7 +192,7 @@ hub 自己的 DB 只存一件事：**这个资源属于哪个组织 / 开放给�
 
 ### 3.1 与既有 org 冗余的关系（避免两个事实源）
 
-现状是 `component → service → service_tree → org` 解析后**冗余**存到 `component_role_bindings.org_id`（见 DATA-MODEL §7）。规范裁定：
+现状是 `component → service → service_group → org` 解析后**冗余**存到 `component_role_bindings.org_id`（见 DATA-MODEL §7；服务群管理员 / 服务管理员绑定同表模式，见 `service_role_bindings`）。规范裁定：
 
 - **`resource_ownership` 是归属的权威源**；
 - 既有的 `org_id` 冗余列降级为**派生缓存**（可重建、不可手改），重建脚本即对账依据。
@@ -212,6 +212,8 @@ hub 自己的 DB 只存一件事：**这个资源属于哪个组织 / 开放给�
 | 5 | **审计** | 仅写操作，§6 | 不影响主流程（失败降级为告警） |
 
 **短路语义**：1→4 任一失败即中止，**不得**以「记录日志后继续」代替拒绝。
+
+**父资源管理员旁路（第 4 阶段的补充，`shared/ACCESS-CONTROL.md` §3.3）**：写操作的 RBAC 决策之前，`DomainWriteGuard` 按路由的 `parent` 规则族先问一次 `IsParentAdmin`——主体若是该资源的**组织管理员**、其所属**服务群的管理员**、或（服务级资源）该**服务的管理员**，即视为拥有该域内全部 action，无需逐项角色绑定。三级短路顺序：组织管理员 → 服务群管理员 → 服务管理员；绑定可绑用户（`sub`）或用户组（`groups` claim），带 `expires_at` 到期自动失效。该旁路只放大权限、不缩小：没有旁路命中时仍走第 4 阶段的正常 RBAC。
 
 ---
 

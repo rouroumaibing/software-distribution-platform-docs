@@ -31,6 +31,7 @@
 | 41 | **hub 唯一控制面（目标环境零侵入）** | **已落地** | 运行态状态机（定序推进 / 审批门 / 重试 / 灰度）整体落 hub 进程，hub 表为唯一状态源；exec 为唯一执行通道（hub 集群内一次性 Job，目标环境零 CRD / 零 CR / 零常驻组件）。既成事实见 `hub/features/exec-architecture.md`。留守：真实目标集群 / SSH 端到端回归随部署窗口 |
 | 42 | **VM 目标流水线：按 envType 屏蔽容器/helm 字段** | **已落地（hub 981829f / console c6a72f2，issue console#3 已关）** | 裁决：vm 场景 `task.Image` 无语义，目标全场景走 ssh + 脚本；目标机缺工具导致脚本失败即失败，平台不补全不兜底。**落地形态**：hub `pipelines.env_type`（`kubernetes` / `vm`，建列 default kubernetes、Create 后 Update 不可改）；`TaskTemplateService.rejectFieldsMaskedByEnvType` 在 vm 流水线下拒绝 `image` / `privileged` / `releaseConfig` / `rolloutConfig`（400 seq 10）；`PipelineRunService.assertTargetsMatchEnvType` 在 Trigger / fanout 入口校验 pipeline 与 target 的 envType 一致（400 seq 1）。console 以 `utils/task-fields.ts` 的 `TASK_FIELDS_BY_ENV` 单一清单驱动 `TaskFormDrawer` 渲染与保存前 strip；新建弹窗选 envType（创建后不可改）、编辑器头部 chip 与编辑信息弹窗只读展示、`TriggerRunDialog` 对不匹配目标禁选并标注原因 + 触发前兜底拦截。验收与设计见 console issue #3 |
 | 44 | **Story 责任人 QA 字段回填**（原 B-10） | **流程项，非代码** | Story 设计文档的责任人 QA 字段待人工指定后回填；不阻塞任何代码验收，无技术阻塞点。编号定义处 `hub/STORY-BACKLOG.md` §1 B-10。 |
+| 45 | **服务树根改为服务群（org 1:N service group）+ L2.5 管理员** | **已完成（四仓已提交；云上部署窗口待验证）** | 裁定见 `console/features/ui-10-decision-records.md` D-16，设计真源 `shared/features/service-group.md`。hub：`service_groups` 表 + `/service-groups` 族 + `service_role_bindings` + `IsParentAdmin` 三级旁路 + `/orgs/:id/service-tree` 与 `/service-trees/*` 删除 + 换组织级联。console：`ServiceTreeView` 以服务群为根重写、`ResourceCascade` 四级、VarsTab 按服务群列变量组、`utils/serviceGroup.ts` 纯函数判定。留守：云上部署窗口验证。 |
 
 ## 3. 刻意不做 / 裁定保留
 

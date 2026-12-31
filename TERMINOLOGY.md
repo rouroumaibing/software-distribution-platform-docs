@@ -32,9 +32,11 @@
 | 词 | 规范所指 | 权威落点 |
 | --- | --- | --- |
 | **components（组件）** | 领域对象 `components`：服务树叶子，绑定一个 git 仓库；文档统一写 `components（组件）`。 | `shared/DATA-MODEL.md` §9.0 术语消歧表「组件」、§1 |
-| **service（服务）** | 服务树中的服务节点（`services`）。代码里 `service` 同时是架构层包名（如 `hub/internal/catalog/service`），为避免同形歧义，catalog 应用层类型命名为 `Catalog`（不再是 `ServiceService`）；引用时写「服务（service，服务树节点）」或「service 包（架构层）」。 | `shared/DATA-MODEL.md` §1；`shared/ACCOUNT-PERMISSION-MODEL.md` |
+| **service（服务）** | 服务树中的中间节点（`services`），恒属于一个服务群。代码里 `service` 同时是架构层包名（如 `hub/internal/catalog/service`），为避免同形歧义，catalog 应用层类型命名为 `Catalog`；引用时写「服务（service，服务树节点）」或「service 包（架构层）」。 | `shared/DATA-MODEL.md` §1；`shared/ACCOUNT-PERMISSION-MODEL.md` |
+| **service group（服务群）** | 服务树的**根**（`service_groups`），独立资源，经 `org_id` 归属一个组织；一个组织可关联多个服务群，组织本身只是隔离边界、**不是**树根。文档统一写「服务群（service group）」。 | `shared/features/service-group.md`；`shared/DATA-MODEL.md` §1 / §9.0 |
+| **服务群管理员 / 服务管理员** | L2.5 域管理员（`service_role_bindings`，`resource_type` = `service_group` / `service`），可绑用户或用户组、可设到期；在其域内拥有全部 action（组织管理员对其下属服务群 / 服务同样全覆盖）。引用时写「服务群管理员（service group admin）」/「服务管理员（service admin）」，勿与组织管理员（org admin）/ 平台管理员（platform admin）混用。 | `shared/ACCESS-CONTROL.md` §3.3；`shared/features/service-group.md` §2.3 / §5.3 |
 | **平台组件** | hub / console 这类平台自身构件，不进服务树模型；runner 执行体随 hub 部署（`EXEC_IMAGE` 由 hub chart 注入），属平台自身。 | `shared/DATA-MODEL.md` §9.0 术语消歧表「组件」、§9.3 / §9.4 |
-| **Service 级变量组** | 前端需求用词：共享变量组首批落在 Service 级（Org 级强管控延后）；后端无同名资源，底层实体是 `credentials` 加待建的变量组。 | `console/features/ui-09-backend-deps-api-contract.md` 附 A 补充 N-26 |
+| **服务群级变量组** | 前端需求用词原为「Service 级变量组」；落地时改挂**服务群**（`variable_groups.service_group_id`），经服务群继承组织归属；组件页按 `GET /components/:id/service-group` 反查其服务群后列变量组（Org 级强管控延后）。 | `console/features/ui-09-backend-deps-api-contract.md` 附 A 补充 N-26；`shared/DATA-MODEL.md` §4 |
 
 ## 4. Release / Deploy / Rollout / Canary
 

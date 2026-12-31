@@ -60,7 +60,7 @@
 
 1. **realm 预置**：五 realm role（§1.1）+ `sdp-console` client（已有，public + PKCE + directAccessGrants）。
 2. **hub 启动编排**（幂等，启动时执行）：
-   - 建默认组织（DB `orgs` + 1:1 service tree）；
+   - 建默认组织（仅 DB `orgs` 一行；组织不带服务树，服务群由用户创建并选择所属组织——见 features/service-group.md）；
    - 把 bootstrap admin 的主组路径 `/admin` 以 `subject_type=group`、`role=admin` 写入 `org_members`——L2 管理员维度由此表解析，不经 Keycloak。
 3. **bootstrap admin 语义不变**：`admin/sdp@12345` 首登强制改密（UPDATE_PASSWORD），改密后即为默认组织管理员（L2：`org_members` role=admin，经 `/admin` 组绑定生效）+ `admin`（L1）。
 
@@ -79,13 +79,27 @@
 
 ### 3.2 CRUD 契约
 
-- **组织本体是独立 CRUD**（`/orgs` 组，读/写挂裸 api、DELETE 收平台守卫组）：`POST/GET /orgs`、`GET/PUT /orgs/:id`、`DELETE /orgs/:id`。创建 = org 行 + 1:1 default service tree，第二写失败回收第一写；**不触碰 Keycloak**。
+- **组织本体是独立 CRUD**（`/orgs` 组，读/写挂裸 api、DELETE 收平台守卫组）：`POST/GET /orgs`、`GET/PUT /orgs/:id`、`DELETE /orgs/:id`。创建 = 仅一行 org 记录，**不附带任何服务树**——服务树的根是服务群，由用户在服务树页创建并选择所属组织；**不触碰 Keycloak**。删除只软删 org 行，不级联服务群 / 服务 / 组件（它们经 `service_groups.org_id` 引用组织，删组织前应先迁移或删除）。
 - **归属关系是显式 API**（平台 `iam:user:manage` 组；资源创建端点一律不携带组织，前端选定组织后落关系）：
   - `POST /api/v1/org-memberships`：`{orgId, subjectType, subjectId, role?}`（role 缺省 member；org 必须存在）；
   - `GET /api/v1/org-memberships`：全量（org join，含 slug/name）；`?orgId=` 按组织、`?subjectType=&subjectId=` 按主体过滤；
   - `DELETE /api/v1/org-memberships/:id`：移除一行。
 - **运行时解析**：`UserContext` 携带 org_members resolver——按请求主体（token `sub` + 组路径）一次查询得 `orgs` / `orgAdmins`（role=admin 行）；resolver 故障回落 token groups 解析（记日志，不致命）。`userinfo.orgs` / `userinfo.orgAdmins` 与 ownership 链共用同一 context 维度。
 - `DELETE /api/v1/orgs/{id}`：软删 + 级联清 hub RoleBinding（platform/component 两类）+ 活跃 session（坑 2）；删除用户/组时级联清 `org_members`（`DeleteBySubjectID`）。
+
+### 3.3 服务群 / 服务管理员（L2.5，经组织继承）
+
+组织是**隔离边界**，服务群是**服务树的根**（`service_groups.org_id` 归属组织，一个组织可挂多个服务群）。在组织管理员之下还有两级资源管理员，二者都可绑到用户或用户组：
+
+| 级别 | 载体 | 能做什么 |
+| --- | --- | --- |
+| 组织管理员 | `org_members.role=admin`（§3.1） | 本组织下**全部**服务群 / 服务：建服务群、建服务、增删服务群 / 服务管理员 |
+| 服务群管理员 | `service_role_bindings(resource_type=service_group)` | 本服务群：建服务、编辑 / 删除服务群、增删本服务群及其下服务的管理员 |
+| 服务管理员 | `service_role_bindings(resource_type=service)` | 本服务：建组件、增删本服务管理员 |
+
+判定顺序与写守卫（`parent` 规则族 / `IsParentAdmin`）、表结构、换组织时的冗余列级联，**权威见 [features/service-group.md](features/service-group.md) §2.3 / §5.3**；本节只登记它在三层模型中的位置：介于 L2 组织角色与组件级 RBAC（ACCOUNT-PERMISSION-MODEL §7）之间，面向**管理权**而非运行态动作。
+
+**可见域**：普通用户能看到的服务群 = 其 `orgs`（含 `orgAdmins`）对应的 `service_groups.org_id`；服务群下的服务 / 组件 / 流水线 / 运行经该 JOIN 继承同一可见域。平台管理员全量。未挂 `ResolveOrgScope` 中间件时按空集处理（fail-closed）。
 
 ---
 

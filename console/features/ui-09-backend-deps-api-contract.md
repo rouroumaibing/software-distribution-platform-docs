@@ -16,7 +16,7 @@
 | N-6 | 流水线 `version` 递增策略 | 【待确认】 | 更新后是否 `version+1`；无历史表时仅作展示 |
 | N-7 | 编排 `kind` 限制 | **已消解【核对】** | 客户端不设「仅 `kind==='build'` 可编排」闸门（`PipelinesTab.vue:73-77` 注明：hub 的 `kind` 是自由分类、无服务端校验，与可编排范围无关，见 附 H.5-3）；release/custom 均可编排 |
 | N-8 | 全局搜索端点 | ✅ **已落地（消费面已收窄）** | hub `GET /search`（`internal/search`：`type` 三类各取 `limit` 条、`ILIKE` + LIKE 元字符转义、精确命中 > 前缀 > 包含 排序；响应 `[{type,id,name,path,keyword}]`）。**D-13 后唯一消费方是服务树页内搜索**（就地定位节点，含未展开深层节点；服务端优先）。顶栏 ⌘K 全局搜索、`useResourceMap.buildResourceIndex()` 客户端索引、`useGlobalSearch.ts` 均已删除（[ui-10 D-13](ui-10-decision-records.md)），不再存在「首次 ⌘K 全量拉取」的代价。落地记录见 附 G（R-7 部分已撤销）、附 I |
-| N-9 | 树分层懒加载端点 | ✅ **已落地** | 建议的三条全部存在：`GET /orgs`（已有）、`GET /orgs/:id/services`（`internal/catalog`；一次把组织 id 解析成 1:1 服务树再列直接子层，替前端省掉一跳）、`GET /services/:id/components`（已有）。懒加载按此实现，S5 的"分层请求"成立；服务树页展开组织 = 1 次请求、展开服务 = 1 次请求，挂载 = 2 次（组织 + 首个组织的服务），不随服务数线性膨胀。见 附 I |
+| N-9 | 树分层懒加载端点 | ✅ **已落地（D-16 改根后形态）** | 三条端点全部存在：`GET /service-groups`（服务树根，`ResolveOrgScope` 过滤可见域）、`GET /service-groups/:id/services`（展开服务群列直接子服务；`GET /orgs/:id/services` 仍保留，内部 JOIN `service_groups` 按组织聚合）、`GET /services/:id/components`。懒加载按此实现，S5 的"分层请求"成立；服务树页展开服务群 = 1 次请求、展开服务 = 1 次请求，挂载 = 2 次（服务群列表 + 首个服务群的服务），不随服务数线性膨胀。见 附 I |
 | ~~N-10~~ | ~~「最近访问」持久化~~ | **已废** | 左栏无「最近访问」分组（S5 恒定不变量），无需持久化方案 |
 | N-11 | 两个搜索入口是否合并 | **已消解（D-13）** | 顶栏 ⌘K 全局搜索整体移除，服务树页内搜索成为**唯一搜索入口**，三选项（保留分工 / 页内降级 / 去掉页内）均不再需要裁定。资源定位改走归属路径：服务树页内搜索 → 组件页 → 流水线 / 运行（跨组织先切组织，D1(a)），见 [ui-10 D-13](ui-10-decision-records.md) |
 | N-12 | 目标 KPI 与接入管理页的关系 | 【已随 D-15 失效】 | 「接入管理」页与「在线目标」KPI 均已删除（hub#117 / console#32），环境是唯一对接单元，不再有目标口径 |
@@ -34,10 +34,12 @@
 
 | 域 | 方法 & 路径 | console 桩 |
 | --- | --- | --- |
-| Org | `GET /orgs` | org.ts ✅ |
-| Org | `GET /orgs/:id/service-tree` | org.ts ✅ |
-| Catalog | `GET /service-trees/:treeId/services` | catalog.ts ✅ |
+| Org | `GET /orgs` | org.ts ✅（仅组织目录 / 管理页；服务树页以服务群为根） |
+| Service group | `GET /service-groups` · `GET /service-groups/:id` · `POST/PUT/DELETE /service-groups…` | serviceGroup.ts ✅（服务树根；`ResolveOrgScope` 过滤，平台管理员全量） |
+| Service group | `GET /service-groups/:id/services` | catalog.ts ✅（`list({serviceGroupId})`；替代旧 `/service-trees/:treeId/services` 与 `/orgs/:id/service-tree`，两者已删） |
+| Service group | `GET/POST /service-groups/:id/role-bindings` · `DELETE /service-role-bindings/:id` | permission.ts ✅（服务群 / 服务管理员，`service_group` / `service` 两类资源） |
 | Component | `GET /services/:serviceId/components` | component.ts ✅ |
+| Component | `GET /components/:id/service-group` | component.ts ✅（组件 → 所属服务群；VarsTab 据此列服务群级变量组） |
 | Config | `GET /components/:componentId/env-configs/:envId` | envconfig.ts ✅ |
 | Config | `PUT /components/:componentId/env-configs/:envId` | envconfig.ts ✅ |
 | Config | `GET /components/:componentId/env-configs/:envId/versions` · `…/diff` | envconfig.ts ✅（旧 `configs/:key` 形态随迁移 0027 退役） |

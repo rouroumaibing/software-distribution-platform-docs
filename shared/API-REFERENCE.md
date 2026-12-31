@@ -33,13 +33,20 @@
 
 ## 2. 现 hub 端点清单（代码实测，按资源分组）
 
-### 组织 / 服务树 / 服务
-- `POST /orgs` · `GET /orgs`（列表）· `GET /orgs/:id` · `PUT /orgs/:id` · `DELETE /orgs/:id`
-- `GET /orgs/:id/service-tree`（读取该 org 的服务树）
-- `POST /services` · `GET /services/:id` · `PUT /services/:id` · `DELETE /services/:id`
-- `GET /service-trees/:id/services`（列出某服务树下的 service）
-- `GET /orgs/:id/services`（**新增**；按**组织**列其直接子层 service，一次把组织 id 解析成 1:1 服务树再查询 —— console 服务树页懒加载只有组织 id，该端点替它省掉 `GET /orgs/:id/service-tree` 那一跳。组织不存在时错误向上抛，**不静默返回空列表**）
-- ⚠️ **无全局 `GET /services` 列表端点**（列表只走 `GET /service-trees/:id/services` 或服务树）；与 console 经树导航的使用方式一致。
+### 组织 / 服务群 / 服务
+> 服务树的根是**服务群**（`service_groups`，经 `org_id` 归属组织）；组织只是隔离边界。设计见 [features/service-group.md](features/service-group.md)。`/orgs/:id/service-tree` 与 `/service-trees/*` 端点已删除。
+- `POST /orgs` · `GET /orgs`（列表，可见域过滤）· `GET /orgs/:id` · `PUT /orgs/:id` · `DELETE /orgs/:id`（只软删 org 行，不级联服务群 / 服务）
+- `POST /service-groups`（body `{name, orgId, description?}`；orgId 须存在；同组织内重名 409）· `GET /service-groups`（可见域：普通用户只见本组织，`?orgId=` 可再过滤；平台管理员全量；响应带 `orgName`）· `GET /service-groups/:id` · `PUT /service-groups/:id`（**部分更新**：只传要改的键；改 `orgId` 同事务级联该群下 `pipeline_runs` / `pipeline_approvals` / `component_role_bindings` / `service_role_bindings` 的冗余 `org_id`）· `DELETE /service-groups/:id`（下仍有服务 → `409 + {reasons:[服务名…]}`，**不级联**）
+- `GET /service-groups/:id/services`（列出某服务群下的 service；console 服务树页懒加载用）
+- `GET /orgs/:id/services`（按组织列其下全部服务群的服务，JOIN `service_groups`）
+- `GET /services`（全局列表，按调用者组织可见域过滤）· `POST /services`（body 带 `serviceGroupId`，**不携带组织**——组织经服务群继承）· `GET /services/:id` · `PUT /services/:id` · `DELETE /services/:id`
+- 写守卫：`POST/PUT/DELETE /service-groups`、`POST /services`、`POST /components`、`POST /variable-groups` 走 `parent` 规则族——组织管理员 / 服务群管理员 / 服务管理员任一即可，否则回退平台级 `iam:user:manage`。
+
+### 服务群 / 服务管理员授权（`service_role_bindings`）
+- `GET /service-groups/:id/role-bindings` · `POST /service-groups/:id/role-bindings`（body `{subjectType, subjectId, expiresAt?}`，角色固定 `admin`）
+- `GET /services/:id/role-bindings` · `POST /services/:id/role-bindings`
+- `DELETE /service-role-bindings/:id`
+- 写守卫在 handler（`CanManage`）：调用方须是该资源的管理员（组织管理员 → 服务群管理员 → 服务管理员），否则回退平台级 `iam:user:manage`；都不满足 403。
 
 ### 环境对接（D-15：环境是唯一对接单元）
 
@@ -202,7 +209,7 @@ console 编排器「保存」时生成的标准请求体，统一映射：
   - `limit`：**每类各取**条数，默认 20、上限 50（超过返回 400，`ERR.01400003`）。故响应最多 `len(type) × limit` 条。
   - 响应：`{ data: [ { type, id, name, path, keyword? } ] }`。`path` 是**展示用**的所属层级（`组织` / `组织 / 服务` / `组织 / 服务 / 组件`），用于区分同名资源（console `CONSOLE-UI-DESIGN.md` §4.1 的硬要求）。`keyword` 是参与匹配但不展示的别名（service.key / component.key）。
   - 排序：每类内 `精确命中 > 名称前缀 > 名称包含`，同档按名称升序（`utils/search.ts` 的客户端分档打分与此同源）。
-  - 软删资源不出现（`orgs` / `services` / `components` / `pipelines` 逐表过滤 `deleted_at IS NULL`；`service_trees` 无 `deleted_at` 列，仅作 JOIN 桥）。
+  - 软删资源不出现（`orgs` / `services` / `components` / `pipelines` 逐表过滤 `deleted_at IS NULL`；`service_groups` 无 `deleted_at` 列，仅作 JOIN 桥——搜索路径 `服务群 / 服务` 由 `services JOIN service_groups AS sg` 生成）。
   - **不做权限过滤**（刻意）：只回导航信息（类型 / 名称 / 路径 / id），资源访问仍由各详情端点把关。收窄需等账号权限模型的 D1–D6 拍板（见 `console/CONSOLE-UI-DESIGN.md` 附 I.5）。
   - 实现：`internal/search`（models / repository / service / handler）；查询形状由 DB-free 回归测试钉住（`internal/search/repository/search_dryrun_test.go`）。
 
@@ -259,7 +266,7 @@ console 编排器「保存」时生成的标准请求体，统一映射：
 
 | old（gin / beego） | new hub | 说明 |
 | --- | --- | --- |
-| `/api/servicetree`(CRUD) | `GET /orgs/:id/service-tree` + `POST/GET/PUT/DELETE /services` | 服务树由"独立树资源"变为"org 1:1 树 + services 子资源"；节点删除见 §4 |
+| `/api/servicetree`(CRUD) | `POST/GET/PUT/DELETE /service-groups` + `GET /service-groups/:id/services` + `POST/GET/PUT/DELETE /services` | 服务树由"独立树资源"变为"服务群（根，经 `org_id` 归属组织）→ 服务 → 组件"三层，换组织走 `PUT /service-groups/:id` 的 `orgId`；`/orgs/:id/service-tree` 与 `/service-trees/*` 已删除；节点删除见 §4 |
 | `/api/component`(CRUD) | `POST/GET/PUT/DELETE /components` + `GET /services/:id/components` | 组件恒属于 service |
 | `/api/component/:id/pipelines` | `GET /components/:id/pipelines` | 保留（路径改复数） |
 | `/api/component/:id/environments` | `GET /components/:id/environments` + `POST/GET/PUT/DELETE /environments`（CRUD）+ `POST /environments/:id/test` / `exec` | 保留；环境除组件作用域查询外另有顶层 `/environments` 端点（旧 `/api/environment` 的 CRUD 对应物） |
@@ -276,7 +283,7 @@ console 编排器「保存」时生成的标准请求体，统一映射：
 
 ## 4. 删除端点契约（与 `DELETE-CONTRACT.md` 对齐）
 
-- **服务树节点删除**：现 hub **无 `DELETE /api/servicetree/:id`**（该路由不存在）。树节点 ∈ {Service, Component}，对应 `DELETE /services/:id`（service 节点，级联其 components）、`DELETE /components/:id`（叶子）。级联校验 + `409 + {reasons}` 模式不变（详见 `shared/DELETE-CONTRACT.md`）。
+- **服务树节点删除**：现 hub **无 `DELETE /api/servicetree/:id`**（该路由不存在）。树节点 ∈ {ServiceGroup, Service, Component}：`DELETE /service-groups/:id`（根，**不级联**——下仍有服务则 `409 + {reasons}`，reasons 列出最多 5 个服务名，须先删除或迁移）、`DELETE /services/:id`（service 节点，级联其 components）、`DELETE /components/:id`（叶子）。级联校验 + `409 + {reasons}` 模式不变（详见 `shared/DELETE-CONTRACT.md`）。
 - **流水线删除**：`DELETE /pipelines/:id`（✅ 级联校验**已落地**，核对 `pipeline/service/pipeline.go`：删除前 `CountActiveByPipeline` 统计活跃 run（`Pending`/`Running`/`WaitingApproval`），存在则 `409 + {reasons}`；**历史终态 run（Succeeded/Failed/Cancelled）不阻止删除**。同契约）。
 
 ---
@@ -301,7 +308,7 @@ console 编排器「保存」时生成的标准请求体，统一映射：
 **命题**：现 hub 的资源导向、复数名词、父作用域子路由的 REST 设计，相比 old 的扁平 `/api/<资源>` 或 gin 的 `/api/v1/service/<资源>` 分组，是否更合理？
 
 ### 正方（现 hub 更合理）
-1. **与导航层级同构**：console 懒加载链 `org → service → component` 精确对应 `GET /orgs` → `/services` → `/components`，父作用域子路由（`/components/:id/environments`、`/components/:id/pipelines`）让"组件页管理其全部资源"成为 API 事实（`DATA-MODEL.md` §3 不变式）。old 把 component/pipeline/env 挂在 `/api/component/:id/...` 与 `/api/pipeline` 两个平行平面，组件页聚合需跨多个根资源拼装。
+1. **与导航层级同构**：console 懒加载链 `service group → service → component` 精确对应 `GET /service-groups` → `/service-groups/:id/services`（或 `/services?serviceGroupId=`）→ `/components`，父作用域子路由（`/components/:id/environments`、`/components/:id/pipelines`）让"组件页管理其全部资源"成为 API 事实（`DATA-MODEL.md` §3 不变式）。old 把 component/pipeline/env 挂在 `/api/component/:id/...` 与 `/api/pipeline` 两个平行平面，组件页聚合需跨多个根资源拼装。
 2. **复数资源 + 统一 CRUD 形状**：hub 用 `common.RegisterCRUD[T](rg, "/x", svc)` 统一生成 `POST/GET/:id/PUT/:id/DELETE/:id`（如 `services` / `targets` / `environments`；`orgs` 因 DELETE 需单独挂平台守卫组而显式注册），新增资源成本极低、契约一致；old beego 每个资源手写 `beego.Router` 四行，gin 版虽分组仍逐路由手写，易漂移。
 3. **能力是严格超集**：orgs（多租户）、targets（接入目标生命周期）、stages/tasks（编排 DAG）、runs（快照式执行态）、releases（发布）、artifacts（制品存储）、role-bindings（RBAC）全是 old 没有；pipeline `jobs` 升级为完整 runs 子系统（下发 / 状态回流 / 重派 / 审批 / 回滚），覆盖"构建 → 测试 → 发布到多环境"的北极星目标（`README.md` §5.1）。
 4. **鉴权内聚**：权限判定落在 hub 路由 / 中间件（`RequirePermission` + §7 两层 RBAC），组件级 action 与资源 URL 直接对应（`POST /components/:id/pipelines` → `pipeline:pipeline:create@component_id`）；old 把登录 / 注册 / 短信 / 微信 / QQ 散在 `/api/auth/*`，授权与资源割裂。
@@ -309,7 +316,7 @@ console 编排器「保存」时生成的标准请求体，统一映射：
 ### 反方（old 有可取之处 / 现 hub 的代价）
 1. **product / change 被砍是能力回退**：old 把"产品"和"变更日志"作为一等实体，现 hub 完全移除——若 console 需要"某产品下所有组件 / 某组件的历史变更"视图，现模型无原生支撑，要靠 runs/releases 历史反推，查询成本高。
 2. **自建 auth 下沉到 Keycloak 牺牲自包含**：old 一套 `/api/auth/*` 即可自注册 / 登录 / 短信 / 第三方，现 hub 强依赖外部 IdP 才能跑通登录；离线 / 内网无 IdP 时需额外部署 Keycloak，部署面变大（dev 模式靠免认证绕过，生产必须具备）。
-3. **服务树从"单树资源"拆成 org + services + components 三层**，删除 / 移动节点的级联语义变复杂（见 §4）；old 一个 `DELETE /api/servicetree/:id` 递归清整棵子树，现 hub 需分别删 service/component 并各自级联——409 级联校验与同事务 guard 复检已落地（见下方钢人结论修正），剩余代价是语义复杂度高于单端点递归删除，而非能力缺失。
+3. **服务树从"单树资源"拆成 服务群 → 服务 → 组件 三层**（组织只做隔离边界，不是树根），删除 / 移动节点的级联语义变复杂（见 §4）；old 一个 `DELETE /api/servicetree/:id` 递归清整棵子树，现 hub 删服务群**不级联**（下有服务即 `409`），须先删服务 / 组件——409 级联校验与同事务 guard 复检已落地（见下方钢人结论修正），剩余代价是语义复杂度高于单端点递归删除，而非能力缺失。
 4. **参数（parameters）一度从 env 作用域的一等子资源降级为 key + `environmentId` query 的 configs**（旧 `/api/component/:id/parameters/:environment_id` 直读某环境的语义一度丢失）；该降级已在后续版本回退为 `env-configs/:envId` 一等子资源，此条仅作历史记录。
 
 ### 钢人结论

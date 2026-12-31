@@ -14,8 +14,9 @@
      跨组件浏览统一收在"运行中心"的两个视图(运行/发布)内；运行实例以「流水线名称」为主标识、附「流水线ID(uuid)」，点名称看该流水线运行详情  ✔
   2) 全局搜索：顶栏搜索 = 任意资源直达主路径(服务端 GET /search?q=)，替代"树里找"  ✔
   3) 服务树独立页(/catalog)：懒加载(展开才请求子层) + 服务端搜索 + 虚拟滚动(≥200 节点) + master-detail；
-     新建/删除为"功能型"(非示意)：根级「＋ 新建 Org」+ 节点 hover「＋」真落库(org→service→component)；
-     删除不走树内联图标，统一在右侧详情面板(输入名称二次确认 + 后端 verdict 真校验，通过才移除)；编辑文案按节点类型(Org/Service/组件)  ✔
+     新建/删除为"功能型"(非示意)：根级「＋ 创建服务群」(选所属组织) + 节点 hover「＋」真落库(service_group→service→component)；
+     组织不是服务树的根（第 18) 条），「创建组织」入口归平台管理 → 用户与权限 → 组织管理；
+     删除不走树内联图标，统一在右侧详情面板(输入名称二次确认 + 后端 verdict 真校验，通过才移除)；编辑文案按节点类型(服务群/Service/组件)  ✔
   4) 组件详情 Tab：11 个扁平 Tab = 概览/配置/流水线/运行/发布/制品/环境/权限/审计/日志/变量与密钥（对齐真实实现 ComponentDetailView.vue:31-43；无"交付"分组，流水线/运行/发布已提升为顶级，审计为新增）；配置=左侧环境选择+右侧可编辑键表(键/默认值/类型/覆盖值/状态；导入填充键表、导出带默认值注释；版本历史支持两版键级 diff 与载入旧版)；环境=左侧环境树(叶子带「目标类型·通道」角标)+右侧对接面板(目标类型 targetKind × 接入通道 access)+连接测试；
      删除入口：分组**仅当为空**时在树内「＋」右侧露出「－」删除分组（非空分组无删除入口）；环境删除在右侧详情面板**右上角「删除」**；两者均走强确认 + 后端 verdict；
      环境展示与服务树**同一套树行(.tnode/.tree)**：分组=父节点(chev 折叠 + hover「＋」新建环境)，环境=叶子子节点(状态 dot + 「目标类型·通道」角标)；配置页左侧环境选择复用同一棵树(SSOT)  ✔
@@ -58,6 +59,11 @@
       总览页「目标健康」链接与「在线目标」KPI、通知流「集群离线」条目、`TARGETS` mock；环境向导 step2 删除「目标」下拉与 targetId 校验，
       底层目标由 hub 在 `POST /environments` 时按环境派生（名 `env-<environmentID>`，用户不可见）。触发对话框改选环境（按 `environmentIds` 扇出）。
       集群权限 / 凭据管理仍为独立管理域，不受影响。
+  18) 2026-12-30 服务树顶层「组织」→「服务群」（shared/features/service-group.md）：组织 = 权限隔离边界，服务群 = 服务树的根（资源），
+      服务群经 orgId 归属组织，一个组织可挂多个服务群。本原型同步：TREE 根 type:'service_group' 加 org 字段，行渲染 `label · org`；
+      「＋ 新建 Org」→「＋ 创建服务群」，弹窗加「所属组织」下拉；detail 卡「节点信息」下加「管理员」表 + 「＋ 添加管理员」
+      （服务群 / 服务两级，角色固定管理员）；openAddOrg / add-org / edit-node 的 Org 分支全部改名；组织管理入口归平台管理面。
+      服务 / 组件 / 流水线 / 变量组创建不再手选组织（经服务群继承）。
 -->
 <style>
 :root{
@@ -176,6 +182,8 @@ a{color:var(--accent);text-decoration:none;cursor:pointer}
 .tnode .dot{width:6px;height:6px;border-radius:50%;background:var(--text-sub);flex:0 0 6px}
 .tnode.svc .dot{background:var(--accent)}
 .tnode .lazy{font-size:10.5px;color:var(--text-sub);opacity:.75;margin-left:auto;padding-left:8px}
+/* 服务群行「· 组织名」后缀（第 18) 条）：弱化显示，不与节点名争视觉权重 */
+.tnode .org-hint{font-size:11px;color:var(--text-sub);opacity:.8;font-weight:400}
 .tnode-actions{margin-left:auto;display:flex;gap:4px;opacity:0;transition:opacity .15s;padding-left:8px}
 .tnode:hover .tnode-actions{opacity:1}
 .tnode-actions .tbtn{font:inherit;font-size:12px;line-height:1;border:1px solid var(--hairline);background:var(--surface);color:var(--text-sub);border-radius:6px;width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
@@ -535,17 +543,24 @@ const ICON = {
 const svg = (n)=>`<svg viewBox="0 0 24 24">${ICON[n]||''}</svg>`;
 
 /* ============ data (中性占位示例) ============ */
+/* 服务树的根 = 服务群（第 18) 条 / service-group.md §0）：org 字段 = 所属组织显示名。 */
 const TREE = [
-  {id:'o1', label:'platform-eng', type:'org', children:[
+  {id:'o1', label:'交易服务群', type:'service_group', org:'core', children:[
     {id:'s1', label:'svc-a', type:'service', children:[{id:'c1', label:'comp-web', type:'component', comp:1, uuid:'f47ac10b-58cc-4372-a567-0e02b2c3d479'},{id:'c2', label:'comp-api', type:'component', comp:1, uuid:'6ba7b810-9dad-11d1-80b4-00c04fd430c8'}]},
     {id:'s2', label:'svc-b', type:'service', children:[{id:'c3', label:'comp-worker', type:'component', comp:1, uuid:'6ba7b811-9dad-11d1-80b4-00c04fd430c9'},{id:'c4', label:'comp-gateway', type:'component', comp:1, uuid:'6ba7b812-9dad-11d1-80b4-00c04fd430ca'}]},
     {id:'s4', label:'svc-c', type:'service', children:[{id:'c6', label:'comp-cron', type:'component', comp:1, uuid:'6ba7b813-9dad-11d1-80b4-00c04fd430cb'}]},
   ]},
-  {id:'o2', label:'data-platform', type:'org', children:[
+  {id:'o2', label:'数据服务群', type:'service_group', org:'data', children:[
     {id:'s3', label:'svc-data', type:'service', children:[{id:'c5', label:'comp-etl', type:'component', comp:1, uuid:'6ba7b814-9dad-11d1-80b4-00c04fd430cc'}]},
     {id:'s5', label:'svc-ml', type:'service', children:[{id:'c7', label:'comp-train', type:'component', comp:1, uuid:'6ba7b815-9dad-11d1-80b4-00c04fd430cd'}]},
   ]},
 ];
+/* 服务群 / 服务两级管理员（service-group.md §2.3 / §6.1）：角色固定管理员；subjectType user=KC sub / group=组路径。 */
+const SERVICE_ADMINS = {
+  o1:[{id:'b1', subjectType:'user', subjectId:'a1b2c3d4', label:'张三', expiresAt:null},
+      {id:'b2', subjectType:'group', subjectId:'/team-a', label:'/team-a', expiresAt:null}],
+  s1:[{id:'b3', subjectType:'user', subjectId:'e5f6a7b8', label:'李四', expiresAt:'2026-03-01'}],
+};
 const RUNS = [
   {id:'run-8f21', pid:'pl-3f9a2c7e-1b44-4d2a-9c11-7e2f0a5b8c33', pipeline:'comp-web / 日常流水线', by:'张三', phase:'succeeded', dur:'2m14s', at:'09-14 19:02'},
   {id:'run-7c04', pid:'pl-9b21de04-2c88-4a13-8f55-1d77c4e9a120', pipeline:'comp-api / 生产发布', by:'李四', phase:'running', dur:'52s', at:'09-14 19:18'},
@@ -817,7 +832,7 @@ const NOTE = {
   'runs-approvals':['审批中心第三视图（ui-12 §5.1，key = approvals）：真实实现数据源 <span class="mono">GET /approvals?view=</span>（待我审批 / 我发起 / 已处理），原型以 RUNS 的 waiting 状态模拟。',
         '<b>与权限审批严格分区</b>：本视图处理运行卡点 <span class="mono">pipeline_approvals</span>；<span class="mono">permission_requests</span> 在左栏「权限审批」页。「我发起的」按身份快照 <span class="mono">requested_by_sub</span> 过滤（#38）；自审按用户裁定豁免（平台管理员 / 组件管理员 / 组件审批人），审计经 <span class="mono">requested_by_sub == approver</span> 比对留痕。'],
   catalog:['<b>本页不常驻左栏的理由</b>：组件数会持续增长，树放左栏会导致条目无界增长 + 首屏变慢。左栏条目数恒为 5（工作台 3 + 平台管理 2；其余管理域从「平台管理」入口页卡片进入，D-14），与资源数无关。',
-           '懒加载依赖 <span class="mono">GET /orgs</span> → <span class="mono">/orgs/:id/services</span> → <span class="mono">/services/:id/components</span>（附 A · N-9）；若后端只有"整树"单端点，降级为<b>一次拉取 + 前端虚拟滚动</b>。',
+           '懒加载依赖 <span class="mono">GET /service-groups</span> → <span class="mono">/service-groups/:id/services</span> → <span class="mono">/services/:id/components</span>（附 A · N-9）；服务群的根是资源，组织只是隔离边界（第 18) 条）；若后端只有"整树"单端点，降级为<b>一次拉取 + 前端虚拟滚动</b>。',
            '搜索依赖 <span class="mono">GET /search?q=</span>（附 A · N-8）。',
            '节点数 ≥200 启用虚拟滚动窗口。'],
   component:['组件详情 Tab 由 9 项平铺收敛为 <b>7 主 Tab</b>（概览 / 交付 / 配置 / 环境 / 制品 / 权限 / 日志）——「环境」由「配置」的子 Tab 升为顶级；仅「交付」带子 Tab（流水线 / 运行 / 发布）；旧子路由保留 redirect 兼容 deep link。',
@@ -972,7 +987,7 @@ function treeHtml(nodes, depth){
     const acts = `${!isComp?`<button class="tbtn" data-act="add-node" data-target="${n.id}" data-label="${n.label}" title="增加子节点">＋</button>`:''}`;
     return `<div class="tnode ${isComp?'comp':'svc'} ${isComp&&n.label===S.comp?'active':''}" data-node="${n.id}" data-label="${n.label}" data-comp="${isComp?1:0}">
       <span class="chev ${open?'open':''}">${hasC?'▶':''}</span>
-      <span class="dot"></span><span class="tlabel">${n.label}</span>${lazy}<span class="tnode-actions">${acts}</span></div>${sub}`;
+      <span class="dot"></span><span class="tlabel">${n.label}${n.type==='service_group'&&n.org?` <span class="org-hint">· ${esc(n.org)}</span>`:''}</span>${lazy}<span class="tnode-actions">${acts}</span></div>${sub}`;
   }).join('');
 }
 /* 按 id 查找节点 + 拼出路径（仿 old 的 service_tree 路径展示） */
@@ -1063,11 +1078,11 @@ function pageCatalog(){
           </div>
         </div>
         <div style="padding:8px 12px;border-bottom:1px solid var(--hairline-2);display:flex;align-items:center;gap:8px">
-          <button class="btn btn-ghost btn-sm" data-act="add-org">＋ 新建 Org</button>
-          <span style="color:var(--text-sub);font-size:12px">顶层租户</span>
+          <button class="btn btn-ghost btn-sm" data-act="add-org">＋ 创建服务群</button>
+          <span style="color:var(--text-sub);font-size:12px">顶层 = 服务群（经所属组织隔离）</span>
         </div>
         <div class="treepane" id="treepane">${q?'<div class="rgroup" style="margin:0 0 6px">搜索结果</div>':''}${pane}</div>
-        <div class="vhint">⚡ 懒加载：默认仅请求 <span class="mono">GET /orgs</span>；展开才请求 <span class="mono">/services</span>·<span class="mono">/components</span>
+        <div class="vhint">⚡ 懒加载：默认仅请求 <span class="mono">GET /service-groups</span>；展开才请求 <span class="mono">/services</span>·<span class="mono">/components</span>
           <span style="margin-left:auto" class="mono">≥200 节点启用虚拟滚动</span></div>
       </div>
 
@@ -1077,14 +1092,15 @@ function pageCatalog(){
              <div class="card flush" style="box-shadow:none"><table class="table"><tbody>
                ${hits.length?hits.map(h=>`<tr class="click" data-node="hit" data-label="${h.n}" data-comp="${h.k==='组件'?1:0}"><td><b>${h.n}</b></td><td><span class="chip">${h.k}</span></td><td style="color:var(--text-sub)">${h.p}</td><td style="text-align:right"><button class="link">打开</button></td></tr>`).join(''):'<tr><td colspan="4" style="color:var(--text-sub)">无命中</td></tr>'}
              </tbody></table></div>`
-          : (()=>{ const f=findNode(S.catSel), node=(f&&f.node)||TREE[0]||{label:'(暂无节点)',type:'org',children:[]};
-              const isComp=!!node.comp, kind=node.type==='component'?'Component':node.type==='service'?'Service':'Org';
+          : (()=>{ const f=findNode(S.catSel), node=(f&&f.node)||TREE[0]||{label:'(暂无节点)',type:'service_group',children:[]};
+              const isComp=!!node.comp, kind=node.type==='component'?'Component':node.type==='service'?'Service':'服务群';
+              const kindLabel=isComp?'组件':node.type==='service'?'Service':'服务群';
               const ps=isComp?compPipelines(node.label):0, es=isComp?compEnvs(node.label):0;
               return `<div class="row" style="justify-content:space-between;align-items:center;gap:10px;margin-top:0">
                <div class="h2" style="margin-top:0">${node.label} <span class="chip">${kind}</span></div>
                <div class="row" style="margin-left:auto;gap:8px;flex:none">
                  ${isComp?`<button class="btn btn-primary" data-nav="component">进入组件详情</button>`:''}
-                 <button class="btn btn-ghost" data-act="edit-node" data-type="${node.type}">${isComp?'编辑组件':node.type==='service'?'编辑 Service':'编辑 Org'}</button>
+                 <button class="btn btn-ghost" data-act="edit-node" data-type="${node.type}">编辑${kindLabel}</button>
                  <button class="btn btn-danger" data-act="del-detail" data-target="${node.id}" data-label="${node.label}">删除</button>
                </div>
              </div>
@@ -1096,8 +1112,9 @@ function pageCatalog(){
                <tr><td style="color:var(--text-sub)">流水线</td><td>${ps} 条</td></tr>
                <tr><td style="color:var(--text-sub)">环境</td><td>${es} 个</td></tr>`
                :`<tr><td style="color:var(--text-sub)">节点类型</td><td>${kind}</td></tr>
+               ${node.type==='service_group'?`<tr><td style="color:var(--text-sub)">所属组织</td><td>${esc(node.org||'—')}</td></tr>`:''}
                <tr><td style="color:var(--text-sub)">子节点</td><td>${(node.children||[]).length} 个</td></tr>`}
-             </tbody></table>${nodeGovernanceHtml(node)}`; })()}
+             </tbody></table>${serviceAdminsHtml(node)}${nodeGovernanceHtml(node)}`; })()}
       </div>
     </div>
   </div>`;
@@ -2132,9 +2149,9 @@ function newPipeline(){
 /* ============ 服务树：增加 / 删除节点（逻辑参照 old/ ServiceTreeManage.vue） ============ */
 function showAddNodeDialog(parentId, parentLabel){
   const parent = findNode(parentId)?.node;
-  const parentType = parent ? parent.type : 'org';
-  // 默认子节点类型：org→service，service→component（与树实际结构一致）
-  const defaultType = parentType==='org' ? 'service' : 'component';
+  const parentType = parent ? parent.type : 'service_group';
+  // 默认子节点类型：service_group→service，service→component（与树实际结构一致，第 18) 条）
+  const defaultType = parentType==='service_group' ? 'service' : 'component';
   openModal(`<h3>增加子节点</h3>
     <div class="mb">父节点：<b>${parentLabel}</b>（<span class="mono">${parentId}</span>）</div>
     <div class="field"><label>节点名称</label><input id="an-name" class="input" placeholder="例如：svc-c / comp-x" /></div>
@@ -2388,6 +2405,8 @@ document.getElementById('content').addEventListener('click', (e)=>{
   else if(a==='cfg-export'){ exportCfg(S.comp, S.envName); }
   else if(a==='add-group'){ openAddGroup(); }
   else if(a==='add-org'){ openAddOrg(); }
+  else if(a==='add-service-admin'){ openAddServiceAdmin(act.dataset.target); }
+  else if(a==='del-service-admin'){ for(const k of Object.keys(SERVICE_ADMINS)){ SERVICE_ADMINS[k]=(SERVICE_ADMINS[k]||[]).filter(b=>b.id!==act.dataset.id); } toast('已移除管理员「'+(act.dataset.label||'')+'」'); render(); }
   else if(a==='del-group'){ delGroup(name); }
   else if(a==='del-env'){ delEnv(name); }
   else if(a==='add-env'){ openAddEnv(name); }
@@ -2447,7 +2466,7 @@ document.getElementById('content').addEventListener('click', (e)=>{
   else if(a==='del-task'){ const si=+act.dataset.si, ti=+act.dataset.ti; S.editorStages[si].tasks.splice(ti,1); if(S.editorSel&&S.editorSel.si===si&&S.editorSel.ti===ti) S.editorSel=null; S.editorDirty=true; render(); }
   else if(a==='new-comp') toast('新建组件（示意）');
   else if(a==='new-svc') toast('新建 Service（示意）');
-  else if(a==='edit-node') toast('编辑'+(act.dataset.type==='component'?'组件':act.dataset.type==='service'?'Service':'Org')+'（示意）');
+  else if(a==='edit-node') toast('编辑'+(act.dataset.type==='component'?'组件':act.dataset.type==='service'?'Service':'服务群')+'（示意）');
   else if(a==='del-detail') delDetail(act.dataset.target, act.dataset.label);
   else if(a==='del-comp') toast('删除组件需强确认（示意）');
   else if(a==='art-retry'){ S.artState='success'; render(); }
@@ -2571,18 +2590,22 @@ function openAddGroup(){
       const m=envModel(S.comp); if(m.groups.find(g=>g.name===n)){ toast('分组已存在', true); return; }
       m.groups.push({name:n, envs:[]}); S.envGroup=n; toast('已创建分组「'+n+'」'); });
 }
+/* 创建服务群（第 18) 条）：服务群是服务树的根，创建时选择所属组织；组织本身在平台管理面维护。 */
 function openAddOrg(){
-  openModal(`<h3>新建 Org</h3>
-    <div class="mb">Org 为顶层租户，创建后作为服务树的根节点。</div>
-    <div class="field"><label>Org 名称</label><input id="ao-name" class="input" placeholder="例如：platform-eng" /></div>
+  const orgs=[...new Set(TREE.map(n=>n.org).filter(Boolean))]; if(!orgs.length) orgs.push('core','data');
+  openModal(`<h3>创建服务群</h3>
+    <div class="mb">服务群是服务树的根，经「所属组织」隔离权限；其下的服务 / 组件 / 流水线都继承该组织，无需再选。</div>
+    <div class="field"><label>服务群名称</label><input id="ao-name" class="input" placeholder="例如：交易服务群" /></div>
+    <div class="field"><label>所属组织</label><select id="ao-org" class="input">${orgs.map(o=>`<option value="${esc(o)}">${esc(o)}</option>`).join('')}</select></div>
     <div class="field"><label>描述</label><input id="ao-desc" class="input" placeholder="可选" /></div>
     <div class="modal-foot"><button class="btn btn-ghost" data-close>取消</button><button class="btn btn-primary" data-ok>创建</button></div>`,
-    ()=>{ const n=(document.getElementById('ao-name').value||'').trim(); if(!n){ toast('请填写 Org 名称', true); return; }
-      if(TREE.find(o=>o.label===n)){ toast('Org 已存在', true); return; }
+    ()=>{ const n=(document.getElementById('ao-name').value||'').trim(); if(!n){ toast('请填写服务群名称', true); return; }
+      const org=document.getElementById('ao-org').value;
+      if(TREE.find(o=>o.label===n&&o.org===org)){ toast('该组织下已有同名服务群', true); return; }
       const id='o'+Math.random().toString(36).slice(2,6);
-      TREE.push({id, label:n, type:'org', children:[]});
+      TREE.push({id, label:n, type:'service_group', org, children:[]});
       S.open[id]=true; S.catSel=id;
-      toast('已创建 Org「'+n+'」'); render(); });
+      toast('已创建服务群「'+n+'」（'+org+'）'); render(); });
 }
 /* 新建环境 = 三步向导：
      Step 1 基本信息（名称 / 分组 / 环境类型）→ Step 2 目标与通道（目标类型收窄可选通道）→ Step 3 该通道的最小必填项。
@@ -3813,6 +3836,28 @@ function renderNotif(){
    与 plans/CONSOLE-P0/P1/P2-BACKEND-CONTRACT、ui-12、ui-09 附 A（N-18~N-32）同源。
    ============================================================================ */
 
+/* 服务群 / 服务两级管理员表（第 18) 条 / service-group.md §6.1）：组件节点无此区块。 */
+function serviceAdminsHtml(node){
+  if(node.type!=='service_group' && node.type!=='service') return '';
+  const rows = SERVICE_ADMINS[node.id] || [];
+  return `<div class="h2" style="margin-top:18px">管理员 <span class="hint">（服务群 / 服务两级授权，角色固定管理员）</span></div>
+    <div class="card flush" style="box-shadow:none"><table class="table"><thead><tr><th>类型</th><th>主体</th><th>角色</th><th>有效期</th><th></th></tr></thead><tbody>
+      ${rows.length?rows.map(b=>`<tr><td>${b.subjectType==='group'?'用户组':'用户'}</td><td class="mono">${esc(b.label||b.subjectId)}</td><td><span class="chip">管理员</span></td><td>${b.expiresAt||'永久'}</td><td style="text-align:right"><a href="#" class="link" data-act="del-service-admin" data-id="${b.id}" data-label="${esc(b.label||b.subjectId)}">移除</a></td></tr>`).join(''):'<tr><td colspan="5" style="color:var(--text-sub)">暂无管理员（组织管理员默认可管理）</td></tr>'}
+    </tbody></table></div>
+    <div class="row" style="margin-top:8px"><button class="btn btn-ghost btn-sm" data-act="add-service-admin" data-target="${node.id}">＋ 添加管理员</button></div>`;
+}
+function openAddServiceAdmin(nodeId){
+  openModal(`<h3>添加管理员</h3>
+    <div class="mb">授予该节点的管理员：可管理本节点及其下资源、增删管理员。角色固定为管理员。</div>
+    <div class="field"><label>主体类型</label><select id="sa-type" class="input"><option value="user">用户</option><option value="group">用户组</option></select></div>
+    <div class="field"><label>主体</label><input id="sa-subject" class="input" placeholder="用户 ID（uuid）或组路径（/team-a）" /></div>
+    <div class="field"><label>有效期</label><input id="sa-exp" class="input" placeholder="可选，如 2026-03-01；留空 = 永久" /></div>
+    <div class="modal-foot"><button class="btn btn-ghost" data-close>取消</button><button class="btn btn-primary" data-ok>保存</button></div>`,
+    ()=>{ const t=document.getElementById('sa-type').value, s=(document.getElementById('sa-subject').value||'').trim(), e=(document.getElementById('sa-exp').value||'').trim();
+      if(!s){ toast('请填写主体', true); return; }
+      (SERVICE_ADMINS[nodeId]=SERVICE_ADMINS[nodeId]||[]).push({id:'b'+Math.random().toString(36).slice(2,6), subjectType:t, subjectId:s, label:s, expiresAt:e||null});
+      toast('已添加管理员'); render(); });
+}
 function nodeGovernanceHtml(node){
   const g = GOVERNANCE[node.id] || {owner:'—', tags:[], lifecycle:'—', deps:'—'};
   return `<div class="h2" style="margin-top:18px">治理属性 <span class="hint">（6.1 服务树治理：owner / tags / lifecycle / dependency）</span></div>

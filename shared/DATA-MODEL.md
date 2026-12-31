@@ -17,9 +17,9 @@
 ## 1. 定义链（配置态，规范化、有外键）
 
 ```
-Org  ──1:1──▶  ServiceTree        (service_trees.org_id, unique)
+Org  ──1:N──▶  ServiceGroup        (service_groups.org_id)   服务树的根 = 服务群；组织 = 权限隔离边界（features/service-group.md）
   │
-  └──1:N──▶  Service             (services.service_tree_id)   业务服务分组，如"交易服务"
+  └──1:N──▶  Service             (services.service_group_id)   业务服务分组，如"交易服务"；经服务群继承组织
                │
                └──1:N──▶  Component   (components.service_id)  叶子=服务组件，绑定一个 git 仓库
                               │
@@ -86,8 +86,10 @@ Pipeline  ──1:N──▶  PipelineRun    (pipeline_runs.pipeline_id + enviro
 
 | 子表 | 字段 | 父表 | 说明 |
 |------|------|------|------|
-| `service_trees` | `org_id` | `orgs` | 1:1 |
-| `services` | `service_tree_id` | `service_trees` | 1:N |
+| `service_groups` | `org_id` | `orgs` | 1:N（服务树根；同组织内 `name` 唯一） |
+| `services` | `service_group_id` | `service_groups` | 1:N |
+| `variable_groups` | `service_group_id` | `service_groups` | 1:N（共享变量组挂服务群） |
+| `service_role_bindings` | `resource_id` + `resource_type` | `service_groups` / `services` | N:1（两级管理员授权，见 §10.10） |
 | `components` | `service_id` | `services` | 1:N |
 | `pipelines` | `component_id` | `components` | 1:N（不变式：单组件） |
 | `pipeline_stages` | `pipeline_id` | `pipelines` | 1:N，按 `sequence` 顺序 |
@@ -241,7 +243,7 @@ CREATE TABLE stage_runs (
 > | 审批表 | 无（`pipeline_approvals` 即唯一审批表） | `pipeline_approvals`（`org_id, run_id, task_run_id, component_id, status, requested_by, approver, ...`） | — |
 > | **org 维度** | `roles.org_id` 有；其余表无 | **所有 RBAC 表均带 `org_id`** | — |
 >
-> **多 org 决策**：平台按多租户推进，故 §7 全部 RBAC 表带 `org_id`；`component_role_bindings.org_id` / `pipeline_approvals.org_id` 由「组件 → 服务 → 服务树 → org」解析后冗余存储，使鉴权查询可按 org 隔离而无需 join。
+> **多 org 决策**：平台按多租户推进，故 §7 全部 RBAC 表带 `org_id`；`component_role_bindings.org_id` / `pipeline_approvals.org_id` / `service_role_bindings.org_id` 由「组件 → 服务 → 服务群 → org」解析后冗余存储，使鉴权查询可按 org 隔离而无需 join。服务群改所属组织时这些冗余列在同事务级联更新（features/service-group.md §3.5）。
 >
 > 代码锚点：`internal/permission/models/{role.go,binding.go,platform_role.go,platform_role_binding.go,component_role.go}`、`internal/run/models/pipeline_approval.go`、`internal/component/models/component.go`、`internal/db/db.go`（AutoMigrate 上述全部表）；回填迁移见 `migrations/0004_rbac_multiorg.sql` + `migrations/0005_rbac_p3.sql`，预置角色见 `cmd/hub/conf/09_rbac_multiorg.sql`（含 `component-admin`）。
 >
@@ -350,7 +352,7 @@ CREATE TABLE component_roles (
 );
 CREATE TABLE component_role_bindings (
   id UUID PRIMARY KEY, component_id UUID NOT NULL REFERENCES components(id),
-  org_id UUID,                                -- 冗余，由组件→服务→服务树→org 解析
+  org_id UUID,                                -- 冗余，由组件→服务→服务群→org 解析
   -- §7 主体模型（P3）：subject_type/subject_id + component_role_id
   subject_type TEXT CHECK (subject_type IN ('user','group')),
   subject_id TEXT, component_role_id UUID REFERENCES component_roles(id),
@@ -504,6 +506,7 @@ environment_groups ──1:N──▶ environments  (environments.group_id，可
 | **组件** | ✅ 领域对象：`components`（叶子 = 服务组件，绑一个 git 仓库） | 平台自身的组件（**hub / console**，不进服务模型） | 后者一律写「**平台组件（hub / console）**」；执行体镜像随 hub 部署，同属平台自身 |
 | **目标（Target）** | ⛔ **已退役**（D-15）：原 `targets` 表一行，现已删除；文档 / 代码 / UI 一律不再使用 | ⛔ 平台的运行环境 | 需要指代对接对象时一律写「**环境**」；历史论证见 D-15 |
 | **通道（接入方式）** | ✅ `environments.access`：平台**怎么够到**环境 —— `kubeconfig` / `ssh`，均 hub 出站 | ⛔「网络通道」等泛称 | 一律写 `access=<值>`，凭据归属恒为 hub 侧（`credentials` 表） |
+| **服务群（Service Group）** | ✅ 领域对象：`service_groups`，**服务树的根**，经 `org_id` 归属组织；一个组织可挂多个服务群 | ⛔ 不是组织——组织只是**权限隔离边界**（`orgs`），不带服务树 | 指服务树顶层一律写「**服务群**」；指隔离边界写「**组织**」。`service_trees` 表已删除（features/service-group.md） |
 
 ### 9.1 环境是对接单元
 
@@ -808,3 +811,21 @@ secret 不进 values 文档：需保密的键以引用形态放在 `secret_refs`
 | `updated_at` | timestamptz | 最近覆盖时间 |
 
 **配置在 Release 中的消费形态**：环境 `overrides`（嵌套）与流水线模板自身的 values（扁平点路径）在 exec 侧合并为**单一** values 文件经 `-f` 交给 helm——helm `--set` 优先级高于 `-f`，两层若走不同通道会让模板压过环境。合并规则：环境赢、`null` 删键、chart 自带 `values.yaml` 未被覆盖的键保留。
+
+### 10.10 `service_role_bindings`（`internal/permission/models/service_role_binding.go`；AutoMigrate，无独立迁移）
+
+**服务群 / 服务两级管理员授权**（features/service-group.md §2.3 / §5.3）。一张表承载两级：两级授权在主体 / 角色 / 过期形态上完全一致，分表只会重复列。`resource_type` = `service_group` | `service` 决定 `resource_id` 指向谁。
+
+| 列 | 类型 | 说明 |
+| --- | --- | --- |
+| `resource_type` | varchar(16) not null | `service_group` / `service`（与 `resource_id` 组唯一索引） |
+| `resource_id` | uuid not null | 指向 `service_groups.id` 或 `services.id` |
+| `org_id` | uuid（可空） | 冗余：写入时按资源反查 `service_groups.org_id`；服务群换组织时同事务级联（§3.5） |
+| `subject_type` / `subject_id` | varchar(16) / varchar(256) | `user`（KC `sub`）/ `group`（组路径，带前导斜杠） |
+| `subject_kc_id` | varchar(64) | KC 组 id——组授权**唯一**匹配键；建组同名重建不继承授权 |
+| `role` | varchar(16) default `admin` | 首版只有 `admin` |
+| `granted_by` / `granted_at` / `expires_at` | varchar(128) / timestamptz / timestamptz | `expires_at` NULL = 永久；过期行在 `ListMatching` 过滤，不是权限来源 |
+
+**唯一索引** `(resource_type, resource_id, subject_type, subject_id)`——同一主体在同一资源上只有一行；重复授权 409。**守卫**：写入端点的鉴权在 handler（`CanManage`：组织管理员 → 服务群管理员 → 服务管理员），`DomainWriteGuard` 的 `(method, path)` 规则表表达不了「是否本资源管理员」；都不满足时回退平台级 `iam:user:manage`。
+
+**与 `component_role_bindings` 的关系**：三者都是「主体 × 资源 × 角色」，但组件绑定面向**运行态动作**（viewer/editor/approver/admin 四角色 + 组织自定义），服务绑定面向**管理权**（谁能在服务群 / 服务下建资源、增删管理员）。组件级授权仍在组件详情·权限 Tab；服务群 / 服务级授权在服务树页详情卡。
