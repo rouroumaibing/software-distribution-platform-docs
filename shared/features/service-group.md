@@ -225,9 +225,9 @@ service_role_bindings: (service_group | service, id) × (user | group) → admin
 
 | 表 | 冗余来源 | 级联范围 |
 | --- | --- | --- |
-| `pipeline_runs.org_id` | `denormalizeOwnership`（`pipeline_run.go:479`） | `component_id IN (该服务群下全部组件)` |
-| `pipeline_approvals.org_id` | `seedApprovals`（`pipeline_run.go:391`） | 同上 |
-| `component_role_bindings.org_id` | `bindOwnerAsAdmin`（`component.go:140`） | 同上 |
+| `pipeline_runs.org_id` | `denormalizeOwnership`（`internal/run/service/pipeline_run.go:473`） | `pipeline_id IN (该服务群下全部组件的流水线)`——表上**无 `component_id` 列**，经 `pipelines.component_id` 定位 |
+| `pipeline_approvals.org_id` | `seedApprovals` | `component_id IN (该服务群下全部组件)` |
+| `component_role_bindings.org_id` | `bindOwnerAsAdmin`（`internal/component/service/component.go:142`） | 同上 |
 | `service_role_bindings.org_id` | 加管理员时解析（§2.3） | `resource_type IN ('service_group','service')` 且资源属于该服务群 |
 
 实现：`ServiceGroupService.Update` 在检测到 `orgId` 变化时，于同一 `tx` 内执行四条 `UPDATE ... WHERE ...`；任一失败整体回滚。定义态资源（服务 / 组件 / 流水线 / 环境 / 制品）不存 `org_id`，归属经 JOIN 派生，无需级联。
